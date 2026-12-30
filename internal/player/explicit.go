@@ -12,8 +12,8 @@ package player
 import (
 	"slices"
 
-	"github.com/fzn0x/mixmusic/internal/media"
-	"github.com/fzn0x/mixmusic/internal/settings"
+	"github.com/mixyun/mixyun/internal/media"
+	"github.com/mixyun/mixyun/internal/settings"
 )
 
 // SkipExplicit is why the queue passes over an entry of an explicit song,

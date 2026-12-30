@@ -1,12 +1,12 @@
 // Command registry builds the index of the community's themes and plugins
-// that Mixyun's marketplace reads, community/registry-2.json, of
+// that MixYun's marketplace reads, community/registry-2.json, of
 // community/themes and community/plugins, and checks every add-on on the
 // way. Apps download the add-ons from the independent marketplace
 // repository's main branch, whose layout this tool stages: the plugins'
 // JavaScript, compiled from their TypeScript by `bun run build:plugins`,
 // which this repository's main doesn't keep.
 //
-// community/registry.json is the registry of the web interface of MixMusic
+// community/registry.json is the registry of the web interface of MixYun
 // 0.4 and before, which keep reading it: it stays as it is, with its
 // add-ons in web/ of the marketplace repository.
 //
@@ -29,14 +29,14 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/fzn0x/mixmusic/internal/addons"
-	"github.com/fzn0x/mixmusic/internal/settings"
+	"github.com/mixyun/mixyun/internal/addons"
+	"github.com/mixyun/mixyun/internal/settings"
 )
 
 // The bundled community snapshots predate the live Cloudflare catalog.
 const baseURL = settings.GitHubRegistryBaseURL
 
-// webBaseURL is where MixMusic 0.4 and before download the add-ons of
+// webBaseURL is where MixYun 0.4 and before download the add-ons of
 // registry.json.
 const webBaseURL = baseURL + "web/"
 
@@ -88,7 +88,7 @@ func main() {
 	fmt.Printf("wrote %s: %d themes, %d plugins\n", out, len(reg.Themes), len(reg.Plugins))
 }
 
-// checkWeb checks registry.json, the frozen registry of MixMusic 0.4 and
+// checkWeb checks registry.json, the frozen registry of MixYun 0.4 and
 // before: that it reads, and sends them to web/ of the registry branch.
 func checkWeb(community string) error {
 	data, err := os.ReadFile(filepath.Join(community, "registry.json"))
@@ -128,7 +128,7 @@ func stage(community, dir string, entries []addons.Entry) (int, error) {
 	return n, nil
 }
 
-// builtinIDs returns the IDs of the themes MixMusic ships with, which
+// builtinIDs returns the IDs of the themes MixYun ships with, which
 // community themes may not take.
 func builtinIDs(dir string) (map[string]bool, error) {
 	ids := map[string]bool{}
@@ -166,7 +166,7 @@ func collect(community string, kind addons.Kind, builtin map[string]bool, api in
 		switch {
 		case err != nil:
 		case kind == addons.KindTheme && builtin[e.ID]:
-			err = errors.New("a theme MixMusic ships with has this id")
+			err = errors.New("a theme MixYun ships with has this id")
 		case kind == addons.KindPlugin && !e.APICompatible(api):
 			min, max := e.APIRange()
 			err = fmt.Errorf("plugins here must run on the plugin API %d: it supports %d to %d", api, min, max)

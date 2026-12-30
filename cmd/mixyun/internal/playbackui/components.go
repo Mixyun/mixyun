@@ -8,8 +8,8 @@ import (
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
-	"github.com/fzn0x/mixmusic/internal/media"
-	"github.com/fzn0x/mixmusic/locales"
+	"github.com/mixyun/mixyun/internal/media"
+	"github.com/mixyun/mixyun/locales"
 )
 
 // Clock writes a duration as 3:28 or 1:02:03, as the player bar shows

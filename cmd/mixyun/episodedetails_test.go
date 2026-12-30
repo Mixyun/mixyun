@@ -6,10 +6,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fzn0x/mixmusic/internal/app"
-	"github.com/fzn0x/mixmusic/internal/media"
-	"github.com/fzn0x/mixmusic/internal/player"
-	"github.com/fzn0x/mixmusic/lyrics"
+	"github.com/mixyun/mixyun/internal/app"
+	"github.com/mixyun/mixyun/internal/media"
+	"github.com/mixyun/mixyun/internal/player"
+	"github.com/mixyun/mixyun/lyrics"
 )
 
 // detailsEpisode is an episode of 34 minutes, whose artists are its

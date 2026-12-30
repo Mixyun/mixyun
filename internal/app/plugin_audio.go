@@ -4,8 +4,8 @@ import (
 	"context"
 	"net/http"
 
-	"github.com/fzn0x/mixmusic/internal/audio"
-	"github.com/fzn0x/mixmusic/internal/pluginsources"
+	"github.com/mixyun/mixyun/internal/audio"
+	"github.com/mixyun/mixyun/internal/pluginsources"
 )
 
 // pluginAudioClient builds the http client of one plugin source. Tests may

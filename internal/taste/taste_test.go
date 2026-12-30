@@ -1,5 +1,5 @@
-// Adapted from fzn0x/mixmusic at c2fcd83c19a5.
-// Copyright (c) 2026 MixMusic contributors. See LICENSE-MIT.
+// Adapted from mixyun/mixyun at c2fcd83c19a5.
+// Copyright (c) 2026 MixYun contributors. See LICENSE-MIT.
 
 package taste
 
@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fzn0x/mixmusic/internal/media"
+	"github.com/mixyun/mixyun/internal/media"
 )
 
 // crowd is the input of a listener of n artists, each with a track of

@@ -8,8 +8,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/fzn0x/mixmusic/internal/media"
-	"github.com/fzn0x/mixmusic/internal/recommend"
+	"github.com/mixyun/mixyun/internal/media"
+	"github.com/mixyun/mixyun/internal/recommend"
 )
 
 const roamAccessBudget = 60

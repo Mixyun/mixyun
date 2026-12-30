@@ -4,7 +4,7 @@ package main
 // dialog, what a track is and how it plays: where it comes from, its codec
 // and file, its bitrate, sample rate, bit depth, channels and length, and
 // of a file on this computer, its path, size and tags; of the track that
-// plays, what MixMusic's audio engine plays and how loud. What it tells
+// plays, what MixYun's audio engine plays and how loud. What it tells
 // comes from internal/app's TrackInfo.
 
 import (
@@ -18,13 +18,13 @@ import (
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
-	"github.com/fzn0x/mixmusic/internal/app"
-	"github.com/fzn0x/mixmusic/internal/audio"
-	"github.com/fzn0x/mixmusic/internal/localfiles"
-	"github.com/fzn0x/mixmusic/internal/media"
-	"github.com/fzn0x/mixmusic/internal/player"
-	"github.com/fzn0x/mixmusic/internal/pluginsources"
-	"github.com/fzn0x/mixmusic/locales"
+	"github.com/mixyun/mixyun/internal/app"
+	"github.com/mixyun/mixyun/internal/audio"
+	"github.com/mixyun/mixyun/internal/localfiles"
+	"github.com/mixyun/mixyun/internal/media"
+	"github.com/mixyun/mixyun/internal/player"
+	"github.com/mixyun/mixyun/internal/pluginsources"
+	"github.com/mixyun/mixyun/locales"
 )
 
 // trackInfoView is the dialog of Track info: whether it shows, the track
@@ -62,7 +62,7 @@ const trackInfoWait = 10 * time.Second
 // it.
 var showInFolder = func(path string) { mygo.Shell.ShowItemInFolder(path) }
 
-// trackInfoOf tells what MixMusic knows of t, which plays as now tells
+// trackInfoOf tells what MixYun knows of t, which plays as now tells
 // when it's the track playing; tests replace it.
 var trackInfoOf = func(s *shell, ctx context.Context, t media.Track, now *player.Source) (app.TrackInfo, error) {
 	return s.svc.Player.TrackInfo(ctx, t, now)
@@ -506,7 +506,7 @@ func fileLabel(kind app.FileKind) string {
 	return locales.TrackInfoFile()
 }
 
-// playingLine tells what MixMusic's audio engine plays of the track
+// playingLine tells what MixYun's audio engine plays of the track
 // playing, and from where, once it opened it.
 func playingLine(info app.TrackInfo) string {
 	e := info.Engine
@@ -551,7 +551,7 @@ func playingLine(info app.TrackInfo) string {
 	return line
 }
 
-// processingLine tells what MixMusic's engine does to the sound of the
+// processingLine tells what MixYun's engine does to the sound of the
 // track playing, past what the Loudness row tells: the equalizer, the
 // speed, and mixing more channels down to stereo.
 func processingLine(info app.TrackInfo) string {

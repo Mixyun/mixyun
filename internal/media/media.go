@@ -26,9 +26,9 @@ const (
 	// SourceJellyfin is the user's own Jellyfin server, through its API.
 	SourceJellyfin Source = "jellyfin"
 	SourceNAS      Source = "nas"
-	// SourceLocal is MixMusic itself: playlists made in the app.
+	// SourceLocal is MixYun itself: playlists made in the app.
 	SourceLocal Source = "local"
-	// SourceFile is the music kept on the user's computer, which MixMusic
+	// SourceFile is the music kept on the user's computer, which MixYun
 	// plays from its files, and sends to no service.
 	SourceFile Source = "file"
 )
@@ -86,7 +86,7 @@ type Track struct {
 	Video bool `json:"video,omitempty"`
 	// VideoType is the kind of video YouTube Music says a Video is, as
 	// VideoOfficial or VideoUser, or another, as a podcast's episode. It is
-	// empty for tracks kept before MixMusic read it.
+	// empty for tracks kept before MixYun read it.
 	VideoType string `json:"videoType,omitempty"`
 	// Plays is how many times the track played, as its service counts
 	// them: a song's plays on YouTube Music, a video's views. 0 is unknown,
@@ -130,7 +130,7 @@ const (
 // MusicVideo reports whether the track is a music video whose picture is
 // worth showing: an official one, or one someone uploaded. A song is none,
 // whose video is a still of its cover, nor is a podcast's episode. A video
-// kept before MixMusic read their kinds counts as one: songs were never
+// kept before MixYun read their kinds counts as one: songs were never
 // videos.
 func (t Track) MusicVideo() bool {
 	switch t.VideoType {
@@ -250,7 +250,7 @@ type Playlist struct {
 	More string `json:"-"`
 	// NextPage binds a plugin continuation to its source, playlist and account.
 	NextPage func(context.Context) (Playlist, error) `json:"-"`
-	// Cut is set for a playlist of more tracks than MixMusic reads,
+	// Cut is set for a playlist of more tracks than MixYun reads,
 	// MaxTracks: it holds the first of them.
 	Cut bool `json:"-"`
 	// Unplayable counts the items of the playlist its service lists that
@@ -259,7 +259,7 @@ type Playlist struct {
 	Unplayable Unplayable `json:"-"`
 }
 
-// Unplayable counts the items of a playlist that can't play in MixMusic,
+// Unplayable counts the items of a playlist that can't play in MixYun,
 // by kind. Any service fills what it has.
 type Unplayable struct {
 	// Local counts local files, which only the app that has them plays.
@@ -309,7 +309,7 @@ type Shelf struct {
 	// Key names the shelf among its service's, in words that stay the
 	// same in every language and from day to day, as its title doesn't:
 	// on YouTube Music, the page its title or its More button opens, and
-	// the kind of shelf on Spotify and in MixMusic. It is "" where the
+	// the kind of shelf on Spotify and in MixYun. It is "" where the
 	// service names it by its title alone.
 	Key string `json:"key,omitempty"`
 }

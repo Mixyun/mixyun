@@ -11,11 +11,11 @@ import (
 
 	"github.com/gdamore/tcell/v2"
 
-	"github.com/fzn0x/mixmusic/internal/core/control"
-	"github.com/fzn0x/mixmusic/internal/core/paths"
-	"github.com/fzn0x/mixmusic/internal/media"
-	"github.com/fzn0x/mixmusic/internal/remote"
-	"github.com/fzn0x/mixmusic/internal/tui"
+	"github.com/mixyun/mixyun/internal/core/control"
+	"github.com/mixyun/mixyun/internal/core/paths"
+	"github.com/mixyun/mixyun/internal/media"
+	"github.com/mixyun/mixyun/internal/remote"
+	"github.com/mixyun/mixyun/internal/tui"
 )
 
 func TestStandaloneFirstFrameUnder100msAndFlush(t *testing.T) {
@@ -140,7 +140,7 @@ func TestRemoteBackendSelfIdentityZeroPairing(t *testing.T) {
 	}
 	srv := &remote.Server{
 		Identity: id,
-		Name:     "Desktop Mixyun",
+		Name:     "Desktop MixYun",
 		Host:     host,
 	}
 	go func() { _ = srv.Serve(ln) }()

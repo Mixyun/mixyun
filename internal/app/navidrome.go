@@ -6,19 +6,19 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/fzn0x/mixmusic/internal/core/catalog"
-	"github.com/fzn0x/mixmusic/internal/core/engine"
-	"github.com/fzn0x/mixmusic/internal/listenbrainz"
-	"github.com/fzn0x/mixmusic/internal/media"
-	"github.com/fzn0x/mixmusic/internal/stream"
-	"github.com/fzn0x/mixmusic/internal/subsonic"
+	"github.com/mixyun/mixyun/internal/core/catalog"
+	"github.com/mixyun/mixyun/internal/core/engine"
+	"github.com/mixyun/mixyun/internal/listenbrainz"
+	"github.com/mixyun/mixyun/internal/media"
+	"github.com/mixyun/mixyun/internal/stream"
+	"github.com/mixyun/mixyun/internal/subsonic"
 )
 
 // navidromeSecret is the key, in the system's credential store, of the
 // Navidrome connection: the server, the user's name and password.
 const navidromeSecret = "navidrome"
 
-// navidromeLogin connects MixMusic to the user's Navidrome server.
+// navidromeLogin connects MixYun to the user's Navidrome server.
 type navidromeLogin struct {
 	Server   string `json:"server"`
 	User     string `json:"user"`
@@ -52,7 +52,7 @@ func (a *App) navidromeAccount() NavidromeAccount {
 
 // NavidromeLogin connects to the user's Navidrome server, at the address
 // server as they wrote it, as user: the server checks the password, and
-// MixMusic keeps it in the system's credential store until the user
+// MixYun keeps it in the system's credential store until the user
 // disconnects. Plain http goes only to a server on the local network.
 func (s *Accounts) NavidromeLogin(ctx context.Context, server, user, password string) (AccountsStatus, error) {
 	a := s.a
@@ -70,7 +70,7 @@ func (s *Accounts) NavidromeLogin(ctx context.Context, server, user, password st
 	check := subsonic.New()
 	check.SetLogin(addr, user, password)
 	if err := check.Ping(ctx); err != nil {
-		return AccountsStatus{}, fmt.Errorf("Mixyun couldn't connect to Navidrome, so nothing was kept: %w", err)
+		return AccountsStatus{}, fmt.Errorf("MixYun couldn't connect to Navidrome, so nothing was kept: %w", err)
 	}
 	l := navidromeLogin{Server: addr, User: user, Password: password}
 	if err := a.navidromeStore.Save(l); err != nil {

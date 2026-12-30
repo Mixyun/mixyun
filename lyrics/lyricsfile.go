@@ -83,7 +83,7 @@ func readLyricsfile(doc string) (lines []Line, ok bool) {
 				cur.words = append(cur.words, lyricsfileItem{start: -1, end: -1})
 				word, wordAt = &cur.words[len(cur.words)-1], at
 			default:
-				// An item of a list MixMusic doesn't read.
+				// An item of a list MixYun doesn't read.
 				word, wordAt = &lyricsfileItem{}, at
 			}
 			if rest == "" {
@@ -132,7 +132,7 @@ func readLyricsfile(doc string) (lines []Line, ok bool) {
 				list = ""
 			}
 		default:
-			continue // a key of a mapping MixMusic doesn't read
+			continue // a key of a mapping MixYun doesn't read
 		}
 		switch key {
 		case "text":

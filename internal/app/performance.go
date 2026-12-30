@@ -4,7 +4,7 @@ import (
 	"log"
 	"os"
 
-	"github.com/fzn0x/mixmusic/internal/diag"
+	"github.com/mixyun/mixyun/internal/diag"
 )
 
 // StartPerformance runs before the main window attaches to MyGo.

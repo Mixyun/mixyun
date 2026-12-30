@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Opens MixMusic in Android's emulator, which the Android job starts, and
+# Opens MixYun in Android's emulator, which the Android job starts, and
 # checks it there with phone-check.sh (#885). The APK is the build of
 # e2e.go, debuggable: only such a build takes the environment from its
 # launch, and lets run-as read its files and write them.
@@ -9,7 +9,7 @@
 # foreground, with its notification, pauses and plays again as its
 # controls ask, and plays on with the screen off and Android idle.
 #
-#   bash .github/scripts/android-check.sh mixmusic-e2e.apk
+#   bash .github/scripts/android-check.sh mixyun-e2e.apk
 set -euo pipefail
 
 apk=$1
@@ -45,7 +45,7 @@ ended() {
 	fi
 	if (( code != 0 )); then
 		timeout 5 adb devices -l >"$diagnostics/devices.txt" 2>&1 || true
-		cp -f mixmusic-android*.png "$diagnostics/" 2>/dev/null || true
+		cp -f mixyun-android*.png "$diagnostics/" 2>/dev/null || true
 		printf 'Android (%s): %s\n' "$diagnostics" "$(cat emulator-crashed 2>/dev/null || echo 'check failed; inspect logs')" >>"${GITHUB_STEP_SUMMARY:-/dev/null}"
 	fi
 	exit "$code"
@@ -58,25 +58,25 @@ logger=$!
 adb install -r "$apk"
 # Music sources come from marketplace plugins: install the fixture
 # providers so a fresh install can read the phone's music offline.
-adb shell mkdir -p /data/local/tmp/mixmusic-providers/files /data/local/tmp/mixmusic-providers/youtube-music
+adb shell mkdir -p /data/local/tmp/mixyun-providers/files /data/local/tmp/mixyun-providers/youtube-music
 for id in files youtube-music; do
-	adb push ".github/scripts/providers/$id/plugin.json" "/data/local/tmp/mixmusic-providers/$id/plugin.json" >/dev/null
-	adb push ".github/scripts/providers/$id/index.js" "/data/local/tmp/mixmusic-providers/$id/index.js" >/dev/null
-	adb shell "run-as $pkg mkdir -p files/Mixyun/addons/plugins/$id"
-	adb shell "run-as $pkg cp /data/local/tmp/mixmusic-providers/$id/plugin.json /data/local/tmp/mixmusic-providers/$id/index.js files/Mixyun/addons/plugins/$id/"
+	adb push ".github/scripts/providers/$id/plugin.json" "/data/local/tmp/mixyun-providers/$id/plugin.json" >/dev/null
+	adb push ".github/scripts/providers/$id/index.js" "/data/local/tmp/mixyun-providers/$id/index.js" >/dev/null
+	adb shell "run-as $pkg mkdir -p files/MixYun/addons/plugins/$id"
+	adb shell "run-as $pkg cp /data/local/tmp/mixyun-providers/$id/plugin.json /data/local/tmp/mixyun-providers/$id/index.js files/MixYun/addons/plugins/$id/"
 done
 providers=$(mktemp)
 printf '{"enabledPlugins":["files","youtube-music"]}\n' >"$providers"
-adb push "$providers" /data/local/tmp/mixmusic-providers/settings.json >/dev/null
+adb push "$providers" /data/local/tmp/mixyun-providers/settings.json >/dev/null
 rm -f "$providers"
-adb shell "run-as $pkg mkdir -p files/Mixyun"
-adb shell "run-as $pkg cp /data/local/tmp/mixmusic-providers/settings.json files/Mixyun/settings.json"
+adb shell "run-as $pkg mkdir -p files/MixYun"
+adb shell "run-as $pkg cp /data/local/tmp/mixyun-providers/settings.json files/MixYun/settings.json"
 # A socket of the abstract namespace, which adb forwards to: the app's
 # files are out of adb's reach.
-adb shell am start -W -n "$pkg/dev.mygo.MyGoActivity" --es mygo.env MYGO_AUTOMATION=@mixmusic
-adb forward tcp:9000 localabstract:mixmusic
-bash .github/scripts/phone-check.sh tcp:localhost:9000 mixmusic-android.png \
-	adb shell run-as "$pkg" cat files/Mixyun/logs/mixmusic.log
+adb shell am start -W -n "$pkg/dev.mygo.MyGoActivity" --es mygo.env MYGO_AUTOMATION=@mixyun
+adb forward tcp:9000 localabstract:mixyun
+bash .github/scripts/phone-check.sh tcp:localhost:9000 mixyun-android.png \
+	adb shell run-as "$pkg" cat files/MixYun/logs/mixyun.log
 
 status=0
 fail() {
@@ -85,7 +85,7 @@ fail() {
 	failed=1
 }
 
-# session prints MixMusic's media session, as Android tells it. The
+# session prints MixYun's media session, as Android tells it. The
 # emulator can be busy enough during boot that dumpsys takes several seconds.
 session() {
 	local all code
@@ -101,7 +101,7 @@ session() {
 			return 1
 		}
 	}
-	grep -A 30 -F "$pkg/MixMusic" <<<"$all" || true
+	grep -A 30 -F "$pkg/MixYun" <<<"$all" || true
 }
 
 # state tells whether the session's state is $1: 3 plays and 2 is paused,
@@ -142,7 +142,7 @@ waitstate() {
 	return 1
 }
 
-# The phone's music: Android's Music folder, which MixMusic reads once the
+# The phone's music: Android's Music folder, which MixYun reads once the
 # user lets it (#902), as pm grant does here, with a minute and a half of a
 # quiet tone.
 adb shell am force-stop "$pkg"
@@ -160,10 +160,10 @@ adb shell mkdir -p /sdcard/Music
 adb push Tone.wav /sdcard/Music/Tone.wav >/dev/null
 adb shell pm grant "$pkg" android.permission.READ_MEDIA_AUDIO
 
-# MixMusic plays it, muted, as its captures play (capture.go): the phone's
+# MixYun plays it, muted, as its captures play (capture.go): the phone's
 # own output plays it all the same.
-adb shell am start -W -n "$pkg/dev.mygo.MyGoActivity" --es mygo.env "'MIXMUSIC_CAPTURE=$home/capture
-MIXMUSIC_CAPTURE_ROUTES=act:wait:10s|act:mute|act:local'"
+adb shell am start -W -n "$pkg/dev.mygo.MyGoActivity" --es mygo.env "'MIXYUN_CAPTURE=$home/capture
+MIXYUN_CAPTURE_ROUTES=act:wait:10s|act:mute|act:local'"
 if waitstate 3 90; then
 	# An output that can't play fails at once, and pauses the engine:
 	# still playing a while later, it plays.
@@ -171,20 +171,20 @@ if waitstate 3 90; then
 	state 3 || fail "The phone's media session stopped playing: the output failed."
 	grep -q 'description=Tone' <<<"$(session)" || fail "The phone's media session doesn't show the song."
 	grep -q 'isForeground=true' <<<"$(adb shell dumpsys activity services "$pkg")" ||
-		fail "MixMusic plays with no service in the foreground."
+		fail "MixYun plays with no service in the foreground."
 	grep -q "pkg=$pkg" <<<"$(adb shell dumpsys notification --noredact)" ||
-		fail "Android shows no notification of MixMusic's media session."
+		fail "Android shows no notification of MixYun's media session."
 	adb shell cmd statusbar expand-notifications || true
 	sleep 2
-	adb exec-out screencap -p >mixmusic-android-session.png || echo "::warning::No screenshot of the notification."
+	adb exec-out screencap -p >mixyun-android-session.png || echo "::warning::No screenshot of the notification."
 	adb shell cmd statusbar collapse || true
 	# The controls: the notification's buttons, headphones' and a car's
 	# send these.
 	adb shell cmd media_session dispatch pause || fail "Android couldn't send the media key pause."
-	waitstate 2 30 || fail "The phone's media controls didn't pause MixMusic."
+	waitstate 2 30 || fail "The phone's media controls didn't pause MixYun."
 	before=$(position)
 	adb shell cmd media_session dispatch play || fail "Android couldn't send the media key play."
-	waitstate 3 30 || fail "The phone's media controls didn't play MixMusic again."
+	waitstate 3 30 || fail "The phone's media controls didn't play MixYun again."
 	# The screen off, and Android idle, as a phone in a pocket: the service
 	# in the foreground plays on. Paused after, the song is 20 s further.
 	adb shell dumpsys battery unplug || true
@@ -201,22 +201,22 @@ if waitstate 3 90; then
 		if [ -z "$before" ] || [ -z "$after" ]; then
 			fail "The phone's media session has no position."
 		elif [ $((after - before)) -lt 15000 ]; then
-			fail "MixMusic played $(((after - before) / 1000)) s of 20 with the screen off: Android stopped it."
+			fail "MixYun played $(((after - before) / 1000)) s of 20 with the screen off: Android stopped it."
 		fi
 	else
-		fail "The phone's media controls didn't pause MixMusic with the screen off."
+		fail "The phone's media controls didn't pause MixYun with the screen off."
 	fi
 else
 	fail "The phone's media session never played the phone's music."
 fi
-echo "MixMusic's media session:"
+echo "MixYun's media session:"
 session
 adb shell am force-stop "$pkg"
-echo "MixMusic's log:"
-adb shell run-as "$pkg" cat files/Mixyun/logs/mixmusic.log || true
+echo "MixYun's log:"
+adb shell run-as "$pkg" cat files/MixYun/logs/mixyun.log || true
 [ "$failed" = 0 ] || status=1
 
-# What Android logged of MixMusic, a crash's report among it. With the
+# What Android logged of MixYun, a crash's report among it. With the
 # emulator gone, logcat would wait for it until the job's time ran out.
 if timeout 5 adb get-state >/dev/null 2>&1; then
 	timeout 60 adb logcat -d -s mygo Go AndroidRuntime >logcat.txt || true
@@ -224,7 +224,7 @@ else
 	echo "The emulator is gone, and Android's log with it." >logcat.txt
 fi
 if [ "$status" != 0 ]; then
-	echo "Android's log of MixMusic:"
+	echo "Android's log of MixYun:"
 	cat logcat.txt
 fi
 exit "$status"

@@ -8,17 +8,17 @@ import (
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 
-	"github.com/fzn0x/mixmusic/internal/app"
-	"github.com/fzn0x/mixmusic/locales"
+	"github.com/mixyun/mixyun/internal/app"
+	"github.com/mixyun/mixyun/locales"
 )
 
 func init() { addSettings("sync", 20, (*shell).backupSettings) }
 
-// restartApp starts Mixyun again, to put an imported backup in place;
+// restartApp starts MixYun again, to put an imported backup in place;
 // tests replace it.
 var restartApp = func(sys *app.System) { sys.Restart() }
 
-// backupSettings export a backup of what the user made in Mixyun, and
+// backupSettings export a backup of what the user made in MixYun, and
 // import one (#7).
 func (s *shell) backupSettings() {
 	s.group(locales.BackupGroup(), func() {
@@ -123,7 +123,7 @@ func (s *shell) chooseBackup() {
 }
 
 // importBackup checks the backup at path and, when it is one, starts
-// Mixyun again to put it in place; otherwise it says why, and nothing
+// MixYun again to put it in place; otherwise it says why, and nothing
 // changes.
 func (s *shell) importBackup(path string) {
 	phone := onPhone

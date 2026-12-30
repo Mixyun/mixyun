@@ -8,8 +8,8 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/fzn0x/mixmusic/internal/listenbrainz"
-	"github.com/fzn0x/mixmusic/internal/scrobble"
+	"github.com/mixyun/mixyun/internal/listenbrainz"
+	"github.com/mixyun/mixyun/internal/scrobble"
 )
 
 // listenbrainzSecret is the key, in the system's credential store, of the
@@ -31,7 +31,7 @@ var errListenBrainzToken = errors.New("ListenBrainz doesn't accept this token")
 // isn't on the local network.
 var errPlainRemote = errors.New("plain http is for a server on your local network alone, as the token would travel unencrypted: use the server's https address")
 
-// listenbrainzCredentials connect MixMusic to the user's account on a
+// listenbrainzCredentials connect MixYun to the user's account on a
 // server of ListenBrainz's API.
 type listenbrainzCredentials struct {
 	// Server is the address of the API, "" for ListenBrainz's own.
@@ -170,7 +170,7 @@ func (a *App) listenbrainzCheck(ctx context.Context, token, server string) (list
 	case errors.Is(err, listenbrainz.ErrTokenRefused):
 		return listenbrainzCredentials{}, errListenBrainzToken
 	case err != nil:
-		return listenbrainzCredentials{}, fmt.Errorf("Mixyun couldn't check the token with the server, so nothing was kept: check its address and your connection (%v)", err)
+		return listenbrainzCredentials{}, fmt.Errorf("MixYun couldn't check the token with the server, so nothing was kept: check its address and your connection (%v)", err)
 	}
 	c := listenbrainzCredentials{Token: token, Name: name}
 	if addr != listenbrainz.DefaultServer {
@@ -179,10 +179,10 @@ func (a *App) listenbrainzCheck(ctx context.Context, token, server string) (list
 	return c, nil
 }
 
-// ListenBrainzLogin connects MixMusic to the user's account on
+// ListenBrainzLogin connects MixYun to the user's account on
 // ListenBrainz, or on the server at the address server, "" for
 // ListenBrainz's own, with their user token: the server checks it, and
-// MixMusic keeps it in the system's credential store until the user
+// MixYun keeps it in the system's credential store until the user
 // disconnects. A token the server refuses keeps nothing.
 func (s *Accounts) ListenBrainzLogin(ctx context.Context, token, server string) (AccountsStatus, error) {
 	c, err := s.a.listenbrainzCheck(ctx, token, server)
@@ -258,7 +258,7 @@ func (s *Accounts) ListenBrainzResolve(ctx context.Context, send bool) error {
 	return s.a.listenbrainzSwitch(l, *c)
 }
 
-// ListenBrainzLogout disconnects MixMusic from ListenBrainz: it forgets
+// ListenBrainzLogout disconnects MixYun from ListenBrainz: it forgets
 // the token, and drops the listens that wait to be sent, and the IDs of
 // the recordings kept for loves.
 func (s *Accounts) ListenBrainzLogout(ctx context.Context) error {

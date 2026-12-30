@@ -6,10 +6,10 @@ import (
 	"io"
 	"time"
 
-	"github.com/fzn0x/mixmusic/aac"
-	"github.com/fzn0x/mixmusic/ac3"
-	"github.com/fzn0x/mixmusic/mp4"
-	"github.com/fzn0x/mixmusic/resample"
+	"github.com/mixyun/mixyun/aac"
+	"github.com/mixyun/mixyun/ac3"
+	"github.com/mixyun/mixyun/mp4"
+	"github.com/mixyun/mixyun/resample"
 )
 
 // frameDecoder is the decoder of an MP4 track's samples: AAC-LC's, or

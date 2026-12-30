@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fzn0x/mixmusic/internal/media"
+	"github.com/mixyun/mixyun/internal/media"
 )
 
 // TestArtistSongsList keeps the playlist of all an artist's songs that

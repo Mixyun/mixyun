@@ -18,14 +18,14 @@ import (
 	"strings"
 	"time"
 
-	"github.com/fzn0x/mixmusic/internal/mcp"
-	"github.com/fzn0x/mixmusic/internal/media"
-	"github.com/fzn0x/mixmusic/internal/player"
-	"github.com/fzn0x/mixmusic/internal/remote"
+	"github.com/mixyun/mixyun/internal/mcp"
+	"github.com/mixyun/mixyun/internal/media"
+	"github.com/mixyun/mixyun/internal/player"
+	"github.com/mixyun/mixyun/internal/remote"
 )
 
 // errNoPlayer is why a tool can't reach the player.
-var errNoPlayer = errors.New("Mixyun's player isn't ready yet, as Mixyun is still starting: try again in a moment")
+var errNoPlayer = errors.New("MixYun's player isn't ready yet, as MixYun is still starting: try again in a moment")
 
 // assistantPlayer is the player, as remote control has it.
 func (a *App) assistantPlayer() (*player.Player, error) {
@@ -37,7 +37,7 @@ func (a *App) assistantPlayer() (*player.Player, error) {
 
 // assistantDid shows the user what an assistant did, as a toast, and logs it.
 func assistantDid(p *player.Player, what string) {
-	log.Printf("mixmusic: AI assistants: %s", what)
+	log.Printf("mixyun: AI assistants: %s", what)
 	p.Tell(player.Notice{Message: "An AI assistant " + what})
 }
 
@@ -77,7 +77,7 @@ func serviceName(s media.Source) string {
 	case media.SourceFile:
 		return "this computer"
 	case media.SourceLocal:
-		return "Mixyun"
+		return "MixYun"
 	}
 	return string(s)
 }
@@ -123,7 +123,7 @@ const noArgs = `{"type":"object","properties":{},"additionalProperties":false}`
 func (a *App) assistantTools() []mcp.Tool {
 	tools := []mcp.Tool{
 		{Name: "now_playing", Title: "Now playing", ReadOnly: true, Input: json.RawMessage(noArgs),
-			Description: "Tells what Mixyun plays: the track, with its artists, album and service, whether it plays or is " +
+			Description: "Tells what MixYun plays: the track, with its artists, album and service, whether it plays or is " +
 				"paused, where it is and how long it is in seconds, the volume, shuffle and repeat. The track is null " +
 				"when nothing is in the queue.",
 			Call: a.toolNowPlaying},
@@ -161,7 +161,7 @@ func (a *App) assistantTools() []mcp.Tool {
 				`"percent":{"type":"integer","minimum":0,"maximum":100,"description":"The volume, from 0 to 100."},` +
 				`"by_percent":{"type":"integer","minimum":-100,"maximum":100,"description":"How much to turn the volume up, or down when negative."}},` +
 				`"additionalProperties":false}`),
-			Description: "Sets Mixyun's volume: give percent, or by_percent, not both. It unmutes.",
+			Description: "Sets MixYun's volume: give percent, or by_percent, not both. It unmutes.",
 			Call:        a.toolVolume},
 		{Name: "list_sources", Title: "Search sources", ReadOnly: true, OpenWorld: true, Input: json.RawMessage(noArgs),
 			Description: "Lists available desktop catalog sources, sign-in status and capabilities. Use an exact id as search.source.", Call: a.toolSources},
@@ -188,7 +188,7 @@ func (a *App) assistantTools() []mcp.Tool {
 				"when the user's autoplay is on.",
 			Call: a.toolPlayResult},
 		{Name: "list_playlists", Title: "Your playlists", ReadOnly: true, OpenWorld: true, Input: json.RawMessage(noArgs),
-			Description: "Lists the user's own: their liked songs, their mixes made in Mixyun, and their playlists on " +
+			Description: "Lists the user's own: their liked songs, their mixes made in MixYun, and their playlists on " +
 				"YouTube Music and Spotify, when they signed in to those. Each has an id, which play_playlist and " +
 				"play_result take.",
 			Call: a.toolPlaylists},

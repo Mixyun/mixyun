@@ -1,6 +1,6 @@
 # Roam and recommendations
 
-Mixyun's built-in multi-source Roam is split into pure ranking logic,
+MixYun's built-in multi-source Roam is split into pure ranking logic,
 multi-source candidate aggregation, and UI state:
 
 - **`internal/recommend`** implements the local taste profile (`profile.go`)

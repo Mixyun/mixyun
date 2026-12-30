@@ -3,8 +3,8 @@ package main
 import (
 	"slices"
 
-	"github.com/fzn0x/mixmusic/internal/volume"
-	"github.com/fzn0x/mixmusic/locales"
+	"github.com/mixyun/mixyun/internal/volume"
+	"github.com/mixyun/mixyun/locales"
 )
 
 func init() { addSettings(advancedOf("playback"), 10, (*shell).volumeSettings) }

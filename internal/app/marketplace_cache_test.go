@@ -9,9 +9,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fzn0x/mixmusic/internal/addons"
-	"github.com/fzn0x/mixmusic/internal/settings"
-	"github.com/fzn0x/mixmusic/internal/store"
+	"github.com/mixyun/mixyun/internal/addons"
+	"github.com/mixyun/mixyun/internal/settings"
+	"github.com/mixyun/mixyun/internal/store"
 )
 
 // blockingRegistryTransport holds a registry request until released.

@@ -18,9 +18,9 @@ import (
 
 	"github.com/grafana/sobek"
 
-	"github.com/fzn0x/mixmusic/internal/addons"
-	"github.com/fzn0x/mixmusic/internal/media"
-	"github.com/fzn0x/mixmusic/internal/player"
+	"github.com/mixyun/mixyun/internal/addons"
+	"github.com/mixyun/mixyun/internal/media"
+	"github.com/mixyun/mixyun/internal/player"
 )
 
 //go:embed api.js
@@ -102,7 +102,7 @@ func newPlugin(h *Host, p addons.Plugin) *plugin {
 func (pl *plugin) interrupt() {
 	pl.interrupted.Store(true)
 	if vm := pl.runtime.Load(); vm != nil {
-		vm.Interrupt("Mixyun stopped the plugin")
+		vm.Interrupt("MixYun stopped the plugin")
 	}
 }
 
@@ -114,7 +114,7 @@ func (pl *plugin) markReady() {
 // the API.
 func (pl *plugin) activate(p addons.Plugin) error {
 	if p.API < 2 {
-		return errors.New("it was made for the web interface Mixyun had before: its author can update it for Mixyun's own interface (\"api\": 2)")
+		return errors.New("it was made for the web interface MixYun had before: its author can update it for MixYun's own interface (\"api\": 2)")
 	}
 	if err := p.APICompatible(addons.PluginAPI); err != nil {
 		return err
@@ -153,7 +153,7 @@ func (pl *plugin) activate(p addons.Plugin) error {
 	return nil
 }
 
-// settle keeps what activate returned: a function MixMusic calls when it
+// settle keeps what activate returned: a function MixYun calls when it
 // stops the plugin, or a promise of one.
 func (pl *plugin) settle(result sobek.Value) {
 	if fn, ok := sobek.AssertFunction(result); ok {
@@ -300,13 +300,13 @@ func (pl *plugin) globals() {
 	}
 }
 
-// log writes what the plugin logs to MixMusic's log.
+// log writes what the plugin logs to MixYun's log.
 func (pl *plugin) log(level string, args []sobek.Value) {
 	parts := make([]string, len(args))
 	for i, a := range args {
 		parts[i] = pl.describe(a)
 	}
-	log.Printf("mixmusic: plugin %s: %s%s", pl.id, prefix(level), strings.Join(parts, " "))
+	log.Printf("mixyun: plugin %s: %s%s", pl.id, prefix(level), strings.Join(parts, " "))
 }
 
 func prefix(level string) string {
@@ -403,7 +403,7 @@ func (pl *plugin) call(fn jsFunc, args ...sobek.Value) sobek.Value {
 	}
 	v, err := fn(sobek.Undefined(), args...)
 	if err != nil {
-		log.Printf("mixmusic: plugin %s: %v", pl.id, err)
+		log.Printf("mixyun: plugin %s: %v", pl.id, err)
 		return sobek.Undefined()
 	}
 	return v
@@ -430,7 +430,7 @@ func (pl *plugin) shutdown() {
 		pl.currentSourceCall = nil
 		pl.asyncCount, pl.networkCount = 0, 0
 		if recover() != nil {
-			log.Printf("mixmusic: plugin %s cleanup failed", pl.id)
+			log.Printf("mixyun: plugin %s cleanup failed", pl.id)
 		}
 	}()
 	for _, v := range pl.views {
@@ -482,7 +482,7 @@ func (pl *plugin) toGo(v sobek.Value, out any) {
 		panic(err)
 	}
 	if err := json.Unmarshal([]byte(s), out); err != nil {
-		panic(pl.vm.NewTypeError(fmt.Sprintf("not what Mixyun takes: %v", err)))
+		panic(pl.vm.NewTypeError(fmt.Sprintf("not what MixYun takes: %v", err)))
 	}
 }
 
@@ -650,7 +650,7 @@ func (pl *plugin) playerState() snapshot {
 func jsError(err error) error {
 	var exc *sobek.Exception
 	if errors.As(err, &exc) {
-		log.Printf("mixmusic: plugin: %v", err)
+		log.Printf("mixyun: plugin: %v", err)
 		return jsValueError(exc.Value())
 	}
 	return err

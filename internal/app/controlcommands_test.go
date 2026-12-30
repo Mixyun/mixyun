@@ -7,8 +7,8 @@ import (
 
 	"github.com/egoist/mygo"
 
-	"github.com/fzn0x/mixmusic/internal/media"
-	"github.com/fzn0x/mixmusic/internal/player"
+	"github.com/mixyun/mixyun/internal/media"
+	"github.com/mixyun/mixyun/internal/player"
 )
 
 // newControlledApp is a quiet app playing A then B, whose main window
@@ -56,33 +56,33 @@ func parseLink(t *testing.T, raw string) *url.URL {
 // aren't commands.
 func TestControlLinks(t *testing.T) {
 	for raw, want := range map[string]PlayerCommand{
-		"mixmusic://toggle":      {Command: CommandToggle},
-		"mixmusic://play":        {Command: CommandPlay},
-		"mixmusic://play/":       {Command: CommandPlay},
-		"mixmusic://pause":       {Command: CommandPause},
-		"mixmusic://next":        {Command: CommandNext},
-		"mixmusic://next/":       {Command: CommandNext},
-		"mixmusic://previous":    {Command: CommandPrevious},
-		"mixmusic://mute":        {Command: CommandMute},
-		"mixmusic://shuffle":     {Command: CommandShuffle},
-		"mixmusic://repeat":      {Command: CommandRepeat},
-		"mixmusic://volume-up":   {Command: CommandVolumeBy, Value: 0.05},
-		"mixmusic://volume-down": {Command: CommandVolumeBy, Value: -0.05},
-		"MIXMUSIC://next":        {Command: CommandNext},
+		"mixyun://toggle":      {Command: CommandToggle},
+		"mixyun://play":        {Command: CommandPlay},
+		"mixyun://play/":       {Command: CommandPlay},
+		"mixyun://pause":       {Command: CommandPause},
+		"mixyun://next":        {Command: CommandNext},
+		"mixyun://next/":       {Command: CommandNext},
+		"mixyun://previous":    {Command: CommandPrevious},
+		"mixyun://mute":        {Command: CommandMute},
+		"mixyun://shuffle":     {Command: CommandShuffle},
+		"mixyun://repeat":      {Command: CommandRepeat},
+		"mixyun://volume-up":   {Command: CommandVolumeBy, Value: 0.05},
+		"mixyun://volume-down": {Command: CommandVolumeBy, Value: -0.05},
+		"MIXYUN://next":        {Command: CommandNext},
 	} {
 		if got, ok := controlOf(parseLink(t, raw)); !ok || got != want {
 			t.Errorf("%s: %+v, %v, want %+v", raw, got, ok, want)
 		}
 	}
 	for _, raw := range []string{
-		"mixmusic://like",
-		"mixmusic://dislike",
-		"mixmusic://play/yt:abc",
-		"mixmusic://next/yt:abc",
-		"mixmusic://library",
-		"mixmusic://search?q=next",
-		"mixmusic:next",
-		"mixmusic://",
+		"mixyun://like",
+		"mixyun://dislike",
+		"mixyun://play/yt:abc",
+		"mixyun://next/yt:abc",
+		"mixyun://library",
+		"mixyun://search?q=next",
+		"mixyun:next",
+		"mixyun://",
 		"https://next",
 	} {
 		if got, ok := controlOf(parseLink(t, raw)); ok {
@@ -92,7 +92,7 @@ func TestControlLinks(t *testing.T) {
 }
 
 // TestControlLinkCommands follows the links as HandleURL does, on every
-// system: macOS hands MixMusic the link, Windows and Linux start it again
+// system: macOS hands MixYun the link, Windows and Linux start it again
 // with the link, which the start that runs takes. The player does each
 // command, and no window opens.
 func TestControlLinkCommands(t *testing.T) {
@@ -103,42 +103,42 @@ func TestControlLinkCommands(t *testing.T) {
 			t.Fatalf("%s isn't a command", raw)
 		}
 	}
-	follow("mixmusic://next")
+	follow("mixyun://next")
 	waitPlayer(t, p, "B playing", trackPlays("yt:b"))
-	follow("mixmusic://previous")
+	follow("mixyun://previous")
 	waitPlayer(t, p, "A playing again", trackPlays("yt:a"))
-	follow("mixmusic://pause")
+	follow("mixyun://pause")
 	waitPlayer(t, p, "paused", func(s player.State) bool { return !s.Playing })
 	// A toggle is the media key's: another at once is taken for the same
 	// press.
-	follow("mixmusic://toggle")
+	follow("mixyun://toggle")
 	waitPlayer(t, p, "playing after a toggle", func(s player.State) bool { return s.Playing })
-	follow("mixmusic://pause")
+	follow("mixyun://pause")
 	waitPlayer(t, p, "paused again", func(s player.State) bool { return !s.Playing })
-	follow("mixmusic://play")
+	follow("mixyun://play")
 	waitPlayer(t, p, "playing", func(s player.State) bool { return s.Playing })
-	follow("mixmusic://volume-up")
+	follow("mixyun://volume-up")
 	waitPlayer(t, p, "5% louder", func(s player.State) bool { return math.Abs(s.Volume-0.55) < 1e-9 })
-	follow("mixmusic://volume-down")
-	follow("mixmusic://volume-down")
+	follow("mixyun://volume-down")
+	follow("mixyun://volume-down")
 	waitPlayer(t, p, "5% quieter", func(s player.State) bool { return math.Abs(s.Volume-0.45) < 1e-9 })
-	follow("mixmusic://mute")
+	follow("mixyun://mute")
 	waitPlayer(t, p, "muted", func(s player.State) bool { return s.Muted })
-	follow("mixmusic://shuffle")
+	follow("mixyun://shuffle")
 	waitPlayer(t, p, "shuffled", func(s player.State) bool { return s.Shuffle })
-	follow("mixmusic://repeat")
+	follow("mixyun://repeat")
 	waitPlayer(t, p, "repeating all", func(s player.State) bool { return s.Repeat == player.RepeatAll })
 	// A page or a track to play isn't a command: HandleURL goes on to them.
-	for _, raw := range []string{"mixmusic://library", "mixmusic://play/yt:b"} {
+	for _, raw := range []string{"mixyun://library", "mixyun://play/yt:b"} {
 		if a.followControl(parseLink(t, raw)) {
 			t.Errorf("%s was taken for a command", raw)
 		}
 	}
 }
 
-// TestSecondStartFlags starts MixMusic again with flags, as a key or a
+// TestSecondStartFlags starts MixYun again with flags, as a key or a
 // script does on every system (on macOS, the program in the bundle): MyGo
-// hands the command line to the MixMusic that runs, whose player does
+// hands the command line to the MixYun that runs, whose player does
 // each command, and no window opens.
 func TestSecondStartFlags(t *testing.T) {
 	a, p := newControlledApp(t)
@@ -172,7 +172,7 @@ func TestSecondStartFlags(t *testing.T) {
 }
 
 // TestHasControlFlag tells the command lines main hands over to the
-// MixMusic that runs: each command's flag, anywhere among them, and
+// MixYun that runs: each command's flag, anywhere among them, and
 // nothing else.
 func TestHasControlFlag(t *testing.T) {
 	for name := range namedCommands {
@@ -183,14 +183,14 @@ func TestHasControlFlag(t *testing.T) {
 	if !HasControlFlag([]string{"--some-flag", "--next"}) {
 		t.Error("--next after another flag isn't one")
 	}
-	for _, args := range [][]string{nil, {"--like"}, {"--dislike"}, {"--mcp"}, {"--allow-firewall"}, {"mixmusic://next"}, {"next"}, {"-next"}} {
+	for _, args := range [][]string{nil, {"--like"}, {"--dislike"}, {"--mcp"}, {"--allow-firewall"}, {"mixyun://next"}, {"next"}, {"-next"}} {
 		if HasControlFlag(args) {
 			t.Errorf("%q has a command's flag", args)
 		}
 	}
 }
 
-// TestSecondStartLinks starts MixMusic again with a link, as a browser,
+// TestSecondStartLinks starts MixYun again with a link, as a browser,
 // a key or a script does on Windows and Linux. A command's link brings no
 // window forward, and its command is HandleURL's, which MyGo hands the
 // link to after: done here too, it would be done twice. A page, a track
@@ -198,9 +198,9 @@ func TestHasControlFlag(t *testing.T) {
 func TestSecondStartLinks(t *testing.T) {
 	a, p := newControlledApp(t)
 	for _, args := range [][]string{
-		{"mixmusic://pause"},
-		{"mixmusic://pause/"},
-		{"--some-flag", "mixmusic://pause"},
+		{"mixyun://pause"},
+		{"mixyun://pause/"},
+		{"--some-flag", "mixyun://pause"},
 	} {
 		if !a.controlled(args) {
 			t.Errorf("%q asked for no command", args)
@@ -215,9 +215,9 @@ func TestSecondStartLinks(t *testing.T) {
 	}
 	for _, args := range [][]string{
 		nil,
-		{"mixmusic://library"},
-		{"mixmusic://play/yt:b"},
-		{"mixmusic://like"},
+		{"mixyun://library"},
+		{"mixyun://play/yt:b"},
+		{"mixyun://like"},
 		{"--like"},
 		{"--dislike"},
 		{"-next"},

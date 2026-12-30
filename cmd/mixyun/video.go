@@ -1,7 +1,7 @@
 package main
 
 // The picture of music videos on the now playing page. MyGo draws no
-// video, so a web view of the main window shows a page of MixMusic's own,
+// video, so a web view of the main window shows a page of MixYun's own,
 // public/video.html, in place of the cover: it plays the picture, muted,
 // through Media Source Extensions, from the proxy (internal/app/video.go),
 // and follows the engine's clock, which the window sends it a few times a
@@ -23,11 +23,11 @@ import (
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
-	"github.com/fzn0x/mixmusic/internal/app"
-	"github.com/fzn0x/mixmusic/internal/media"
-	"github.com/fzn0x/mixmusic/internal/player"
-	"github.com/fzn0x/mixmusic/internal/settings"
-	"github.com/fzn0x/mixmusic/locales"
+	"github.com/mixyun/mixyun/internal/app"
+	"github.com/mixyun/mixyun/internal/media"
+	"github.com/mixyun/mixyun/internal/player"
+	"github.com/mixyun/mixyun/internal/settings"
+	"github.com/mixyun/mixyun/locales"
 )
 
 const (
@@ -585,7 +585,7 @@ func (s *shell) videoFailed(rec media.Track, why string) {
 		v.broken = map[string]bool{}
 	}
 	v.broken[rec.ID] = true
-	log.Printf("mixmusic: the picture of %s doesn't play: %s", rec.ID, why)
+	log.Printf("mixyun: the picture of %s doesn't play: %s", rec.ID, why)
 }
 
 // makeVideoView makes the web view of the picture, beside the main thread,
@@ -604,7 +604,7 @@ func (s *shell) makeVideoView() {
 			v.making = false
 			if err != nil {
 				v.problem = locales.VideoLoadFailed()
-				log.Printf("mixmusic: the picture of music videos can't show: %v", err)
+				log.Printf("mixyun: the picture of music videos can't show: %v", err)
 				if web != nil {
 					go web.Destroy()
 				}

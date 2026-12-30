@@ -10,7 +10,7 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/fzn0x/mixmusic/internal/jellyfin"
+	"github.com/mixyun/mixyun/internal/jellyfin"
 )
 
 type jellyfinFixture struct {

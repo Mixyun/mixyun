@@ -3,7 +3,7 @@ package player
 import (
 	"testing"
 
-	"github.com/fzn0x/mixmusic/internal/media"
+	"github.com/mixyun/mixyun/internal/media"
 )
 
 // TestRetagged gives the entries of the queue of a track whose file's tags

@@ -17,7 +17,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fzn0x/mixmusic/internal/tools"
+	"github.com/mixyun/mixyun/internal/tools"
 )
 
 // testSession is a made-up signed-in session of YouTube Music, as the app

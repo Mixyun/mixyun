@@ -19,9 +19,9 @@ import (
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
-	"github.com/fzn0x/mixmusic/internal/downloads"
-	"github.com/fzn0x/mixmusic/internal/media"
-	"github.com/fzn0x/mixmusic/locales"
+	"github.com/mixyun/mixyun/internal/downloads"
+	"github.com/mixyun/mixyun/internal/media"
+	"github.com/mixyun/mixyun/locales"
 )
 
 // trackPicks are the tracks selected in a track list: of the list of key
@@ -69,7 +69,7 @@ var pickActions []pickAction
 // addPickAction adds a button to the bar of the tracks selected, from
 // init() in its feature's file, at order among the others. Orders go up in
 // tens, so that a new one slots in between; two at the same order stop
-// MixMusic at start-up, so that the tests catch it.
+// MixYun at start-up, so that the tests catch it.
 func addPickAction(order int, build func(*shell, []media.Track)) {
 	i, taken := slices.BinarySearchFunc(pickActions, order, func(a pickAction, order int) int { return cmp.Compare(a.order, order) })
 	if taken {

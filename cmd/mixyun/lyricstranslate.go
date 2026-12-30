@@ -10,10 +10,10 @@ import (
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
-	"github.com/fzn0x/mixmusic/internal/media"
-	"github.com/fzn0x/mixmusic/internal/settings"
-	"github.com/fzn0x/mixmusic/locales"
-	"github.com/fzn0x/mixmusic/lyrics"
+	"github.com/mixyun/mixyun/internal/media"
+	"github.com/mixyun/mixyun/internal/settings"
+	"github.com/mixyun/mixyun/locales"
+	"github.com/mixyun/mixyun/lyrics"
 )
 
 // translateLanguages are the languages Settings › Lyrics offers to
@@ -70,10 +70,10 @@ func (s *shell) systemLanguage() string {
 // romanizedFirst are the languages whose lyrics Unison romanizes: Korean,
 // Chinese, Russian and Arabic lines came back romanized on 2026-11-02, as
 // Google's translation of lyrics romanizes them, and Japanese, Thai,
-// Hebrew, Hindi, Greek and Ukrainian ones didn't. MixMusic romanizes all
+// Hebrew, Hindi, Greek and Ukrainian ones didn't. MixYun romanizes all
 // of these itself (lyricsromaji.go, lyricsromanize.go): Unison is asked
 // only for Arabic's, which are better (unisonFirst), and, for lyrics in
-// a script MixMusic doesn't romanize, its switch shows once a translation
+// a script MixYun doesn't romanize, its switch shows once a translation
 // of them brought some Latin letters.
 var romanizedFirst = map[string]bool{"ar": true}
 
@@ -159,13 +159,13 @@ func (o *lyricsChoiceOptions) notePadding() style.Attr {
 // lyricsChoicesWith prepares translations and romanization for each line.
 func (s *shell) lyricsChoicesWith(t media.Track, ly lyrics.Lyrics, where string, o *lyricsChoiceOptions) lyricsExtra {
 	lang, to := ly.Language, s.translateTarget()
-	// Lyrics of a language MixMusic can't tell may be in another.
+	// Lyrics of a language MixYun can't tell may be in another.
 	canTranslate := lang != to
 	x := lyricsExtra{translate: canTranslate && slices.Contains(s.set.LyricsTranslate, lang), ja: s.japanese(ly), local: s.romanizeLanguage(ly)}
 	// Lyrics in another script show in Latin letters made on the computer,
 	// which asks Unison for nothing: Japanese in romaji, and the others
 	// as their scripts are romanized, but Arabic, as Unison has it once it
-	// came. Lyrics in a script MixMusic doesn't romanize show as Unison
+	// came. Lyrics in a script MixYun doesn't romanize show as Unison
 	// has them, with their translation, if it brought them so.
 	romanize := ""
 	switch {
@@ -412,8 +412,8 @@ func (s *shell) setTranslate(x *lyricsExtra, lang string, on bool) {
 }
 
 // romanizeAs returns the language whose lyrics x shows in Latin letters,
-// of lyrics MixMusic tells are in lang, and the tip of its switch.
-// Japanese is romaji, kept as "ja" though MixMusic couldn't tell the
+// of lyrics MixYun tells are in lang, and the tip of its switch.
+// Japanese is romaji, kept as "ja" though MixYun couldn't tell the
 // lyrics' language.
 func romanizeAs(x *lyricsExtra, lang string) (string, string) {
 	switch {

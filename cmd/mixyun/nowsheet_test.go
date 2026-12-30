@@ -8,11 +8,11 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	"github.com/fzn0x/mixmusic/internal/app"
-	"github.com/fzn0x/mixmusic/internal/media"
-	"github.com/fzn0x/mixmusic/internal/player"
-	"github.com/fzn0x/mixmusic/locales"
-	"github.com/fzn0x/mixmusic/lyrics"
+	"github.com/mixyun/mixyun/internal/app"
+	"github.com/mixyun/mixyun/internal/media"
+	"github.com/mixyun/mixyun/internal/player"
+	"github.com/mixyun/mixyun/locales"
+	"github.com/mixyun/mixyun/lyrics"
 )
 
 // sheetShell is a phone's window, 390 by 844 with an iPhone's bars, with
@@ -546,7 +546,7 @@ func TestPhoneLyricsRank(t *testing.T) {
 // scrolls to read.
 func TestPhoneLyricsBlur(t *testing.T) {
 	s, tt, _ := sheetLyricsAt(t, 20)
-	if dir := os.Getenv("MIXMUSIC_RENDER"); dir != "" {
+	if dir := os.Getenv("MIXYUN_RENDER"); dir != "" {
 		renderTo(t, s, tt, dir, "phone-sheet-lyrics")
 	}
 	far, ok := tt.Find("Line number 14")
@@ -589,7 +589,7 @@ func TestPhoneLyricsToolbar(t *testing.T) {
 	if _, ok := window.Find(locales.LyricsTimingField()); ok {
 		t.Fatal("timing controls open by default")
 	}
-	if dir := os.Getenv("MIXMUSIC_RENDER"); dir != "" {
+	if dir := os.Getenv("MIXYUN_RENDER"); dir != "" {
 		renderTo(t, shell, window, dir, "sheet-lyrics-tools")
 	}
 	tapOn(t, shell, window, more)

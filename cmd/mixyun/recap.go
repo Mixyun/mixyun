@@ -11,9 +11,9 @@ import (
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
-	"github.com/fzn0x/mixmusic/internal/library"
-	"github.com/fzn0x/mixmusic/internal/sharecard"
-	"github.com/fzn0x/mixmusic/locales"
+	"github.com/mixyun/mixyun/internal/library"
+	"github.com/mixyun/mixyun/internal/sharecard"
+	"github.com/mixyun/mixyun/locales"
 )
 
 // Your year, a tab of the Stats page, looks back at one calendar year of
@@ -243,7 +243,7 @@ func recapCardOf(r library.Recap, colors sharecard.Colors) cardBuilder {
 				{Text: thousands(r.Minutes), Size: metric, Weight: 700, Gap: 10},
 				{Text: locales.RecapCardMinutes(r.Plays), Size: 36, Weight: 400, Ink: colors.Muted, MaxLines: 2},
 			},
-			Mark: &sharecard.Mark{Logo: cardLogo(), Name: sharecard.Line{Text: "Mixyun", Size: 34, Weight: 700}},
+			Mark: &sharecard.Mark{Logo: cardLogo(), Name: sharecard.Line{Text: "MixYun", Size: 34, Weight: 700}},
 		}
 		section := func(title string, rows []recapRow) {
 			if len(rows) == 0 {

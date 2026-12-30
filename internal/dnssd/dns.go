@@ -23,7 +23,7 @@ const (
 )
 
 // question is a question of a DNS query: a name, as
-// "_mixmusic._tcp.local.", the type of record asked for, and whether the
+// "_mixyun._tcp.local.", the type of record asked for, and whether the
 // asker wants the answer sent to it directly (mDNS's QU bit).
 type question struct {
 	name    string

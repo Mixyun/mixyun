@@ -6,8 +6,8 @@ import (
 	"slices"
 	"time"
 
-	"github.com/fzn0x/mixmusic/internal/core/catalog"
-	"github.com/fzn0x/mixmusic/internal/media"
+	"github.com/mixyun/mixyun/internal/core/catalog"
+	"github.com/mixyun/mixyun/internal/media"
 )
 
 var errSourceDisabled = errors.New("source disabled")

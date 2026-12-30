@@ -9,22 +9,22 @@ func TestShownArgsHidesSecrets(t *testing.T) {
 	home := `C:\Users\Someone`
 	args := []string{
 		"-J", "--no-playlist", "-f", "bestaudio",
-		"--cookies", `C:\Temp\mixmusic-session-12345.txt`,
+		"--cookies", `C:\Temp\mixyun-session-12345.txt`,
 		"--extractor-args", "youtube:po_token=web+MadeUpTokenValue;visitor_data=MadeUpVisitorData;player_client=visionos",
-		"--cache-dir", `C:\Users\Someone\AppData\Local\Mixyun\ytdlp-cache`,
+		"--cache-dir", `C:\Users\Someone\AppData\Local\MixYun\ytdlp-cache`,
 		"--js-runtimes", "deno:C:/Users/someone/tools/deno.exe",
 		"--proxy", "http://name:madeup-pass@proxy.example:8080",
 		"--add-header", "Authorization:Bearer madeup",
 		"--", "https://music.youtube.com/watch?v=aaaaaaaaaaa",
 	}
 	got := strings.Join(shownArgs(args, home), " ")
-	for _, secret := range []string{"mixmusic-session-12345", "MadeUpTokenValue", "MadeUpVisitorData", `C:\Users\Someone`,
+	for _, secret := range []string{"mixyun-session-12345", "MadeUpTokenValue", "MadeUpVisitorData", `C:\Users\Someone`,
 		"C:/Users/someone", "madeup-pass", "name:", "Bearer"} {
 		if strings.Contains(got, secret) {
 			t.Errorf("the shown arguments hold %q:\n%s", secret, got)
 		}
 	}
-	for _, kept := range []string{"-J", "--no-playlist", "player_client=visionos", `~\AppData\Local\Mixyun\ytdlp-cache`,
+	for _, kept := range []string{"-J", "--no-playlist", "player_client=visionos", `~\AppData\Local\MixYun\ytdlp-cache`,
 		"deno:~/tools/deno.exe", "proxy.example:8080", "watch?v=aaaaaaaaaaa", "--cookies " + hidden} {
 		if !strings.Contains(got, kept) {
 			t.Errorf("the shown arguments lack %q:\n%s", kept, got)

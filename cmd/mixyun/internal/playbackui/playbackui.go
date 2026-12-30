@@ -1,4 +1,4 @@
-// Package playbackui holds the reactive playback state of Mixyun's native
+// Package playbackui holds the reactive playback state of MixYun's native
 // interface. It turns internal/player's published State and Event contract
 // into MyGo signals, written only on the UI thread through a Dispatch.
 //
@@ -15,8 +15,8 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	"github.com/fzn0x/mixmusic/internal/media"
-	"github.com/fzn0x/mixmusic/internal/player"
+	"github.com/mixyun/mixyun/internal/media"
+	"github.com/mixyun/mixyun/internal/player"
 )
 
 // Dispatch schedules fn to run on the UI thread that owns the model's

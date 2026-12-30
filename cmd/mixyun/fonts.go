@@ -7,8 +7,8 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	"github.com/fzn0x/mixmusic/internal/app"
-	"github.com/fzn0x/mixmusic/locales"
+	"github.com/mixyun/mixyun/internal/app"
+	"github.com/mixyun/mixyun/locales"
 )
 
 // The interface's face is Selawik, as the web interface's was, in
@@ -42,7 +42,7 @@ const (
 
 var fontsOnce sync.Once
 
-// fonts are the faces MixMusic registers, in the order it registers them.
+// fonts are the faces MixYun registers, in the order it registers them.
 // Selawik Light and Semilight both say they weigh 300, and are both of the
 // family Selawik in their names: weight 300 of Selawik is the one that
 // comes first, so Light does, for the page titles and pivots. Registered
@@ -75,13 +75,13 @@ func registerFonts() {
 				err = ui.RegisterFont(data, f.family)
 			}
 			if err != nil {
-				log.Printf("mixmusic: the font %s: %v", f.file, err)
+				log.Printf("mixyun: the font %s: %v", f.file, err)
 			}
 		}
 	})
 }
 
-// fontLicenses are the texts of the licenses of the faces MixMusic
+// fontLicenses are the texts of the licenses of the faces MixYun
 // includes, by file: they are read once.
 var fontLicenses = sync.OnceValue(func() map[string]string {
 	texts := map[string]string{}
@@ -93,7 +93,7 @@ var fontLicenses = sync.OnceValue(func() map[string]string {
 	return texts
 })
 
-// fontNotices are the licenses of the faces MixMusic includes, which its
+// fontNotices are the licenses of the faces MixYun includes, which its
 // copies must reproduce, as those of its code. Settings › About shows them
 // in every frame, and every section does while the user searches the
 // settings: the files are read once, and the names, which the language

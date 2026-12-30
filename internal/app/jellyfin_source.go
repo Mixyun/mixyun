@@ -3,12 +3,12 @@ package app
 import (
 	"context"
 	"errors"
-	"github.com/fzn0x/mixmusic/internal/core/catalog"
+	"github.com/mixyun/mixyun/internal/core/catalog"
 	"strings"
 
-	"github.com/fzn0x/mixmusic/internal/audio"
-	"github.com/fzn0x/mixmusic/internal/jellyfin"
-	"github.com/fzn0x/mixmusic/internal/media"
+	"github.com/mixyun/mixyun/internal/audio"
+	"github.com/mixyun/mixyun/internal/jellyfin"
+	"github.com/mixyun/mixyun/internal/media"
 )
 
 // ErrJellyfinNoLibrary is returned while the connected Jellyfin server has

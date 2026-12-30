@@ -1,7 +1,7 @@
 # Architecture
 <!-- docs: group=project order=60 -->
 
-Mixyun is built from two Go binaries sharing one core: `cmd/mixyun` (desktop
+MixYun is built from two Go binaries sharing one core: `cmd/mixyun` (desktop
 and Android, drawn on the GPU with [MyGo](https://github.com/egoist/mygo)
 without an embedded browser engine) and `cmd/mixyun-tui` (interactive TUI,
 headless daemon, and scriptable CLI). Both run on top of `internal/core`,

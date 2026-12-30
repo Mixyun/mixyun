@@ -4,8 +4,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fzn0x/mixmusic/internal/player"
-	"github.com/fzn0x/mixmusic/lyrics"
+	"github.com/mixyun/mixyun/internal/player"
+	"github.com/mixyun/mixyun/lyrics"
 )
 
 func introLines() []lyrics.Line {

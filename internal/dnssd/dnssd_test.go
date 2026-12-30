@@ -8,7 +8,7 @@ import (
 	"time"
 )
 
-const testService = "_mixmusic._tcp.local."
+const testService = "_mixyun._tcp.local."
 
 // loopback is the address the tests' responders answer with: they never
 // reach the network.
@@ -67,7 +67,7 @@ func TestResponderAnswersItsOwn(t *testing.T) {
 	from := &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: 50000}
 	for _, q := range []question{
 		{name: "_googlecast._tcp.local.", qtype: typePTR},
-		{name: "laptop._mixmusic._tcp.local.", qtype: typeSRV},
+		{name: "laptop._mixyun._tcp.local.", qtype: typeSRV},
 		{name: testService, qtype: typeA},
 	} {
 		msg, err := appendQuery(nil, 7, []question{q})
@@ -139,7 +139,7 @@ func TestBrowseAsksForTheRest(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer conn.Close()
-	inst := "Laptop._mixmusic._tcp.local."
+	inst := "Laptop._mixyun._tcp.local."
 	host := "laptop.local."
 	go func() {
 		buf := make([]byte, 9000)
@@ -221,7 +221,7 @@ func TestHostLabel(t *testing.T) {
 	for in, want := range map[string]string{
 		"Atka's MacBook Pro": "Atkas-MacBook-Pro",
 		"DESKTOP-4J2K":       "DESKTOP-4J2K",
-		"  ":                 "mixmusic",
+		"  ":                 "mixyun",
 		"café.local":         "caf-local",
 	} {
 		if got := HostLabel(in); got != want {

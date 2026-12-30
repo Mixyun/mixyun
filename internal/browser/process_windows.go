@@ -11,9 +11,9 @@ import (
 )
 
 // readyCommand readies the command's attributes, and its environment,
-// without the compatibility layer a MixMusic run as administrator has
+// without the compatibility layer a MixYun run as administrator has
 // (__COMPAT_LAYER=RunAsAdmin): a browser may start again without it,
-// through another process, apart from the one MixMusic started.
+// through another process, apart from the one MixYun started.
 func readyCommand(cmd *exec.Cmd) {
 	cmd.SysProcAttr = &syscall.SysProcAttr{}
 	cmd.Env = slices.DeleteFunc(os.Environ(), func(kv string) bool {

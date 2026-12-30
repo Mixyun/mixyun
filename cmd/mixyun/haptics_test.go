@@ -6,8 +6,8 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	"github.com/fzn0x/mixmusic/internal/player"
-	"github.com/fzn0x/mixmusic/locales"
+	"github.com/mixyun/mixyun/internal/player"
+	"github.com/mixyun/mixyun/locales"
 )
 
 // feels records the haptics played, as a phone would play them.

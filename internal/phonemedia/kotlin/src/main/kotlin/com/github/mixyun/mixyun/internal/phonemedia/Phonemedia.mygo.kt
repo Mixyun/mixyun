@@ -6,7 +6,7 @@
 
 @file:Suppress("unused", "UNUSED_PARAMETER", "UNUSED_VARIABLE", "RedundantVisibilityModifier", "FunctionName", "ClassName", "LocalVariableName")
 
-package com.github.fzn0x.mixmusic.internal.phonemedia
+package com.github.mixyun.mixyun.internal.phonemedia
 
 import dev.mygo.GoFunc
 import dev.mygo.NativeBuffer
@@ -22,11 +22,11 @@ import kotlinx.coroutines.flow.Flow
  */
 interface Access {
     /**
-     * Granted reports whether the user lets MixMusic read them.
+     * Granted reports whether the user lets MixYun read them.
      */
     fun granted(): Boolean
     /**
-     * Ask asks the user to let MixMusic read them, with the system's
+     * Ask asks the user to let MixYun read them, with the system's
      * prompt, and reports whether they do. Android shows no prompt for a
      * permission the user turned down twice: it reports false at once.
      */

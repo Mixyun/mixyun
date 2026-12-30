@@ -2,7 +2,7 @@
 
 package silk
 
-import "github.com/fzn0x/mixmusic/opus/internal/rangedec"
+import "github.com/mixyun/mixyun/opus/internal/rangedec"
 
 // stereoDecodePred is silk_stereo_decode_pred: decodes the mid/side
 // predictors.

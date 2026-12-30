@@ -10,8 +10,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fzn0x/mixmusic/internal/spotify"
-	"github.com/fzn0x/mixmusic/internal/youtube"
+	"github.com/mixyun/mixyun/internal/spotify"
+	"github.com/mixyun/mixyun/internal/youtube"
 )
 
 func TestAccountsStatusWaitsForNoService(t *testing.T) {

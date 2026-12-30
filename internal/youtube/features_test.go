@@ -11,7 +11,7 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/fzn0x/mixmusic/internal/media"
+	"github.com/mixyun/mixyun/internal/media"
 )
 
 // recorded is a request a fake YouTube received.

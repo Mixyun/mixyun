@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fzn0x/mixmusic/internal/media"
+	"github.com/mixyun/mixyun/internal/media"
 )
 
 // episode is a podcast's episode an hour long.
@@ -79,7 +79,7 @@ func TestPositionRules(t *testing.T) {
 }
 
 // TestResumeFromService starts an episode where its service says the user
-// left it, while MixMusic has no place of its own.
+// left it, while MixYun has no place of its own.
 func TestResumeFromService(t *testing.T) {
 	p, _ := openPositions(t)
 	ep := episode("sp:e1")

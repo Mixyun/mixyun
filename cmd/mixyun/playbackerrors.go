@@ -8,13 +8,13 @@ import (
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
-	"github.com/fzn0x/mixmusic/internal/player"
-	"github.com/fzn0x/mixmusic/locales"
+	"github.com/mixyun/mixyun/internal/player"
+	"github.com/mixyun/mixyun/locales"
 )
 
 // The details of the tracks that couldn't play (#351): the toast that
 // tells of one has Details, which shows them in a dialog, with Copy, and
-// Settings › About lists the last few, until MixMusic closes. The text of
+// Settings › About lists the last few, until MixYun closes. The text of
 // the details is failurereport.go's.
 
 // failureView is the dialog of a failure's details: whether it shows, and
@@ -119,7 +119,7 @@ func (s *shell) privacy() privacy {
 
 func init() { addSettings("about", 25, (*shell).playbackErrorSettings) }
 
-// playbackErrorSettings list the tracks that couldn't play since MixMusic
+// playbackErrorSettings list the tracks that couldn't play since MixYun
 // started, the latest first, each with its details: Settings › About ›
 // Recent playback errors.
 func (s *shell) playbackErrorSettings() {

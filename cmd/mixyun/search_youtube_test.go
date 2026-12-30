@@ -3,8 +3,8 @@ package main
 import (
 	"testing"
 
-	"github.com/fzn0x/mixmusic/internal/app"
-	"github.com/fzn0x/mixmusic/internal/media"
+	"github.com/mixyun/mixyun/internal/app"
+	"github.com/mixyun/mixyun/internal/media"
 )
 
 // searchYouTubeShell has a search whose YouTube scope found a tutorial,

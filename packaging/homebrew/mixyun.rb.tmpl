@@ -1,0 +1,42 @@
+# Written for each release by tools/cask of github.com/mixyun/mixyun, from
+# packaging/homebrew/mixyun.rb.tmpl: change that, not this.
+cask "mixyun" do
+  version "{{.Version}}"
+  sha256 "{{.SHA256}}"
+
+  url "https://github.com/mixyun/mixyun/releases/download/v#{version}/mixyun-#{version}-macos-universal.dmg"
+  name "MixYun"
+  desc "Spotify and YouTube Music in one customizable player"
+  homepage "https://mixyun.github.io/mixyun/"
+
+  livecheck do
+    url :url
+    strategy :github_latest
+  end
+
+  # No auto_updates, though MixYun updates itself: `brew upgrade` updates
+  # it too.
+  depends_on macos: :monterey
+
+  app "MixYun.app"
+
+  zap trash: [
+    "~/Library/Application Support/MixYun",
+    "~/Library/Caches/app.mixyun.desktop",
+    "~/Library/Caches/MixYun",
+    "~/Library/HTTPStorages/app.mixyun.desktop",
+    "~/Library/Logs/MixYun",
+    "~/Library/Preferences/app.mixyun.desktop.plist",
+    "~/Library/Saved Application State/app.mixyun.desktop.savedState",
+    "~/Library/WebKit/app.mixyun.desktop",
+  ]
+{{- if not .Notarized}}
+
+  caveats <<~EOS
+    MixYun is not notarized by Apple yet, so macOS can't check it and
+    blocks it the first time you open it. Allow it once in System Settings ›
+    Privacy & Security › Open Anyway, or run:
+      xattr -dr com.apple.quarantine #{appdir}/MixYun.app
+  EOS
+{{- end}}
+end

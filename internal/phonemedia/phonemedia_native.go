@@ -12,7 +12,7 @@ import (
 )
 
 // _module describes the module to the runtime.
-var _module = &_native.Module{Name: "Phonemedia", Symbol: "phonemedia", Langs: []string{"kotlin"}, SwiftOS: []string{}, MinMacOS: "", MinIOS: "", Kotlin: "com.github.fzn0x.mixmusic.internal.phonemedia.MygoModule", Dir: _dir(), Errors: []*_native.Error{}, Deps: []string{}}
+var _module = &_native.Module{Name: "Phonemedia", Symbol: "phonemedia", Langs: []string{"kotlin"}, SwiftOS: []string{}, MinMacOS: "", MinIOS: "", Kotlin: "com.github.mixyun.mixyun.internal.phonemedia.MygoModule", Dir: _dir(), Errors: []*_native.Error{}, Deps: []string{}}
 
 // _dir returns the package's directory when the binary knows it, where
 // mygo dev builds the implementation for go test and go run.

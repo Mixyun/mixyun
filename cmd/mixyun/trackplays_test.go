@@ -7,8 +7,8 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	"github.com/fzn0x/mixmusic/internal/app"
-	"github.com/fzn0x/mixmusic/internal/media"
+	"github.com/mixyun/mixyun/internal/app"
+	"github.com/mixyun/mixyun/internal/media"
 )
 
 // TestViewTracksByPlays puts the most played first; tracks played as
@@ -56,7 +56,7 @@ func titlesShown(t *testing.T, tt *ui.Tester, tracks []media.Track) []string {
 	return out
 }
 
-// TestSortByPlays sorts the liked songs by how often MixMusic played
+// TestSortByPlays sorts the liked songs by how often MixYun played
 // them, from Sort by's Plays, and follows the plays counted after.
 func TestSortByPlays(t *testing.T) {
 	s := newTestShell(t)

@@ -86,7 +86,7 @@ func setAttr(n *html.Node, key, val string) {
 
 // hidden reports whether n is no part of the page's words: decorative
 // (aria-hidden), or kept as it is (translate="no"), as the working copy
-// of Mixyun's player is, whose labels are the app's, in English.
+// of MixYun's player is, whose labels are the app's, in English.
 func hidden(n *html.Node) bool {
 	return attr(n, "aria-hidden") == "true" || attr(n, "translate") == "no"
 }

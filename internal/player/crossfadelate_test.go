@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fzn0x/mixmusic/internal/media"
+	"github.com/mixyun/mixyun/internal/media"
 )
 
 // holdFade has the fake engine hold its crossfades, or end them.

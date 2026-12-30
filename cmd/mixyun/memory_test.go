@@ -6,7 +6,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	"github.com/fzn0x/mixmusic/internal/colorfile"
+	"github.com/mixyun/mixyun/internal/colorfile"
 )
 
 // TestArtworkTrim keeps mounted pixels and pending loads.

@@ -1,7 +1,7 @@
 # Home
 <!-- docs: group=using order=15 -->
 
-Home is where Mixyun opens: your own tiles first, then shelves of what you played and made, followed by shelves from YouTube Music, Spotify, and enabled music-source plugins. You choose which shelves it shows, in which order, and add shelves of your own.
+Home is where MixYun opens: your own tiles first, then shelves of what you played and made, followed by shelves from YouTube Music, Spotify, and enabled music-source plugins. You choose which shelves it shows, in which order, and add shelves of your own.
 
 ## What it shows
 
@@ -13,7 +13,7 @@ Home is where Mixyun opens: your own tiles first, then shelves of what you playe
 
 A shelf of songs, on Home, Explore and the now playing page, has **Play** and **Shuffle** buttons in its title row, before the arrows that scroll it. Play queues the shelf's songs in the order shown and starts at the first one the queue doesn't pass over; Shuffle queues the same songs with shuffle on, from one at random. Shuffle shows from two songs on. Songs that Hide explicit content leaves out stay out. A shelf that mixes songs with albums, playlists, artists or podcasts plays only its songs, and a shelf with no songs has no buttons; its tiles keep their own play circle.
 
-Choose **Mixed** at the top to see all sources together. **Mixyun Picks** ranks songs from participating plugins using your personal Roam preferences. Choose a source to see its original recommendations, or **Yours** for your own shelves.
+Choose **Mixed** at the top to see all sources together. **MixYun Picks** ranks songs from participating plugins using your personal Roam preferences. Choose a source to see its original recommendations, or **Yours** for your own shelves.
 
 ## Arrange Home
 
@@ -34,7 +34,7 @@ Choose **Mixed** at the top to see all sources together. **Mixyun Picks** ranks 
 
 ## How Home keeps your order
 
-- **Shelves keep their places as the services change theirs.** YouTube Music and Spotify change their shelves from day to day, and name them in your language. Mixyun tells a shelf of YouTube Music by the page its title or its More button opens, Spotify's and your own by what they hold, plugin shelves by their source and shelf key, and only a shelf that opens no page, as Quick picks, by its title, so that a shelf renamed is a new one.
+- **Shelves keep their places as the services change theirs.** YouTube Music and Spotify change their shelves from day to day, and name them in your language. MixYun tells a shelf of YouTube Music by the page its title or its More button opens, Spotify's and your own by what they hold, plugin shelves by their source and shelf key, and only a shelf that opens no page, as Quick picks, by its title, so that a shelf renamed is a new one.
 - **A service's new shelves** come after the ones you placed, in the service's order.
 - **A shelf the service no longer has** shows nothing, and leaves your order the next time you edit Home. One you hid stays hidden, in case it comes back.
 - **It's kept in settings.json,** as `homeShelves`: each shelf's key, its title as you last arranged Home, and whether you hid it. It goes where your settings go, as when you [bring them to another copy](data-and-privacy.md#clear-move-or-reset).

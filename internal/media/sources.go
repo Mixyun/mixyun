@@ -16,7 +16,7 @@ const (
 	PluginPlayback
 )
 
-// SourceInfo describes capabilities implemented by Mixyun. Account state,
+// SourceInfo describes capabilities implemented by MixYun. Account state,
 // playlist ownership and individual track rights are checked at request time.
 // An empty Setting means the service has no independent visibility switch.
 type SourceInfo struct {

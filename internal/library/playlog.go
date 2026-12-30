@@ -25,8 +25,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/fzn0x/mixmusic/internal/media"
-	"github.com/fzn0x/mixmusic/internal/store"
+	"github.com/mixyun/mixyun/internal/media"
+	"github.com/mixyun/mixyun/internal/store"
 )
 
 // playLogName is the play log's file, in the library's folder.
@@ -189,7 +189,7 @@ func openPlayLog(path string) (g *playLog, found bool, err error) {
 		}
 	}
 	if skipped > 0 {
-		log.Printf("mixmusic: %s: skipped %d lines that don't read, as one a crash cut short", path, skipped)
+		log.Printf("mixyun: %s: skipped %d lines that don't read, as one a crash cut short", path, skipped)
 	}
 	return g, true, nil
 }

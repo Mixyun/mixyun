@@ -11,11 +11,11 @@ import (
 )
 
 // TestProto draws Selawik and the icons, for a look at how MyGo renders
-// them, when MIXMUSIC_RENDER names a folder.
+// them, when MIXYUN_RENDER names a folder.
 func TestProto(t *testing.T) {
-	dir := os.Getenv("MIXMUSIC_RENDER")
+	dir := os.Getenv("MIXYUN_RENDER")
 	if dir == "" {
-		t.Skip("MIXMUSIC_RENDER names no folder")
+		t.Skip("MIXYUN_RENDER names no folder")
 	}
 	registerFonts()
 	bg, ink, accent := s.Hex("#000000"), s.Hex("#ffffff"), s.Hex("#00bde3")

@@ -4,7 +4,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/fzn0x/mixmusic/internal/app"
+	"github.com/mixyun/mixyun/internal/app"
 )
 
 // TestSearchTellsOfSpotifyPlaylists tells, among Spotify's playlists of a

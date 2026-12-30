@@ -7,8 +7,8 @@ import (
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
-	"github.com/fzn0x/mixmusic/internal/media"
-	"github.com/fzn0x/mixmusic/locales"
+	"github.com/mixyun/mixyun/internal/media"
+	"github.com/mixyun/mixyun/locales"
 )
 
 // iconButton is a 32px button of an icon, in muted ink, which turns to ink
@@ -540,7 +540,7 @@ func (s *shell) alert(title, message string, actions func()) ui.Element {
 
 // sourceMark tells where a track comes from by a shape: a disc for
 // Spotify, a square for YouTube Music, a ring and its hole for the music
-// on this computer, two rings for MixMusic's own mixes.
+// on this computer, two rings for MixYun's own mixes.
 func (s *shell) sourceMark(source media.Source, on bool) {
 	k := &s.lk
 	ink := k.muted

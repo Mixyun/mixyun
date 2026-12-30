@@ -4,7 +4,7 @@
  * site's type, and "On this page" beside it on wide screens. Light or dark
  * as the system is, or as the theme button chose (partials/theme.html):
  * dark keeps the home page's near-black greys and pink, and light takes
- * the scheme Mixyun's Material theme makes of the same pink
+ * the scheme MixYun's Material theme makes of the same pink
  * (builtin/themes/material), as the home page's light does. Nothing loads
  * from elsewhere.
  */
@@ -67,7 +67,7 @@
   --radius-m: 12px;
 }
 
-/* Light: the scheme of Mixyun's Material theme, made of its pink, as the
+/* Light: the scheme of MixYun's Material theme, made of its pink, as the
    system has it unless the visitor chose dark, or as the visitor chose. The
    two blocks are the same: keep them so. */
 @media (prefers-color-scheme: light) {

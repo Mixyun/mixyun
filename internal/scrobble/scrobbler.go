@@ -1,5 +1,5 @@
 // Package scrobble decides which plays count as scrobbles, by the rules
-// of Last.fm that every scrobbling service of MixMusic follows, and sends
+// of Last.fm that every scrobbling service of MixYun follows, and sends
 // them to a service with its now-playing updates, keeping those it has
 // not taken yet in a queue.
 package scrobble

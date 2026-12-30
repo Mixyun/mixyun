@@ -12,9 +12,9 @@ import (
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
-	"github.com/fzn0x/mixmusic/internal/media"
-	"github.com/fzn0x/mixmusic/internal/settings"
-	"github.com/fzn0x/mixmusic/locales"
+	"github.com/mixyun/mixyun/internal/media"
+	"github.com/mixyun/mixyun/internal/settings"
+	"github.com/mixyun/mixyun/locales"
 )
 
 // homeArrange is Home's own state: whether it shows as the user edits it,
@@ -356,7 +356,7 @@ func (s *shell) addShelfMenu(m *ui.Menu, full []settings.HomeShelf) {
 	item(m, homeDownloads, locales.RailDownloads())
 }
 
-// followedEverywhere returns the artists the user follows, in MixMusic,
+// followedEverywhere returns the artists the user follows, in MixYun,
 // then on the services they signed in to, as those were read, whole or in
 // part, each once.
 func (s *shell) followedEverywhere() []media.Artist {

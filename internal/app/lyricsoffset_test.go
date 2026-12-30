@@ -9,9 +9,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fzn0x/mixmusic/internal/media"
-	"github.com/fzn0x/mixmusic/internal/settings"
-	"github.com/fzn0x/mixmusic/lyrics"
+	"github.com/mixyun/mixyun/internal/media"
+	"github.com/mixyun/mixyun/internal/settings"
+	"github.com/mixyun/mixyun/lyrics"
 )
 
 // offsetFiles counts the files of the timings in dir.
@@ -26,7 +26,7 @@ func offsetFiles(t *testing.T, dir string) int {
 
 // TestLyricsOffsetKept keeps a track's timing for the lyrics of its
 // source alone, writes it a moment after the last change, or at once as
-// MixMusic quits, reads it back in the next run, and keeps no file of a
+// MixYun quits, reads it back in the next run, and keeps no file of a
 // timing of 0.
 func TestLyricsOffsetKept(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "lyrics-offsets")
@@ -47,7 +47,7 @@ func TestLyricsOffsetKept(t *testing.T) {
 	}
 	a.lyricsOffset.flush()
 	if n := offsetFiles(t, dir); n != 1 {
-		t.Fatalf("%d files written as MixMusic quits", n)
+		t.Fatalf("%d files written as MixYun quits", n)
 	}
 	data, err := os.ReadFile(a.lyricsOffset.path(aSong.ID))
 	if err != nil {

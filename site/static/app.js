@@ -1,11 +1,11 @@
-// The Mixyun site: the working player in the hero, feature tabs, the
+// The MixYun site: the working player in the hero, feature tabs, the
 // video's chapters, the gallery of layouts and themes, and
 // download buttons named for the visitor's system. Every download goes to
 // the latest release on GitHub.
 (() => {
   "use strict";
 
-  const REPO = "Mixyun/mixyun";
+  const REPO = "mixyun/mixyun";
   // The page in another language is a folder down (tools/sitefinish):
   // its root, "../", leads the addresses of the assets set here.
   const ROOT = document.documentElement.dataset.root || "";
@@ -271,7 +271,7 @@
           c.setAttribute("aria-pressed", String(on));
         });
         const named = { name: chip.dataset.name };
-        show(src(chip), layout ? text("gallery_layout", "Mixyun's home page in the {name} layout and the Mix theme.", named) : text("gallery_theme", "Mixyun's home page in the {name} theme and the Blend layout.", named));
+        show(src(chip), layout ? text("gallery_layout", "MixYun's home page in the {name} layout and the Mix theme.", named) : text("gallery_theme", "MixYun's home page in the {name} theme and the Blend layout.", named));
         name.textContent = layout ? text("gallery_name_layout", "{name}, in the Mix theme", named) : text("gallery_name_theme", "{name}, in the Blend layout", named);
         desc.textContent = chip.dataset.desc;
         const accent = $(".dots i:nth-child(2)", chip)?.style.background;
@@ -280,7 +280,7 @@
     });
   }
 
-  // The player in the hero: a working copy of Mixyun's window in its
+  // The player in the hero: a working copy of MixYun's window in its
   // default look, playing Creative Commons songs from this site, with its
   // mini player for narrow screens and for the mini player button.
   const wrap = $("[data-demo-wrap]");

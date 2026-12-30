@@ -3,7 +3,7 @@ package main
 import (
 	"testing"
 
-	"github.com/fzn0x/mixmusic/internal/media"
+	"github.com/mixyun/mixyun/internal/media"
 )
 
 func TestGapText(t *testing.T) {

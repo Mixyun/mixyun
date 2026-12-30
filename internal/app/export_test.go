@@ -10,11 +10,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fzn0x/mixmusic/internal/downloads"
-	"github.com/fzn0x/mixmusic/internal/localfiles"
-	"github.com/fzn0x/mixmusic/internal/media"
-	"github.com/fzn0x/mixmusic/internal/tags"
-	"github.com/fzn0x/mixmusic/internal/tagwrite"
+	"github.com/mixyun/mixyun/internal/downloads"
+	"github.com/mixyun/mixyun/internal/localfiles"
+	"github.com/mixyun/mixyun/internal/media"
+	"github.com/mixyun/mixyun/internal/tags"
+	"github.com/mixyun/mixyun/internal/tagwrite"
 )
 
 // The songs here are made up.

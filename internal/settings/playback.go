@@ -4,20 +4,20 @@ import (
 	"math"
 	"runtime"
 
-	"github.com/fzn0x/mixmusic/internal/volume"
+	"github.com/mixyun/mixyun/internal/volume"
 )
 
 // SpotifyPlayback chooses how Spotify tracks play.
 type SpotifyPlayback string
 
 const (
-	// SpotifyPlaybackMatch plays Spotify tracks through MixMusic's own
+	// SpotifyPlaybackMatch plays Spotify tracks through MixYun's own
 	// player, from their recording on YouTube Music.
 	SpotifyPlaybackMatch SpotifyPlayback = "match"
 	// SpotifyPlaybackConnect plays Spotify tracks on a Spotify Connect
 	// device, which needs Spotify Premium.
 	SpotifyPlaybackConnect SpotifyPlayback = "connect"
-	// SpotifyPlaybackHere plays Spotify tracks in MixMusic, which Spotify's
+	// SpotifyPlaybackHere plays Spotify tracks in MixYun, which Spotify's
 	// Web Playback SDK makes a Spotify Connect device of its own. It needs
 	// Spotify Premium, and no Spotify app.
 	SpotifyPlaybackHere SpotifyPlayback = "here"
@@ -41,7 +41,7 @@ const (
 	ReplayGainAlbum ReplayGain = "album"
 )
 
-// Playback is how MixMusic plays: the Spotify tracks, the sound, the speed,
+// Playback is how MixYun plays: the Spotify tracks, the sound, the speed,
 // the music videos and the equalizer of Settings › Playback, and the
 // volume.
 type Playback struct {
@@ -66,7 +66,7 @@ type Playback struct {
 	// Premium's higher bitrate (#471). It is off at first: YouTube may flag
 	// an account used so, and tracks may start more slowly.
 	AudioAsAccount bool `json:"audioAsAccount"`
-	// AudioAsAccountOffered is set once MixMusic offered AudioAsAccount, as
+	// AudioAsAccountOffered is set once MixYun offered AudioAsAccount, as
 	// it saw the account has Premium, and the user answered: it offers it
 	// once.
 	AudioAsAccountOffered bool `json:"audioAsAccountOffered"`
@@ -89,14 +89,14 @@ type Playback struct {
 	// in place of its stereo audio: on six speakers where the output device
 	// has them, else mixed down to stereo as the track's stream asks.
 	Surround bool `json:"surround"`
-	// OutputDevice is the device MixMusic's own player plays on: the
+	// OutputDevice is the device MixYun's own player plays on: the
 	// system's default when its ID is empty.
 	OutputDevice OutputDevice `json:"outputDevice"`
 	// Autoplay continues with similar tracks when the queue ends.
 	Autoplay bool `json:"autoplay"`
 	// SongSpeed plays songs faster or slower, at their own pitch, from
 	// MinSpeed to MaxSpeed by SpeedStep: 1 is their own speed. Only what
-	// MixMusic's own player plays takes it; Spotify plays its own tracks
+	// MixYun's own player plays takes it; Spotify plays its own tracks
 	// at their own speed.
 	SongSpeed float64 `json:"songSpeed"`
 	// PodcastSpeed plays podcasts' episodes faster or slower, as SongSpeed
@@ -128,12 +128,12 @@ type Playback struct {
 	// an album's clip once a source of them is chosen (#569). It is off
 	// at first, as MusicVideos is.
 	MovingCovers bool `json:"movingCovers"`
-	// Equalizer shapes the sound of MixMusic's own player.
+	// Equalizer shapes the sound of MixYun's own player.
 	Equalizer Equalizer `json:"equalizer"`
 	// HeadphoneEQ is a headphone profile, after the equalizer.
 	HeadphoneEQ HeadphoneEQ `json:"headphoneEQ"`
 	// VolumeCurve is how the positions of the volume slider sound, in
-	// MixMusic's own player and in Spotify's alike (#383): Natural at first.
+	// MixYun's own player and in Spotify's alike (#383): Natural at first.
 	VolumeCurve volume.Curve `json:"volumeCurve"`
 	// Volume is from 0 to 1.
 	Volume float64 `json:"volume"`
@@ -161,7 +161,7 @@ func defaultPlayback() Playback {
 }
 
 // defaultSpotifyPlayback is how Spotify tracks play in a new install on
-// goos: in MixMusic on Windows and macOS, whose webviews decrypt Spotify's
+// goos: in MixYun on Windows and macOS, whose webviews decrypt Spotify's
 // audio (WebView2 with Widevine, WKWebView with FairPlay, #295), else on
 // Spotify Connect.
 func defaultSpotifyPlayback(goos string) SpotifyPlayback {
@@ -202,7 +202,7 @@ func (p Playback) clean(d Playback) Playback {
 	return p
 }
 
-// The speeds MixMusic's own player plays at: from half a track's own speed
+// The speeds MixYun's own player plays at: from half a track's own speed
 // to three times it, by twentieths.
 const (
 	MinSpeed  = 0.5

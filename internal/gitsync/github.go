@@ -119,9 +119,9 @@ func (g *GitHub) ID() string { return "github.com/" + strings.ToLower(g.Owner+"/
 
 // readme is the README a sync starts an empty repository with: GitHub's
 // API writes no commit to a repository without one.
-const readme = `# Mixyun sync
+const readme = `# MixYun sync
 
-Mixyun keeps the library, the settings and the history of your computers
+MixYun keeps the library, the settings and the history of your computers
 in step through this repository. Keep it private: it holds what you
 played.
 
@@ -314,7 +314,7 @@ func (g *GitHub) start(ctx context.Context, branch string) (Head, error) {
 			SHA string `json:"sha"`
 		} `json:"commit"`
 	}
-	in := map[string]string{"message": "Start Mixyun's sync", "content": base64.StdEncoding.EncodeToString([]byte(readme)), "branch": branch}
+	in := map[string]string{"message": "Start MixYun's sync", "content": base64.StdEncoding.EncodeToString([]byte(readme)), "branch": branch}
 	err := g.call(ctx, "PUT", g.repo("contents/"+ReadmeFile), in, &out)
 	var ae *APIError
 	if errors.As(err, &ae) && (ae.Status == http.StatusUnprocessableEntity || ae.Status == http.StatusConflict) {

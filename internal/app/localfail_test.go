@@ -4,7 +4,7 @@ import (
 	"context"
 	"testing"
 
-	"github.com/fzn0x/mixmusic/internal/audio"
+	"github.com/mixyun/mixyun/internal/audio"
 )
 
 // TestEngineSourcesOnThisComputer opens a track on this computer, and a

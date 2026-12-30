@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"io"
 
-	"github.com/fzn0x/mixmusic/internal/tags"
+	"github.com/mixyun/mixyun/internal/tags"
 )
 
 // A FLAC file's tags are its VORBIS_COMMENT block, and its covers PICTURE
@@ -62,7 +62,7 @@ func (f *file) writeFLAC(w io.Writer, t Tags, fields Fields) error {
 		}
 	}
 	if vcAt < 0 {
-		vc = comments{vendor: []byte("Mixyun")}
+		vc = comments{vendor: []byte("MixYun")}
 	}
 	if start > 0 {
 		// The ID3 tag goes: what it told, the comments and pictures take.

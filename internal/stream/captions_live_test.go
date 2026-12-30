@@ -10,12 +10,12 @@ import (
 // TestLiveCaptions reads the captions of a music video YouTube has
 // uploaded captions of, signed out as the visionOS client, without a
 // proof-of-origin token: YouTube changes what it asks of clients from time
-// to time. It runs with MIXMUSIC_LIVE=1:
+// to time. It runs with MIXYUN_LIVE=1:
 //
-//	MIXMUSIC_LIVE=1 go test ./internal/stream -run LiveCaptions -v
+//	MIXYUN_LIVE=1 go test ./internal/stream -run LiveCaptions -v
 func TestLiveCaptions(t *testing.T) {
-	if os.Getenv("MIXMUSIC_LIVE") == "" {
-		t.Skip("set MIXMUSIC_LIVE=1 to test against YouTube")
+	if os.Getenv("MIXYUN_LIVE") == "" {
+		t.Skip("set MIXYUN_LIVE=1 to test against YouTube")
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 	defer cancel()

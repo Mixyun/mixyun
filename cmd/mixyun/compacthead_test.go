@@ -12,9 +12,9 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	"github.com/fzn0x/mixmusic/internal/media"
-	"github.com/fzn0x/mixmusic/internal/player"
-	"github.com/fzn0x/mixmusic/internal/settings"
+	"github.com/mixyun/mixyun/internal/media"
+	"github.com/mixyun/mixyun/internal/player"
+	"github.com/mixyun/mixyun/internal/settings"
 )
 
 // longPlaylist is a playlist of YouTube Music of n tracks, which the page
@@ -308,11 +308,11 @@ func TestBarHeadOtherPage(t *testing.T) {
 
 // TestRenderBarHead draws a playlist scrolled past its head, in each
 // layout design and in themes of grounds of their own, to
-// MIXMUSIC_RENDER, for a look.
+// MIXYUN_RENDER, for a look.
 func TestRenderBarHead(t *testing.T) {
-	dir := os.Getenv("MIXMUSIC_RENDER")
+	dir := os.Getenv("MIXYUN_RENDER")
 	if dir == "" {
-		t.Skip("MIXMUSIC_RENDER names no folder")
+		t.Skip("MIXYUN_RENDER names no folder")
 	}
 	for _, layout := range settings.Layouts {
 		for _, theme := range []string{"mix", "aurora", "glasshouse", "daylight"} {

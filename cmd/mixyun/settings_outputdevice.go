@@ -7,7 +7,7 @@ import (
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
-	"github.com/fzn0x/mixmusic/locales"
+	"github.com/mixyun/mixyun/locales"
 )
 
 func init() { addSettings("audio", 10, (*shell).outputSettings) }
@@ -24,7 +24,7 @@ func (s *shell) outputSettings() {
 
 func init() { addSettings(audioRows, 10, (*shell).outputDeviceRow) }
 
-// outputDeviceRow chooses the device MixMusic's own player plays on, in
+// outputDeviceRow chooses the device MixYun's own player plays on, in
 // Settings › Audio › Output: the system's default, or a device by name.
 // Phones have no such row: their system routes their audio, to headphones,
 // Bluetooth or AirPlay.

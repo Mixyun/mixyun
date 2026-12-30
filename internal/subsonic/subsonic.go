@@ -19,7 +19,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/fzn0x/mixmusic/internal/media"
+	"github.com/mixyun/mixyun/internal/media"
 )
 
 // ErrSignedOut is returned while no server is set.
@@ -65,7 +65,7 @@ func (c *Client) endpoint(method string, params url.Values) (string, error) {
 	rand.Read(salt)
 	s := hex.EncodeToString(salt)
 	sum := md5.Sum([]byte(password + s))
-	q := url.Values{"u": {user}, "t": {hex.EncodeToString(sum[:])}, "s": {s}, "v": {"1.16.1"}, "c": {"Mixyun"}, "f": {"json"}}
+	q := url.Values{"u": {user}, "t": {hex.EncodeToString(sum[:])}, "s": {s}, "v": {"1.16.1"}, "c": {"MixYun"}, "f": {"json"}}
 	for k, v := range params {
 		q[k] = v
 	}

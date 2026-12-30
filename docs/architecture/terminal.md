@@ -1,14 +1,14 @@
 # Terminal client (`cmd/mixyun-tui`)
 
 `cmd/mixyun-tui` builds the `mixyun` binary on the same Go core as desktop
-Mixyun (`internal/core`, `internal/player`, `internal/audio`,
+MixYun (`internal/core`, `internal/player`, `internal/audio`,
 `internal/plugins`, `internal/pluginsources`) with no GUI dependencies.
 
 - **Single-instance lock (`internal/core/datalock`):** `mixyun` / `mixyun tui`
   acquires the data-folder lock (`KindTUI`). If no instance holds it, it
   starts `StandaloneBackend` with local audio playback, plugin host
   (`cmd/mixyun-tui/plugins.go`), MPRIS D-Bus server (`internal/core/mpris`),
-  and the local control server (`internal/core/control`). If desktop Mixyun
+  and the local control server (`internal/core/control`). If desktop MixYun
   (`KindDesktop`) holds the lock, `cmd/mixyun-tui/remote.go` attaches as a
   `RemoteBackend` over `internal/remote` using the desktop instance's
   ephemeral Ed25519 identity without pairing.

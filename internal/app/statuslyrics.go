@@ -20,11 +20,11 @@ import (
 
 	"github.com/egoist/mygo"
 
-	"github.com/fzn0x/mixmusic/internal/artwork"
-	"github.com/fzn0x/mixmusic/internal/media"
-	"github.com/fzn0x/mixmusic/internal/player"
-	"github.com/fzn0x/mixmusic/internal/taskbar"
-	"github.com/fzn0x/mixmusic/lyrics"
+	"github.com/mixyun/mixyun/internal/artwork"
+	"github.com/mixyun/mixyun/internal/media"
+	"github.com/mixyun/mixyun/internal/player"
+	"github.com/mixyun/mixyun/internal/taskbar"
+	"github.com/mixyun/mixyun/lyrics"
 )
 
 // menuBarRunes is how much of a line the menu bar shows, which has little
@@ -308,7 +308,7 @@ func (a *App) showTaskbarLyrics(v taskbar.LyricsView) {
 		bar, err := taskbar.OpenLyrics(taskbarLyricsWidth, func() { mygo.App.WhenReady(a.toggleTaskbarPlayer) })
 		if err != nil {
 			if !errors.Is(err, taskbar.ErrUnsupported) && !s.failed {
-				log.Printf("mixmusic: the taskbar's lyrics: %v", err)
+				log.Printf("mixyun: the taskbar's lyrics: %v", err)
 			}
 			s.failed = true
 			return

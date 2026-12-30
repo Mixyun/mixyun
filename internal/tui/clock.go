@@ -3,7 +3,7 @@ package tui
 import (
 	"time"
 
-	"github.com/fzn0x/mixmusic/lyrics"
+	"github.com/mixyun/mixyun/lyrics"
 )
 
 // Clock abstracts time and timers so tests can drive lyrics and progress-bar

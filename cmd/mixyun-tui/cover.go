@@ -15,9 +15,9 @@ import (
 
 	_ "golang.org/x/image/webp"
 
-	"github.com/fzn0x/mixmusic/internal/localfiles"
-	"github.com/fzn0x/mixmusic/internal/pluginsources"
-	"github.com/fzn0x/mixmusic/internal/tui"
+	"github.com/mixyun/mixyun/internal/localfiles"
+	"github.com/mixyun/mixyun/internal/pluginsources"
+	"github.com/mixyun/mixyun/internal/tui"
 )
 
 // Only the local index may translate an artwork reference to a file.

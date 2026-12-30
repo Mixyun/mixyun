@@ -14,7 +14,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fzn0x/mixmusic/internal/scrobble"
+	"github.com/mixyun/mixyun/internal/scrobble"
 )
 
 // request is a request the test server had.
@@ -58,7 +58,7 @@ func newServer(t *testing.T, answer func(r request) (int, http.Header, string)) 
 		io.WriteString(w, body)
 	}))
 	t.Cleanup(s.srv.Close)
-	c := New(s.srv.URL, "MixMusic/1.2.3 (https://github.com/fzn0x/mixmusic)", "1.2.3")
+	c := New(s.srv.URL, "MixYun/1.2.3 (https://github.com/mixyun/mixyun)", "1.2.3")
 	c.Gap = 0
 	return s, c
 }
@@ -91,7 +91,7 @@ func TestValidateToken(t *testing.T) {
 		t.Fatalf("name %q, %v", name, err)
 	}
 	r := s.requests()[0]
-	if r.method != http.MethodGet || r.path != "/1/validate-token" || r.token != token || r.agent != "MixMusic/1.2.3 (https://github.com/fzn0x/mixmusic)" {
+	if r.method != http.MethodGet || r.path != "/1/validate-token" || r.token != token || r.agent != "MixYun/1.2.3 (https://github.com/mixyun/mixyun)" {
 		t.Errorf("request %+v", r)
 	}
 	for _, answer := range []func(request) (int, http.Header, string){
@@ -124,7 +124,7 @@ func TestNowPlaying(t *testing.T) {
 	if r.method != http.MethodPost || r.path != "/1/submit-listens" || r.query != "return_msid=true" {
 		t.Errorf("request %+v", r)
 	}
-	want := `{"listen_type":"playing_now","payload":[{"track_metadata":{"additional_info":{"duration_ms":180500,"media_player":"Mixyun","media_player_version":"1.2.3","music_service":"music.youtube.com","origin_url":"https://music.youtube.com/watch?v=abc","submission_client":"Mixyun","submission_client_version":"1.2.3"},"artist_name":"Ann","release_name":"Album","track_name":"Song"}}]}`
+	want := `{"listen_type":"playing_now","payload":[{"track_metadata":{"additional_info":{"duration_ms":180500,"media_player":"MixYun","media_player_version":"1.2.3","music_service":"music.youtube.com","origin_url":"https://music.youtube.com/watch?v=abc","submission_client":"MixYun","submission_client_version":"1.2.3"},"artist_name":"Ann","release_name":"Album","track_name":"Song"}}]}`
 	if got, _ := json.Marshal(r.body); string(got) != want {
 		t.Errorf("body\n%s\nwant\n%s", got, want)
 	}
@@ -149,7 +149,7 @@ func TestScrobbleSingleAndImport(t *testing.T) {
 	if len(got) != 3 {
 		t.Fatalf("%d requests", len(got))
 	}
-	want := `{"listen_type":"single","payload":[{"listened_at":1790000000,"track_metadata":{"additional_info":{"duration_ms":60000,"isrc":"USRC17607839","media_player":"Mixyun","media_player_version":"1.2.3","music_service":"spotify.com","origin_url":"https://open.spotify.com/track/xyz","spotify_id":"https://open.spotify.com/track/xyz","submission_client":"Mixyun","submission_client_version":"1.2.3"},"artist_name":"Bo","track_name":"Tune"}}]}`
+	want := `{"listen_type":"single","payload":[{"listened_at":1790000000,"track_metadata":{"additional_info":{"duration_ms":60000,"isrc":"USRC17607839","media_player":"MixYun","media_player_version":"1.2.3","music_service":"spotify.com","origin_url":"https://open.spotify.com/track/xyz","spotify_id":"https://open.spotify.com/track/xyz","submission_client":"MixYun","submission_client_version":"1.2.3"},"artist_name":"Bo","track_name":"Tune"}}]}`
 	if body, _ := json.Marshal(got[0].body); string(body) != want {
 		t.Errorf("single\n%s\nwant\n%s", body, want)
 	}
@@ -165,7 +165,7 @@ func TestScrobbleSingleAndImport(t *testing.T) {
 }
 
 func TestErrors(t *testing.T) {
-	c := New("", "MixMusic", "1.2.3")
+	c := New("", "MixYun", "1.2.3")
 	c.Gap = 0
 	for _, cs := range []struct {
 		name     string

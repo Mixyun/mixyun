@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 
-{%- block title %}{{ page.title }} · Mixyun docs{% endblock title %}
+{%- block title %}{{ page.title }} · MixYun docs{% endblock title %}
 {%- block description %}{% if page.description %}{{ page.description }}{% else %}{{ config.description }}{% endif %}{% endblock description %}
 {%- block meta %}
   {%- set base = config.extra.canonical_url | trim_end(pat='/') %}
@@ -9,7 +9,7 @@
   {%- set docs_url = base ~ "/docs/" %}
   {%- set image = base ~ "/assets/og.jpg" %}
   {%- if page.description %}{% set description = page.description %}{% else %}{% set description = config.description %}{% endif %}
-  {%- set social_title = page.title ~ " · Mixyun docs" %}
+  {%- set social_title = page.title ~ " · MixYun docs" %}
   {%- set social_description = description %}
   {%- set social_url = url %}
   {%- set social_kind = "article" %}
@@ -25,12 +25,12 @@
      "inLanguage": "en",
      "image": {{ image | json_encode | safe }},
      "articleSection": {{ page.extra.group_title | default(value="Docs") | json_encode | safe }},
-     "author": {"@type": "Organization", "name": "Mixyun contributors", "url": "https://github.com/Mixyun/mixyun/graphs/contributors"},
-     "publisher": {"@type": "Organization", "name": "Mixyun contributors", "url": "https://github.com/Mixyun/mixyun"},
-     "about": {"@type": "SoftwareApplication", "name": "Mixyun", "url": {{ root | json_encode | safe }}},
-     "isPartOf": {"@type": "WebSite", "name": "Mixyun", "url": {{ root | json_encode | safe }}}},
+     "author": {"@type": "Organization", "name": "MixYun contributors", "url": "https://github.com/mixyun/mixyun/graphs/contributors"},
+     "publisher": {"@type": "Organization", "name": "MixYun contributors", "url": "https://github.com/mixyun/mixyun"},
+     "about": {"@type": "SoftwareApplication", "name": "MixYun", "url": {{ root | json_encode | safe }}},
+     "isPartOf": {"@type": "WebSite", "name": "MixYun", "url": {{ root | json_encode | safe }}}},
     {"@type": "BreadcrumbList", "itemListElement": [
-      {"@type": "ListItem", "position": 1, "name": "Mixyun", "item": {{ root | json_encode | safe }}},
+      {"@type": "ListItem", "position": 1, "name": "MixYun", "item": {{ root | json_encode | safe }}},
       {"@type": "ListItem", "position": 2, "name": "Docs", "item": {{ docs_url | json_encode | safe }}},
       {"@type": "ListItem", "position": 3, "name": {{ page.title | json_encode | safe }}, "item": {{ url | json_encode | safe }}}
     ]}
@@ -93,11 +93,11 @@
         </nav>
         {%- endif %}
         {%- if page.extra.source is ending_with(pat="/") %}
-        <p class="docs-source">Made from the files of <a href="https://github.com/Mixyun/mixyun/tree/main/{{ page.extra.source }}">{{ page.extra.source }}</a> in the repository, a file for each part.</p>
+        <p class="docs-source">Made from the files of <a href="https://github.com/mixyun/mixyun/tree/main/{{ page.extra.source }}">{{ page.extra.source }}</a> in the repository, a file for each part.</p>
         {%- else %}
         <p class="docs-source">
-          <span>Made from <a href="https://github.com/Mixyun/mixyun/blob/main/{{ page.extra.source }}">{{ page.extra.source }}</a> in the repository.</span>
-          <a class="btn btn-text btn-small" href="https://github.com/Mixyun/mixyun/edit/main/{{ page.extra.source }}"><svg class="icon" width="18" height="18" aria-hidden="true"><use href="#i-edit" /></svg><span>Edit this page on GitHub</span></a>
+          <span>Made from <a href="https://github.com/mixyun/mixyun/blob/main/{{ page.extra.source }}">{{ page.extra.source }}</a> in the repository.</span>
+          <a class="btn btn-text btn-small" href="https://github.com/mixyun/mixyun/edit/main/{{ page.extra.source }}"><svg class="icon" width="18" height="18" aria-hidden="true"><use href="#i-edit" /></svg><span>Edit this page on GitHub</span></a>
         </p>
         {%- endif %}
       </footer>

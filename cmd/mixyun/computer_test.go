@@ -12,10 +12,10 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	"github.com/fzn0x/mixmusic/internal/app"
-	"github.com/fzn0x/mixmusic/internal/localfiles"
-	"github.com/fzn0x/mixmusic/internal/media"
-	"github.com/fzn0x/mixmusic/internal/settings"
+	"github.com/mixyun/mixyun/internal/app"
+	"github.com/mixyun/mixyun/internal/localfiles"
+	"github.com/mixyun/mixyun/internal/media"
+	"github.com/mixyun/mixyun/internal/settings"
 )
 
 // The songs of these tests are made up, as their tones are.
@@ -234,12 +234,12 @@ func TestComputerPages(t *testing.T) {
 
 // TestRenderComputer draws Library › On this computer, its songs, albums
 // and artists, a search that finds it, an album of it, and its group of
-// Settings, in each layout, in Mix and Daylight, to MIXMUSIC_RENDER, for a
+// Settings, in each layout, in Mix and Daylight, to MIXYUN_RENDER, for a
 // look.
 func TestRenderComputer(t *testing.T) {
-	dir := os.Getenv("MIXMUSIC_RENDER")
+	dir := os.Getenv("MIXYUN_RENDER")
 	if dir == "" {
-		t.Skip("MIXMUSIC_RENDER names no folder")
+		t.Skip("MIXYUN_RENDER names no folder")
 	}
 	for _, layout := range settings.Layouts {
 		for _, theme := range []string{"mix", "daylight"} {

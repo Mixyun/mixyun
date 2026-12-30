@@ -5,11 +5,11 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/fzn0x/mixmusic/internal/media"
+	"github.com/mixyun/mixyun/internal/media"
 )
 
 // TestPlaylistCountsWhatItLeavesOut counts, by kind, the items of a
-// playlist's pages that aren't tracks MixMusic plays (#625): the first
+// playlist's pages that aren't tracks MixYun plays (#625): the first
 // page's and those read after it.
 func TestPlaylistCountsWhatItLeavesOut(t *testing.T) {
 	local := `{"item": {"id": "", "name": "Demo", "is_local": true, "type": "track"}}`

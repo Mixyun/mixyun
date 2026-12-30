@@ -1,7 +1,7 @@
 package main
 
 import (
-	"github.com/fzn0x/mixmusic/internal/settings"
+	"github.com/mixyun/mixyun/internal/settings"
 	"net/http"
 	"net/http/httptest"
 	"sync/atomic"

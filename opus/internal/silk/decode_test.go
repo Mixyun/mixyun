@@ -5,8 +5,8 @@ import (
 	"math/rand/v2"
 	"testing"
 
-	"github.com/fzn0x/mixmusic/opus/internal/opustest"
-	"github.com/fzn0x/mixmusic/opus/internal/rangedec"
+	"github.com/mixyun/mixyun/opus/internal/opustest"
+	"github.com/mixyun/mixyun/opus/internal/rangedec"
 )
 
 // TestRandomPackets decodes random payloads in every configuration, with

@@ -6,10 +6,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/fzn0x/mixmusic/internal/media"
-	"github.com/fzn0x/mixmusic/internal/settings"
-	"github.com/fzn0x/mixmusic/internal/stream"
-	"github.com/fzn0x/mixmusic/lyrics"
+	"github.com/mixyun/mixyun/internal/media"
+	"github.com/mixyun/mixyun/internal/settings"
+	"github.com/mixyun/mixyun/internal/stream"
+	"github.com/mixyun/mixyun/lyrics"
 )
 
 // The captions of a video on YouTube as a source of lyrics, for live

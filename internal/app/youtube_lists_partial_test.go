@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fzn0x/mixmusic/internal/media"
+	"github.com/mixyun/mixyun/internal/media"
 )
 
 // youtubeCard is a card of a list of the library on YouTube Music that

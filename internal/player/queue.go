@@ -9,8 +9,8 @@ import (
 	"strings"
 	"unicode"
 
-	"github.com/fzn0x/mixmusic/internal/match"
-	"github.com/fzn0x/mixmusic/internal/media"
+	"github.com/mixyun/mixyun/internal/match"
+	"github.com/mixyun/mixyun/internal/media"
 )
 
 // The queue's slice is never changed in place: State shares it.
@@ -27,7 +27,7 @@ func (p *Player) PlayTracks(tracks []media.Track, start int) {
 // place, with autoplay on: a queue that goes on as it started, as Roam's.
 // It does while the queue holds the last entry more gave it, so the
 // queue cleared or replaced, the radio follows as ever; as it does once
-// MixMusic started again, which keeps the queue alone.
+// MixYun started again, which keeps the queue alone.
 func (p *Player) PlayEndless(tracks []media.Track, more func(context.Context) ([]media.Track, error)) {
 	tracks = slices.Clone(tracks)
 	p.do(func() {

@@ -3,7 +3,7 @@
 // in on private networks with an administrator's approval (#496).
 //
 // Remote control and casting need connections from the network to reach
-// MixMusic. Windows asks about them once; Cancel, a public network, "Block
+// MixYun. Windows asks about them once; Cancel, a public network, "Block
 // all incoming connections" or an organization's policy keep them out with
 // no word of why. Check tells which, without an administrator, through the
 // firewall's COM interface. Allow starts a copy of the program as
@@ -30,19 +30,19 @@ const (
 // networks stay closed: a user who trusts one makes it private.
 const trusted = ProfileDomain | ProfilePrivate
 
-// AllowFlag is the argument of the copy of MixMusic that Allow starts as
+// AllowFlag is the argument of the copy of MixYun that Allow starts as
 // administrator, which changes the rules (AllowHere) and exits.
 const AllowFlag = "--allow-firewall"
 
 // RuleName is the name of the rule Allow adds.
-const RuleName = "Mixyun"
+const RuleName = "MixYun"
 
 // ruleAbout is the description of the rule Allow adds, as the firewall's
 // settings show it.
-const ruleAbout = "Lets other computers and cast devices on private networks reach Mixyun, for remote control and casting. Mixyun's Settings › Desktop › Windows Firewall added it."
+const ruleAbout = "Lets other computers and cast devices on private networks reach MixYun, for remote control and casting. MixYun's Settings › Desktop › Windows Firewall added it."
 
 var (
-	// ErrUnsupported is the error of a system whose firewall MixMusic
+	// ErrUnsupported is the error of a system whose firewall MixYun
 	// doesn't read: all but Windows.
 	ErrUnsupported = errors.New("only Windows' firewall is read")
 	// ErrDeclined is Allow's error when the administrator's approval

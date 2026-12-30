@@ -1,4 +1,4 @@
-package com.github.fzn0x.mixmusic.internal.phoneaudio
+package com.github.mixyun.mixyun.internal.phoneaudio
 
 import android.media.AudioAttributes
 import android.media.AudioFormat

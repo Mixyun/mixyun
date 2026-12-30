@@ -1,5 +1,5 @@
-// Adapted from fzn0x/mixmusic at c2fcd83c19a5.
-// Copyright (c) 2026 MixMusic contributors. See LICENSE-MIT.
+// Adapted from mixyun/mixyun at c2fcd83c19a5.
+// Copyright (c) 2026 MixYun contributors. See LICENSE-MIT.
 
 // Package taste draws the taste map of Stats (#665): the artists a span
 // played as stars, linked when they are credited on the same track or
@@ -20,7 +20,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/fzn0x/mixmusic/internal/media"
+	"github.com/mixyun/mixyun/internal/media"
 )
 
 const (

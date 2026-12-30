@@ -4,8 +4,8 @@ import (
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
-	"github.com/fzn0x/mixmusic/internal/media"
-	"github.com/fzn0x/mixmusic/locales"
+	"github.com/mixyun/mixyun/internal/media"
+	"github.com/mixyun/mixyun/locales"
 )
 
 // listCame tells whether a list of the user's library came, whole or in
@@ -19,7 +19,7 @@ func listCame(err error) bool {
 // as "playlists", came from the service of source: "Showing 200 of 250
 // playlists".
 func shortListText(short *media.ShortList, noun string, source media.Source) string {
-	// YouTube Music gives as many pages as are asked for: MixMusic stops
+	// YouTube Music gives as many pages as are asked for: MixYun stops
 	// at a bound of its own.
 	cut := "none"
 	switch {

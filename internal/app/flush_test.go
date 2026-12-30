@@ -7,13 +7,13 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fzn0x/mixmusic/builtin"
-	"github.com/fzn0x/mixmusic/internal/audio"
-	"github.com/fzn0x/mixmusic/internal/media"
-	"github.com/fzn0x/mixmusic/internal/player"
-	"github.com/fzn0x/mixmusic/internal/player/playertest"
-	"github.com/fzn0x/mixmusic/internal/store"
-	"github.com/fzn0x/mixmusic/internal/volume"
+	"github.com/mixyun/mixyun/builtin"
+	"github.com/mixyun/mixyun/internal/audio"
+	"github.com/mixyun/mixyun/internal/media"
+	"github.com/mixyun/mixyun/internal/player"
+	"github.com/mixyun/mixyun/internal/player/playertest"
+	"github.com/mixyun/mixyun/internal/store"
+	"github.com/mixyun/mixyun/internal/volume"
 )
 
 // offlineServices are the app's, but for finding streams: a track plays

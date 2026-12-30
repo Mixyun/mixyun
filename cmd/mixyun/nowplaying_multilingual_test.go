@@ -8,10 +8,10 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	"github.com/fzn0x/mixmusic/internal/player"
-	"github.com/fzn0x/mixmusic/internal/romaji"
-	"github.com/fzn0x/mixmusic/internal/settings"
-	"github.com/fzn0x/mixmusic/lyrics"
+	"github.com/mixyun/mixyun/internal/player"
+	"github.com/mixyun/mixyun/internal/romaji"
+	"github.com/mixyun/mixyun/internal/settings"
+	"github.com/mixyun/mixyun/lyrics"
 )
 
 func TestNowPlayingMultilingual(t *testing.T) {
@@ -81,7 +81,7 @@ func TestNowPlayingMultilingual(t *testing.T) {
 				}
 			}
 			check()
-			dir := os.Getenv("MIXMUSIC_RENDER")
+			dir := os.Getenv("MIXYUN_RENDER")
 			name := fmt.Sprintf("%s-%d", tc.theme, tc.w)
 			frame := 0
 			capture := func() {

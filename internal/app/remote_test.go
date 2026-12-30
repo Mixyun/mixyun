@@ -12,10 +12,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fzn0x/mixmusic/internal/media"
-	"github.com/fzn0x/mixmusic/internal/player"
-	"github.com/fzn0x/mixmusic/internal/remote"
-	"github.com/fzn0x/mixmusic/internal/remote/remotetest"
+	"github.com/mixyun/mixyun/internal/media"
+	"github.com/mixyun/mixyun/internal/player"
+	"github.com/mixyun/mixyun/internal/remote"
+	"github.com/mixyun/mixyun/internal/remote/remotetest"
 )
 
 // fastRemote is the protocol's timing in these tests. Silence stays the

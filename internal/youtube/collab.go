@@ -14,7 +14,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/fzn0x/mixmusic/internal/media"
+	"github.com/mixyun/mixyun/internal/media"
 )
 
 // The actions of browse/edit_playlist that collaboration takes, and the

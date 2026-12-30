@@ -8,13 +8,13 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fzn0x/mixmusic/internal/app"
-	"github.com/fzn0x/mixmusic/internal/audio"
-	"github.com/fzn0x/mixmusic/internal/media"
-	"github.com/fzn0x/mixmusic/internal/player"
-	"github.com/fzn0x/mixmusic/internal/pluginsources"
-	"github.com/fzn0x/mixmusic/internal/stream"
-	"github.com/fzn0x/mixmusic/internal/tags"
+	"github.com/mixyun/mixyun/internal/app"
+	"github.com/mixyun/mixyun/internal/audio"
+	"github.com/mixyun/mixyun/internal/media"
+	"github.com/mixyun/mixyun/internal/player"
+	"github.com/mixyun/mixyun/internal/pluginsources"
+	"github.com/mixyun/mixyun/internal/stream"
+	"github.com/mixyun/mixyun/internal/tags"
 )
 
 // fakeTrackInfo answers the dialog of Track info, in place of the app:
@@ -67,7 +67,7 @@ func hasAll(t *testing.T, tt interface{ HasText(string) bool }, want ...string) 
 }
 
 // TestTrackInfoFromTheMenu shows a track's Track info from its menu: its
-// stream, as MixMusic found it, and how loud it plays; Close closes it.
+// stream, as MixYun found it, and how loud it plays; Close closes it.
 func TestTrackInfoFromTheMenu(t *testing.T) {
 	s := newTestShell(t)
 	withTrackInfo(t, app.TrackInfo{Plays: app.PlaysEngine, EvenLoudness: true, Measured: true, LKFS: -9.2, Trim: -4.8,
@@ -141,8 +141,8 @@ func TestTrackInfoOfSpotify(t *testing.T) {
 	withTrackInfo(t, app.TrackInfo{Plays: app.PlaysSpotify, EvenLoudness: true})
 	tt := tester(t, s)
 	s.showTrackInfo(testTracks[1])
-	until(t, s, tt, "the dialog", func() bool { return tt.HasText("In Spotify's own player, in Mixyun") })
-	if !hasAll(t, tt, "Spotify", "As your Spotify account and Spotify's settings choose: Spotify tells Mixyun nothing of its audio.",
+	until(t, s, tt, "the dialog", func() bool { return tt.HasText("In Spotify's own player, in MixYun") })
+	if !hasAll(t, tt, "Spotify", "As your Spotify account and Spotify's settings choose: Spotify tells MixYun nothing of its audio.",
 		"3:31", "Spotify plays it at its own loudness.") {
 		t.Fatalf("the dialog shows %q", tt.Texts())
 	}
@@ -167,13 +167,13 @@ func TestTrackInfoOfTheTrackPlaying(t *testing.T) {
 	s.settle(t, func(st player.State) bool { return st.Playing && st.Source != nil })
 	tt := tester(t, s)
 	s.showTrackInfo(testTracks[0])
-	until(t, s, tt, "the dialog", func() bool { return tt.HasText("Mixyun's audio engine is opening it…") })
+	until(t, s, tt, "the dialog", func() bool { return tt.HasText("MixYun's audio engine is opening it…") })
 	tt.Advance(1100 * time.Millisecond)
 	until(t, s, tt, "what the engine plays", func() bool {
 		tt.Advance(100 * time.Millisecond)
-		return tt.HasText("In Mixyun's audio engine, streamed, converted to 48 kHz")
+		return tt.HasText("In MixYun's audio engine, streamed, converted to 48 kHz")
 	})
-	if !hasAll(t, tt, "AAC in MP4", "130 kbit/s", "44.1 kHz", "Stereo", "Mixyun has no measure of it yet: it plays at its own level.") {
+	if !hasAll(t, tt, "AAC in MP4", "130 kbit/s", "44.1 kHz", "Stereo", "MixYun has no measure of it yet: it plays at its own level.") {
 		t.Errorf("the dialog shows %q", tt.Texts())
 	}
 	asks := f.asks()
@@ -232,17 +232,17 @@ func TestTrackFacts(t *testing.T) {
 		"Format":   "Opus in WebM",
 		"Bitrate":  "About 160 kbit/s, on average",
 		"Download": "/d/a.webm",
-		"Loudness": "Mixyun has no measure of it yet: it plays at its own level. Volume levelling squeezes its loud and quiet moments closer together.",
+		"Loudness": "MixYun has no measure of it yet: it plays at its own level. Volume levelling squeezes its loud and quiet moments closer together.",
 	} {
 		if got[label] != want {
 			t.Errorf("%s: %q, want %q", label, got[label], want)
 		}
 	}
 	// Not found yet.
-	if got := values(trackFacts(spotify, app.TrackInfo{Plays: app.PlaysEngine})); got["Format"] != "Play it to see its format, bitrate and the rest: Mixyun finds its recording on YouTube Music as it plays." {
+	if got := values(trackFacts(spotify, app.TrackInfo{Plays: app.PlaysEngine})); got["Format"] != "Play it to see its format, bitrate and the rest: MixYun finds its recording on YouTube Music as it plays." {
 		t.Errorf("a Spotify track not found: %q", got)
 	}
-	if got := values(trackFacts(testTracks[0], app.TrackInfo{Plays: app.PlaysEngine})); got["Format"] != "Play it to see its format, bitrate and the rest: Mixyun finds its stream as it plays." {
+	if got := values(trackFacts(testTracks[0], app.TrackInfo{Plays: app.PlaysEngine})); got["Format"] != "Play it to see its format, bitrate and the rest: MixYun finds its stream as it plays." {
 		t.Errorf("a track not played: %q", got)
 	}
 	// 5.1 surround, from the cache, and a quiet track.
@@ -253,7 +253,7 @@ func TestTrackFacts(t *testing.T) {
 		"Format":       "E-AC-3 in MP4",
 		"Channels":     "5.1 surround",
 		"Offline copy": "/c/a.5.1.m4a",
-		"Playing":      "In Mixyun's audio engine, its 5.1 surround audio, from the offline cache",
+		"Playing":      "In MixYun's audio engine, its 5.1 surround audio, from the offline cache",
 		"Loudness":     "YouTube measured it at −16.0 LKFS. Even loudness leaves it as it is: it isn't louder than −14.0 LKFS.",
 	} {
 		if got[label] != want {
@@ -266,8 +266,8 @@ func TestTrackFacts(t *testing.T) {
 		Engine: &audio.Loaded{Ready: true, Speed: 1.25, Format: audio.Format{Container: "FLAC", Codec: "FLAC", SampleRate: 44100, Channels: 6}},
 		Output: &app.TrackOutput{Name: "Headphones", Rate: 48000}, Equalizer: true, Preamp: -3}))
 	for label, want := range map[string]string{
-		"Playing":    "In Mixyun's audio engine, from its file, converted to 48 kHz, on Headphones (Core Audio: 48 kHz)",
-		"Processing": "In Mixyun: the equalizer, its preamp at −3 dB; speed 1.25×; mixed down to stereo",
+		"Playing":    "In MixYun's audio engine, from its file, converted to 48 kHz, on Headphones (Core Audio: 48 kHz)",
+		"Processing": "In MixYun: the equalizer, its preamp at −3 dB; speed 1.25×; mixed down to stereo",
 	} {
 		if got[label] != want {
 			t.Errorf("%s: %q, want %q", label, got[label], want)
@@ -275,7 +275,7 @@ func TestTrackFacts(t *testing.T) {
 	}
 	got = values(trackFacts(media.Track{Source: media.SourceFile}, app.TrackInfo{Plays: app.PlaysEngine, Playing: true,
 		Engine: &audio.Loaded{Ready: true, Speed: 1, Format: audio.Format{SampleRate: 48000, Channels: 2}}, Output: &app.TrackOutput{}}))
-	if got["Playing"] != "In Mixyun's audio engine, streamed, on the system's default device" ||
+	if got["Playing"] != "In MixYun's audio engine, streamed, on the system's default device" ||
 		got["Processing"] != "None: the equalizer, speed and mixing down leave it as it is." {
 		t.Errorf("as it is, on an unnamed default device: %q", got)
 	}
@@ -359,7 +359,7 @@ func TestTrackInfoTellsHowAStreamWasFound(t *testing.T) {
 	}
 }
 
-// A stream that plays from a file, or that MixMusic holds none of, has no
+// A stream that plays from a file, or that MixYun holds none of, has no
 // address to copy and no route to tell.
 func TestTrackInfoWithoutAStreamHasNoAddress(t *testing.T) {
 	s := newTestShell(t)

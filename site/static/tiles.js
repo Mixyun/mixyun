@@ -519,7 +519,7 @@
     },
   });
 
-  // An assistant asked for something calm: its words, Mixyun's play
+  // An assistant asked for something calm: its words, MixYun's play
   // that it calls, and the toast of what it played.
   acts.push({
     card: "AI assistants",

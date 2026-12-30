@@ -7,8 +7,8 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	"github.com/fzn0x/mixmusic/internal/settings"
-	"github.com/fzn0x/mixmusic/locales"
+	"github.com/mixyun/mixyun/internal/settings"
+	"github.com/mixyun/mixyun/locales"
 )
 
 func TestPhoneAppearance(t *testing.T) {
@@ -53,7 +53,7 @@ func TestPhoneAppearance(t *testing.T) {
 	if got := s.svc.Preferences.Get().DarkModeStart; got != "21:30" {
 		t.Fatalf("start time saved as %q, want 21:30", got)
 	}
-	if dir := os.Getenv("MIXMUSIC_RENDER"); dir != "" {
+	if dir := os.Getenv("MIXYUN_RENDER"); dir != "" {
 		renderTo(t, s, tt, dir, "phone-appearance-scheduled")
 	}
 	tapOn(t, s, tt, s.lk.words(locales.AppearanceThemes()))
@@ -69,7 +69,7 @@ func TestPhoneAppearance(t *testing.T) {
 	if anime.Y != aurora.Y || aurora.X <= anime.X+anime.W {
 		t.Fatalf("themes should be 2 per row, got Anime=%v Aurora=%v", anime, aurora)
 	}
-	if dir := os.Getenv("MIXMUSIC_RENDER"); dir != "" {
+	if dir := os.Getenv("MIXYUN_RENDER"); dir != "" {
 		renderTo(t, s, tt, dir, "phone-appearance-themes")
 	}
 	tapOn(t, s, tt, locales.TopbarBack())
@@ -138,7 +138,7 @@ func TestPhoneAppearanceMenuPopover(t *testing.T) {
 				t.Fatalf("no display mode button: %q", tt.Texts())
 			}
 			tap(s, tt, btn.X+btn.W/2, btn.Y+btn.H/2)
-			if dir := os.Getenv("MIXMUSIC_RENDER"); dir != "" {
+			if dir := os.Getenv("MIXYUN_RENDER"); dir != "" {
 				renderTo(t, s, tt, dir, "phone-appearance-menu-"+tc.name)
 			}
 			item, ok := tt.Find(locales.AppearanceScheduledDarkMode())

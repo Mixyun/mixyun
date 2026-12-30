@@ -4,7 +4,7 @@ import (
 	"encoding/json"
 	"strings"
 
-	"github.com/fzn0x/mixmusic"
+	"github.com/mixyun/mixyun"
 )
 
 // Messages holds localized UI text for a single locale ("en" or "zh-Hans"),
@@ -32,7 +32,7 @@ func NewMessages(tag string) *Messages {
 
 func loadLocaleJSON(name string) map[string]string {
 	out := map[string]string{}
-	b, err := mixmusic.LocalesFS.ReadFile(name)
+	b, err := mixyun.LocalesFS.ReadFile(name)
 	if err != nil {
 		return out
 	}
@@ -85,7 +85,7 @@ var tuiStringsEN = map[string]string{
 	"search.allSources":   "All",
 	"key.retry":           "Retry failed source",
 	"key.filterSource":    "Filter search source",
-	"app.title":           "Mixyun",
+	"app.title":           "MixYun",
 	"app.remote":          "Remote",
 	"tab.lyrics":          "Lyrics",
 	"tab.queue":           "Queue",
@@ -132,7 +132,7 @@ var tuiStringsEN = map[string]string{
 	"accounts.search":     "Enter: search this source",
 	"accounts.signedIn":   "Signed in",
 	"accounts.signedOut":  "Not signed in",
-	"accounts.desktop":    "Sign in from the Mixyun desktop app for now",
+	"accounts.desktop":    "Sign in from the MixYun desktop app for now",
 	"accounts.remote":     "Sign-in is managed by the running desktop app",
 	"help.title":          "Keyboard shortcuts",
 	"key.playPause":       "Play / Pause",
@@ -159,7 +159,7 @@ var tuiStringsEN = map[string]string{
 	"toast.liked":         "Liked",
 	"toast.unliked":       "Removed from Liked",
 	"toast.enqueued":      "Added to queue",
-	"toast.remoteLost":    "Disconnected from Mixyun desktop",
+	"toast.remoteLost":    "Disconnected from MixYun desktop",
 
 	"help.close":            "Esc Close",
 	"queue.upcoming":        "Only upcoming tracks can be moved or removed",
@@ -187,7 +187,7 @@ var tuiStringsZH = map[string]string{
 	"search.allSources":   "全部",
 	"key.retry":           "重试失败的音源",
 	"key.filterSource":    "筛选搜索音源",
-	"app.title":           "Mixyun",
+	"app.title":           "MixYun",
 	"app.remote":          "远程控制",
 	"tab.lyrics":          "歌词",
 	"tab.queue":           "播放队列",
@@ -234,7 +234,7 @@ var tuiStringsZH = map[string]string{
 	"accounts.search":     "回车：在此来源搜索",
 	"accounts.signedIn":   "已登录",
 	"accounts.signedOut":  "未登录",
-	"accounts.desktop":    "暂请在 Mixyun 桌面端登录",
+	"accounts.desktop":    "暂请在 MixYun 桌面端登录",
 	"accounts.remote":     "账号由正在运行的桌面端管理",
 	"help.title":          "快捷键",
 	"key.playPause":       "播放 / 暂停",
@@ -261,7 +261,7 @@ var tuiStringsZH = map[string]string{
 	"toast.liked":         "已添加到喜欢",
 	"toast.unliked":       "已取消喜欢",
 	"toast.enqueued":      "已加入播放队列",
-	"toast.remoteLost":    "与 Mixyun 桌面端断开连接",
+	"toast.remoteLost":    "与 MixYun 桌面端断开连接",
 
 	"help.close":            "Esc 关闭",
 	"queue.upcoming":        "只能移动或移除待播曲目",

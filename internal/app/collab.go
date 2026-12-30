@@ -10,8 +10,8 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/fzn0x/mixmusic/internal/media"
-	"github.com/fzn0x/mixmusic/internal/spotify"
+	"github.com/mixyun/mixyun/internal/media"
+	"github.com/mixyun/mixyun/internal/spotify"
 )
 
 // errNotSpotify is a change of a Spotify playlist asked of another.
@@ -22,7 +22,7 @@ var errNotSpotify = errors.New("that is not a playlist of Spotify")
 var errSignInToCollaborate = errors.New("sign in to that service in Settings › Accounts to change its playlists")
 
 // InviteYouTubeCollaborators turns YouTube Music's collaboration on for a
-// playlist the user made there, by its MixMusic ID, and returns its invite
+// playlist the user made there, by its MixYun ID, and returns its invite
 // link. Collaborators can't open a private playlist: unlist makes it
 // unlisted first, which the user agreed to.
 func (c *Collection) InviteYouTubeCollaborators(ctx context.Context, playlistID string, unlist bool) (string, error) {
@@ -47,7 +47,7 @@ func (c *Collection) InviteYouTubeCollaborators(ctx context.Context, playlistID 
 }
 
 // StopYouTubeCollaboration turns YouTube Music's collaboration off for a
-// playlist the user made there, by its MixMusic ID.
+// playlist the user made there, by its MixYun ID.
 func (c *Collection) StopYouTubeCollaboration(ctx context.Context, playlistID string) error {
 	if !c.a.youtube.SignedIn() {
 		return errSignInToCollaborate
@@ -60,7 +60,7 @@ func (c *Collection) StopYouTubeCollaboration(ctx context.Context, playlistID st
 }
 
 // spotifyPlaylistID returns the playlist ID of a playlist of Spotify, by
-// its MixMusic ID, once the user signed in to Spotify.
+// its MixYun ID, once the user signed in to Spotify.
 func (c *Collection) spotifyPlaylistID(id string) (string, error) {
 	if !c.a.spotify.SignedIn() {
 		return "", errSignInToCollaborate
@@ -76,7 +76,7 @@ func (c *Collection) spotifyPlaylistID(id string) (string, error) {
 }
 
 // SetSpotifyCollaborative makes a playlist the user owns on Spotify, by its
-// MixMusic ID, collaborative, or theirs alone again. Made collaborative,
+// MixYun ID, collaborative, or theirs alone again. Made collaborative,
 // it leaves their profile, as Spotify keeps collaborative playlists.
 func (c *Collection) SetSpotifyCollaborative(ctx context.Context, playlistID string, on bool) error {
 	native, err := c.spotifyPlaylistID(playlistID)
@@ -87,7 +87,7 @@ func (c *Collection) SetSpotifyCollaborative(ctx context.Context, playlistID str
 }
 
 // MoveInSpotifyPlaylist moves the track at from of a playlist of Spotify
-// the user may change, by its MixMusic ID, to the place to.
+// the user may change, by its MixYun ID, to the place to.
 func (c *Collection) MoveInSpotifyPlaylist(ctx context.Context, playlistID string, from, to int) error {
 	native, err := c.spotifyPlaylistID(playlistID)
 	if err != nil {
@@ -97,7 +97,7 @@ func (c *Collection) MoveInSpotifyPlaylist(ctx context.Context, playlistID strin
 }
 
 // AddToSpotifyPlaylist appends Spotify tracks to a playlist of Spotify the
-// user may change, by its MixMusic ID: theirs, or one they collaborate on.
+// user may change, by its MixYun ID: theirs, or one they collaborate on.
 func (c *Collection) AddToSpotifyPlaylist(ctx context.Context, playlistID string, tracks []media.Track) error {
 	native, err := c.spotifyPlaylistID(playlistID)
 	if err != nil {

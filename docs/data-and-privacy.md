@@ -1,62 +1,62 @@
 # Your data and privacy
 <!-- docs: group=inside order=50 -->
 
-Mixyun has no account, server, analytics or telemetry of its own. This page tells where it keeps your data and what each feature sends where.
+MixYun has no account, server, analytics or telemetry of its own. This page tells where it keeps your data and what each feature sends where.
 
-Everything Mixyun knows of you stays in folders on your computer and in
+Everything MixYun knows of you stays in folders on your computer and in
 your system's credential store, apart from what you keep on connected
 services (such as YouTube Music, Spotify, Navidrome, Jellyfin, WebDAV NAS,
 Last.fm, ListenBrainz, or enabled music-source plugins) and optional cloud
 sync. For the code, read
 [the data's part of the architecture](architecture/data.md).
 
-## Where Mixyun keeps its data
+## Where MixYun keeps its data
 
-Mixyun keeps its data in four folders, and your sign-ins in the
+MixYun keeps its data in four folders, and your sign-ins in the
 system's credential store. Settings › About names the data folder, and
 opens the logs folder. A development copy, run with `bun run dev`, uses
-`Mixyun Dev` in place of `Mixyun` in these names, so it never touches
+`MixYun Dev` in place of `MixYun` in these names, so it never touches
 an installed copy's data.
 
 ### Windows
 
-- Data (settings, library, add-ons, yt-dlp): `%AppData%\Mixyun`
-- Cache: `%LocalAppData%\Mixyun`
-- Logs: `%AppData%\Mixyun\logs`
-- Downloads: `%LocalAppData%\Mixyun\downloads`
+- Data (settings, library, add-ons, yt-dlp): `%AppData%\MixYun`
+- Cache: `%LocalAppData%\MixYun`
+- Logs: `%AppData%\MixYun\logs`
+- Downloads: `%LocalAppData%\MixYun\downloads`
 - Sign-ins: the Credential Manager
 
 ### macOS
 
-- Data: `~/Library/Application Support/Mixyun`
-- Cache: `~/Library/Caches/Mixyun`
-- Logs: `~/Library/Logs/Mixyun`
-- Downloads: `~/Library/Application Support/Mixyun/downloads`
+- Data: `~/Library/Application Support/MixYun`
+- Cache: `~/Library/Caches/MixYun`
+- Logs: `~/Library/Logs/MixYun`
+- Downloads: `~/Library/Application Support/MixYun/downloads`
 - Sign-ins: the login Keychain
 
 ### Linux
 
-- Data: `~/.config/Mixyun`
-- Cache: `~/.cache/Mixyun`
-- Logs: `~/.config/Mixyun/logs`
-- Downloads: `~/.local/share/Mixyun/downloads`
+- Data: `~/.config/MixYun`
+- Cache: `~/.cache/MixYun`
+- Logs: `~/.config/MixYun/logs`
+- Downloads: `~/.local/share/MixYun/downloads`
 - Sign-ins: the Secret Service, as GNOME Keyring, KWallet or KeePassXC
 
 `$XDG_CONFIG_HOME`, `$XDG_CACHE_HOME` and `$XDG_DATA_HOME` take the place
 of `~/.config`, `~/.cache` and `~/.local/share` when you set them. The
-Flatpak keeps all of it under `~/.var/app/io.github.fzn0x.mixmusic`: the
-data in `config/Mixyun`, the cache in `cache/Mixyun`, and the
-downloads in `data/Mixyun/downloads`, apart from a `.deb`, `.rpm`,
+Flatpak keeps all of it under `~/.var/app/io.github.mixyun.mixyun`: the
+data in `config/MixYun`, the cache in `cache/MixYun`, and the
+downloads in `data/MixYun/downloads`, apart from a `.deb`, `.rpm`,
 AppImage or archive copy's.
 
 ### The data folder
 
-- `settings.json`: your settings. You can edit it while Mixyun runs, and
+- `settings.json`: your settings. You can edit it while MixYun runs, and
   what you save applies at once.
 - `library.json`: your liked and disliked songs, your mixes, the last
   1,000 tracks you played, which the history reads, your
   last 20 searches, the shows you follow, and the artists you follow
-  in Mixyun.
+  in MixYun.
 - `roam.json`: your local Roam mode and taste profile (tracks, artists, and
   genres). Learning is off by default, and `roam.json` is excluded from
   cloud sync and backups. You can inspect, forget individual entries,
@@ -96,11 +96,11 @@ AppImage or archive copy's.
   the computers paired with this one, by their names and their keys'
   fingerprints. The key of this computer is in the credential store.
 - `mcp.json`, while [AI assistants](ai-assistants.md) may control
-  Mixyun: the port on `127.0.0.1` the command they start connects to,
+  MixYun: the port on `127.0.0.1` the command they start connects to,
   and the key it gives, new each time it turns on.
 - `addons/`: the themes and plugins you installed, and what plugins keep
   in `addons/.storage`.
-- `bin/`: Mixyun's own yt-dlp.
+- `bin/`: MixYun's own yt-dlp.
 - `youtube-session.bin`: your YouTube Music session, encrypted with a key
   that the credential store keeps.
 - `matugen.json`, when you follow the colours that matugen writes there.
@@ -138,7 +138,7 @@ AppImage or archive copy's.
 
 ### The logs folder
 
-- `mixmusic.log`: what went wrong, started anew at a megabyte, with the
+- `mixyun.log`: what went wrong, started anew at a megabyte, with the
   three before it kept. It leaves out the cookies, hashes, keys and
   tokens a line may hold, and the addresses of streams, which carry your
   IP address.
@@ -147,10 +147,10 @@ AppImage or archive copy's.
   yourself.
 - `memory.log` and `heap-<time>.pprof`, only while you
   [record memory use](settings.md#about): a line each minute of how much
-  memory Mixyun uses, its Go heap's and the whole app's as the system
+  memory MixYun uses, its Go heap's and the whole app's as the system
   tells it, and profiles of the Go heap, the last five kept, which tell
-  where in Mixyun's code its memory was taken, and how much. They hold
-  only how Mixyun uses its memory: nothing of your music, your
+  where in MixYun's code its memory was taken, and how much. They hold
+  only how MixYun uses its memory: nothing of your music, your
   library or your accounts. Report a problem tells of them, for you to
   attach.
 
@@ -159,10 +159,10 @@ AppImage or archive copy's.
 Your Spotify sign-in, your Last.fm and ListenBrainz connections, the token
 of the [sync](sync.md) and the key
 of your YouTube Music session are in the system's credential store, which encrypts them
-for your account. Mixyun never sees your passwords: you sign in on
+for your account. MixYun never sees your passwords: you sign in on
 Google's, Spotify's and Last.fm's own pages. Signing in to YouTube Music
 [with your browser](accounts.md#sign-in-with-your-browser) opens it with
-a profile made for that sign-in alone, which Mixyun deletes once it took
+a profile made for that sign-in alone, which MixYun deletes once it took
 the session; it never reads your own profiles.
 
 Where the credential store can't keep a secret:
@@ -174,7 +174,7 @@ Where the credential store can't keep a secret:
 - **On Linux without a Secret Service**, the secrets are in files only
   your user can read: `spotify-token.json`, `lastfm.json`,
   `listenbrainz.json` and `youtube-session.json`.
-- Once the store can keep them, Mixyun moves them into it, and deletes
+- Once the store can keep them, MixYun moves them into it, and deletes
   the files.
 
 ## What each feature sends where
@@ -188,10 +188,10 @@ Where the credential store can't keep a secret:
 | The audio of a track, while "Play audio as your account" is on | yt-dlp, which asks YouTube (`www.youtube.com`, `music.youtube.com`) | the video's ID, with your YouTube Music session's cookies, in a file of yours alone that goes once yt-dlp ran |
 | Your YouTube Music history, signed in, while "Add what you play to your YouTube Music history" is on | YouTube Music | the tracks you play, once they played a while, and how far you got in episodes |
 | Skip songs made with AI, while it's on | YouTube (`www.youtube.com`), signed out | the video's ID, once a video |
-| Skip the parts SponsorBlock marks, while it's on | SponsorBlock (`sponsor.ajay.app`), or the mirror you name | only the first 4 characters of the SHA-256 hash of the video's ID, once a video, never the ID: SponsorBlock answers with the parts of all the videos whose hash starts so, some 65,000 of them, and Mixyun keeps the video's. Nothing is sent of what you skip |
+| Skip the parts SponsorBlock marks, while it's on | SponsorBlock (`sponsor.ajay.app`), or the mirror you name | only the first 4 characters of the SHA-256 hash of the video's ID, once a video, never the ID: SponsorBlock answers with the parts of all the videos whose hash starts so, some 65,000 of them, and MixYun keeps the video's. Nothing is sent of what you skip |
 | Covers | the image servers of YouTube, Google and Spotify | the image asked for |
 | Spotify, once you sign in | Spotify (`accounts.spotify.com`, `api.spotify.com`) | what you search and open, your library's changes, and the commands of what plays |
-| Spotify in Mixyun | Spotify's player, loaded from `sdk.scdn.co` | what Spotify's own player sends |
+| Spotify in MixYun | Spotify's player, loaded from `sdk.scdn.co` | what Spotify's own player sends |
 | Lyrics, from the [sources](lyrics.md#choose-and-order-the-sources) on in Settings › Lyrics › Lyrics, one at a time in their order, until one has synced lyrics | Better Lyrics (`api.betterlyrics.org`) | the title, first artist, album and length of the track that plays, once it has an album and a length |
 | Lyrics, the same way | Unison (`unison.betterlyrics.org`) | the video ID of the track that plays, or, without one, its title, artists, album and length |
 | Lyrics, the same way | LRCLIB (`lrclib.net`) | the title, artists, album and length of the track that plays; of a music video, its song's |
@@ -203,11 +203,11 @@ Where the credential store can't keep a secret:
 | Translate with a language model | the server you choose in [Lyrics settings](lyrics.md#translate) | the lyrics, target language, model name and any API key you set. HTTP sends these in plain text. |
 | Romaji, the first time you turn it on | GitHub | a download of the dictionary of kanji readings; the lyrics stay on your computer |
 | Last.fm, once you connect it | Last.fm | the title, artists, album and length of what you play, and when; with Send likes as loves on, the songs you like and unlike |
-| ListenBrainz, once you connect it | ListenBrainz (`api.listenbrainz.org`), or the server you name | the title, first artist, album and length of what you play, and when, that Mixyun sent it, and for YouTube Music and Spotify tracks the service, the track's page, and Spotify's address and the ISRC where known; with Send likes as loves on, the songs you like and unlike, and the title, artist and album of a song looked up for its love |
+| ListenBrainz, once you connect it | ListenBrainz (`api.listenbrainz.org`), or the server you name | the title, first artist, album and length of what you play, and when, that MixYun sent it, and for YouTube Music and Spotify tracks the service, the track's page, and Spotify's address and the ISRC where known; with Send likes as loves on, the songs you like and unlike, and the title, artist and album of a song looked up for its love |
 | Discord, unless you turn it off in Settings › Desktop | the Discord app on your computer | the title, artists, album and cover address of what plays, and its times, as you choose them; with the Listen button, the track's link on its service |
-| Casting | the cast device you choose, on your network | the title, artist and cover of what plays; the device fetches the audio from Mixyun while you cast |
-| AI assistants, while you let them control Mixyun | the assistant on your computer, and from it the AI model it uses, which may be on the internet | what plays and the queue, the results of its searches, and the names of your playlists and mixes, as it asks for them |
-| Remote control, with a computer paired | that computer's Mixyun, on your network, encrypted | what plays, the volume and the next 20 tracks, and the commands; when you move what plays to it, the queue, with the tags of your music files, never their paths |
+| Casting | the cast device you choose, on your network | the title, artist and cover of what plays; the device fetches the audio from MixYun while you cast |
+| AI assistants, while you let them control MixYun | the assistant on your computer, and from it the AI model it uses, which may be on the internet | what plays and the queue, the results of its searches, and the names of your playlists and mixes, as it asks for them |
+| Remote control, with a computer paired | that computer's MixYun, on your network, encrypted | what plays, the volume and the next 20 tracks, and the commands; when you move what plays to it, the queue, with the tags of your music files, never their paths |
 | [Sync](sync.md), once you connect a repository | GitHub (`api.github.com`), your private repository alone | your settings but this computer's own, your library, history, plays, podcast places, queue, add-ons and mixes' covers, as files of the repository, and the computer's name in each commit |
 | [Sync](sync.md), once you connect a WebDAV folder | Your configured HTTPS server | Basic authentication credentials and a snapshot of the same synced files, without end-to-end encryption; no music files |
 | Checks for updates, unless you turn them off in Settings › General | GitHub | a request for the newest release, and its download when you install it |
@@ -216,7 +216,7 @@ Where the credential store can't keep a secret:
 | Knowing whether the network answers | YouTube and Spotify | a request over HTTPS for an empty answer |
 
 - **Plugins** can send what they like: a plugin's permissions are shown
-  to you, not enforced, which is why Mixyun asks you to trust a plugin
+  to you, not enforced, which is why MixYun asks you to trust a plugin
   before it enables it.
 - **Report a problem**, in Settings › About, opens a new GitHub issue in
   your browser, with your version, system, tools, theme and plugins
@@ -225,18 +225,18 @@ Where the credential store can't keep a secret:
 ## What stays on your computer
 
 - Your settings, your library, your history and your searches.
-- The [music on this computer](local-music.md#privacy): Mixyun plays it
+- The [music on this computer](local-music.md#privacy): MixYun plays it
   from its files, and sends no file anywhere. Last.fm, ListenBrainz and
   Discord hear of what plays as of any track, as their settings say.
-- Latin letters for lyrics, Japanese romaji included: Mixyun makes them
+- Latin letters for lyrics, Japanese romaji included: MixYun makes them
   itself, and sends no lyrics for them. Only Arabic's come from Unison,
   while romanize is on.
-- [Pausing for other apps](playing-music.md#when-another-app-plays-audio): Mixyun checks local playback status and system interruptions. It never opens the microphone or captures audio for this feature.
+- [Pausing for other apps](playing-music.md#when-another-app-plays-audio): MixYun checks local playback status and system interruptions. It never opens the microphone or captures audio for this feature.
 - The audio: the offline cache, the downloads, and on Windows what the
   visualizer hears of Spotify through Windows' process loopback, which
-  hears only Spotify's app. On macOS it hears Spotify in Mixyun through
-  a process tap of Mixyun's own web views, which macOS lets it do once
-  you allowed it to record what other apps play. Mixyun analyzes that
+  hears only Spotify's app. On macOS it hears Spotify in MixYun through
+  a process tap of MixYun's own web views, which macOS lets it do once
+  you allowed it to record what other apps play. MixYun analyzes that
   audio in memory, and never records or sends it.
 - The log and the crash reports, until you choose to send one.
 
@@ -252,7 +252,7 @@ Where the credential store can't keep a secret:
   settings of a new install. Your accounts, library and add-ons stay.
 - **The downloads:** Settings › Storage › Downloads › Folder moves them
   to another folder, with what they hold.
-- **Everything:** sign out of each service, quit Mixyun, then delete
+- **Everything:** sign out of each service, quit MixYun, then delete
   the data, cache, logs and downloads folders above.
 
 **To bring your data to another copy**, as to another computer or into
@@ -260,14 +260,14 @@ the Flatpak, quit both copies, copy `settings.json`, `library.json`,
 `queue.json`, `positions.json` and the `addons` and `mix-covers` folders
 into the other copy's data folder, and sign in to your accounts again
 there: sign-ins stay in the credential store of the computer they were
-made on. Both must be quit, because a running Mixyun keeps
+made on. Both must be quit, because a running MixYun keeps
 `library.json` and most other files in memory and writes over a copied
 one at its next save. The cache folder is safe to leave out, as is `bin/`
-(Mixyun downloads its yt-dlp again). `remote.json` is no use on the
+(MixYun downloads its yt-dlp again). `remote.json` is no use on the
 other computer, as its key stays in the credential store, and `mcp.json`
 is made anew each time the assistants' port turns on.
 
 **To keep everything in one folder**, as for a portable copy or a test
-run, start Mixyun with the environment variable
-`MIXMUSIC_DATA_DIR` set to a folder: it keeps its data, cache, logs and
+run, start MixYun with the environment variable
+`MIXYUN_DATA_DIR` set to a folder: it keeps its data, cache, logs and
 downloads in the `data`, `cache`, `logs` and `downloads` folders inside.

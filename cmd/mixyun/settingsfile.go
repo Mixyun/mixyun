@@ -10,9 +10,9 @@ import (
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
-	"github.com/fzn0x/mixmusic/internal/app"
-	"github.com/fzn0x/mixmusic/internal/settings"
-	"github.com/fzn0x/mixmusic/locales"
+	"github.com/mixyun/mixyun/internal/app"
+	"github.com/mixyun/mixyun/internal/settings"
+	"github.com/mixyun/mixyun/locales"
 )
 
 // openSettings opens settings.json, and showSettings shows it in its
@@ -121,7 +121,7 @@ func (s *shell) showFileNotice(c *ui.Context) {
 	c.AddToast(t)
 }
 
-// fileNotes tells what of settings.json MixMusic didn't take as it was.
+// fileNotes tells what of settings.json MixYun didn't take as it was.
 func fileNotes(r settings.Report) string {
 	var notes []string
 	if r.NotUTF8 {

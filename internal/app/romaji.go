@@ -4,8 +4,8 @@ import (
 	"context"
 	"path/filepath"
 
-	"github.com/fzn0x/mixmusic/internal/romaji"
-	"github.com/fzn0x/mixmusic/lyrics"
+	"github.com/mixyun/mixyun/internal/romaji"
+	"github.com/mixyun/mixyun/lyrics"
 )
 
 // newRomaji returns the dictionary of the readings of kanji, which romaji

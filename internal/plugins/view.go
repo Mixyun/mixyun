@@ -313,7 +313,7 @@ func (c *converter) node(val sobek.Value) []Node {
 	case "input":
 		n.Text, n.Value, n.Handler = str("placeholder"), str("value"), handler("onSubmit")
 	default:
-		panic(c.vm.NewTypeError(fmt.Sprintf("Mixyun shows no element of type %q", n.Kind)))
+		panic(c.vm.NewTypeError(fmt.Sprintf("MixYun shows no element of type %q", n.Kind)))
 	}
 	return []Node{n}
 }

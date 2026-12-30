@@ -16,13 +16,13 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fzn0x/mixmusic/builtin"
-	"github.com/fzn0x/mixmusic/internal/mcp"
-	"github.com/fzn0x/mixmusic/internal/media"
-	"github.com/fzn0x/mixmusic/internal/player"
-	"github.com/fzn0x/mixmusic/internal/pluginsources"
-	"github.com/fzn0x/mixmusic/internal/settings"
-	"github.com/fzn0x/mixmusic/lyrics"
+	"github.com/mixyun/mixyun/builtin"
+	"github.com/mixyun/mixyun/internal/mcp"
+	"github.com/mixyun/mixyun/internal/media"
+	"github.com/mixyun/mixyun/internal/player"
+	"github.com/mixyun/mixyun/internal/pluginsources"
+	"github.com/mixyun/mixyun/internal/settings"
+	"github.com/mixyun/mixyun/lyrics"
 )
 
 // fakeCatalog is the catalog of the assistant's tools in tests: what it
@@ -159,7 +159,7 @@ func connectAssistant(t *testing.T, a *App) *assistant {
 	}
 	c.request("initialize", map[string]any{"protocolVersion": "2025-11-25", "capabilities": map[string]any{},
 		"clientInfo": map[string]any{"name": "test", "title": "Test Assistant", "version": "1"}}, &init)
-	if init.Result.ServerInfo.Name != "mixmusic" {
+	if init.Result.ServerInfo.Name != "mixyun" {
 		t.Fatalf("initialize: %+v", init)
 	}
 	return c
@@ -224,7 +224,7 @@ func (c *assistant) fails(tool string, args map[string]any) string {
 }
 
 // TestAssistantSwitch lets assistants in only while the settings do: the
-// file that tells the command how to reach MixMusic is there, the status
+// file that tells the command how to reach MixYun is there, the status
 // tells the command and the assistants connected, and turning it off
 // ends every session at once.
 func TestAssistantSwitch(t *testing.T) {
@@ -258,7 +258,7 @@ func TestAssistantSwitch(t *testing.T) {
 	if err := json.Unmarshal([]byte(st.Config), &config); err != nil {
 		t.Fatalf("%v: %s", err, st.Config)
 	}
-	if s := config.Servers["mixmusic"]; s.Command == "" || !slices.Equal(s.Args, []string{"--mcp"}) {
+	if s := config.Servers["mixyun"]; s.Command == "" || !slices.Equal(s.Args, []string{"--mcp"}) {
 		t.Errorf("the configuration %s", st.Config)
 	}
 	c := connectAssistant(t, a)
@@ -621,7 +621,7 @@ func TestAssistantPlaylists(t *testing.T) {
 		t.Fatal(err)
 	}
 	if len(list.Playlists) != 3 || list.Playlists[0].ID != likedID || list.Playlists[0].Tracks != 2 ||
-		list.Playlists[1].Title != "Evening Mix" || list.Playlists[1].Service != "Mixyun" ||
+		list.Playlists[1].Title != "Evening Mix" || list.Playlists[1].Service != "MixYun" ||
 		list.Playlists[2].Service != "YouTube Music" || len(list.Problems) != 1 {
 		t.Fatalf("playlists %+v", list)
 	}
@@ -716,13 +716,13 @@ func TestAssistantTools(t *testing.T) {
 // TestAssistantCommand quotes a program with spaces, and names the data
 // folder of a portable copy.
 func TestAssistantCommand(t *testing.T) {
-	if got := commandLine(`C:\Program Files\Mixyun\Mixyun.exe`, []string{"--mcp"}); got != `"C:\Program Files\Mixyun\Mixyun.exe" --mcp` {
+	if got := commandLine(`C:\Program Files\MixYun\MixYun.exe`, []string{"--mcp"}); got != `"C:\Program Files\MixYun\MixYun.exe" --mcp` {
 		t.Errorf("command %s", got)
 	}
-	if got := commandLine("/usr/bin/mixmusic", []string{"--mcp"}); got != "/usr/bin/mixmusic --mcp" {
+	if got := commandLine("/usr/bin/mixyun", []string{"--mcp"}); got != "/usr/bin/mixyun --mcp" {
 		t.Errorf("command %s", got)
 	}
-	cfg := assistantConfig(`C:\Mixyun\Mixyun.exe`, []string{"--mcp"}, map[string]string{"MIXMUSIC_DATA_DIR": `D:\Music`})
+	cfg := assistantConfig(`C:\MixYun\MixYun.exe`, []string{"--mcp"}, map[string]string{"MIXYUN_DATA_DIR": `D:\Music`})
 	var v struct {
 		Servers map[string]struct {
 			Command string            `json:"command"`
@@ -732,11 +732,11 @@ func TestAssistantCommand(t *testing.T) {
 	if err := json.Unmarshal([]byte(cfg), &v); err != nil {
 		t.Fatal(err)
 	}
-	if s := v.Servers["mixmusic"]; s.Command != `C:\Mixyun\Mixyun.exe` || s.Env["MIXMUSIC_DATA_DIR"] != `D:\Music` {
+	if s := v.Servers["mixyun"]; s.Command != `C:\MixYun\MixYun.exe` || s.Env["MIXYUN_DATA_DIR"] != `D:\Music` {
 		t.Errorf("configuration %s", cfg)
 	}
-	t.Setenv("MIXMUSIC_DATA_DIR", `D:\Portable`)
-	if _, args, env := assistantCommand(); env["MIXMUSIC_DATA_DIR"] != `D:\Portable` || !slices.Equal(args[len(args)-1:], []string{"--mcp"}) {
+	t.Setenv("MIXYUN_DATA_DIR", `D:\Portable`)
+	if _, args, env := assistantCommand(); env["MIXYUN_DATA_DIR"] != `D:\Portable` || !slices.Equal(args[len(args)-1:], []string{"--mcp"}) {
 		t.Errorf("a portable copy: %v %v", args, env)
 	}
 }

@@ -7,7 +7,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	"github.com/fzn0x/mixmusic/internal/sponsorblock"
+	"github.com/mixyun/mixyun/internal/sponsorblock"
 )
 
 // TestSkipPartsSettings turns the skipping of parts on in Settings ›

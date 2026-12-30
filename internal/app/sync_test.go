@@ -8,10 +8,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/fzn0x/mixmusic/builtin"
-	"github.com/fzn0x/mixmusic/internal/gitsync"
-	"github.com/fzn0x/mixmusic/internal/media"
-	"github.com/fzn0x/mixmusic/internal/settings"
+	"github.com/mixyun/mixyun/builtin"
+	"github.com/mixyun/mixyun/internal/gitsync"
+	"github.com/mixyun/mixyun/internal/media"
+	"github.com/mixyun/mixyun/internal/settings"
 )
 
 // openSyncing opens an app whose data folder syncs through octo/sync, the
@@ -91,7 +91,7 @@ func TestSyncBetweenTwoApps(t *testing.T) {
 }
 
 // TestSyncHoldsTheQueueWhileRunning keeps the queue out of the syncs
-// while Mixyun runs, which loaded it, and syncs it as it quits.
+// while MixYun runs, which loaded it, and syncs it as it quits.
 func TestSyncHoldsTheQueueWhileRunning(t *testing.T) {
 	a := openSyncing(t, gitsync.NewMemory(), keeping())
 	remote := a.sync.remote("", "", "").(*gitsync.Memory)
@@ -100,11 +100,11 @@ func TestSyncHoldsTheQueueWhileRunning(t *testing.T) {
 		t.Fatal(err)
 	}
 	if remote.File(gitsync.QueueFile) != "" {
-		t.Error("the queue synced while Mixyun runs")
+		t.Error("the queue synced while MixYun runs")
 	}
 	a.syncOnQuit()
 	if remote.File(gitsync.QueueFile) == "" {
-		t.Error("the queue didn't sync as Mixyun quits")
+		t.Error("the queue didn't sync as MixYun quits")
 	}
 }
 
@@ -131,7 +131,7 @@ func TestSyncTellsAFailure(t *testing.T) {
 }
 
 // TestSyncPartsCoverEveryPart checks that the parts the syncs while
-// Mixyun runs look at are those that sync.
+// MixYun runs look at are those that sync.
 func TestSyncPartsCoverEveryPart(t *testing.T) {
 	seen := map[string]bool{}
 	for _, list := range [][]string{syncHeld, syncRest} {
@@ -144,7 +144,7 @@ func TestSyncPartsCoverEveryPart(t *testing.T) {
 	}
 	for _, p := range gitsync.Parts {
 		if !seen[p] {
-			t.Errorf("no sync while Mixyun runs looks at %s", p)
+			t.Errorf("no sync while MixYun runs looks at %s", p)
 		}
 	}
 	for _, p := range syncTriggers {

@@ -269,7 +269,7 @@ func (l *lyricsWin) run(ready chan<- error) {
 }
 
 func registerLyricsClass() {
-	lyricsClass, _ = syscall.UTF16PtrFromString("MixMusicTaskbarLyrics")
+	lyricsClass, _ = syscall.UTF16PtrFromString("MixYunTaskbarLyrics")
 	inst, _, _ := procGetModuleHandleW.Call(0)
 	wc := wndClassEx{wndProc: syscall.NewCallback(lyricsProc), instance: inst, className: lyricsClass}
 	wc.size = uint32(unsafe.Sizeof(wc))

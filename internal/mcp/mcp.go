@@ -1,8 +1,8 @@
-// Package mcp lets the AI assistants of this computer control MixMusic
+// Package mcp lets the AI assistants of this computer control MixYun
 // over the Model Context Protocol (#477). An assistant starts a command,
-// MixMusic with --mcp (Relay), which passes the protocol's messages, one
+// MixYun with --mcp (Relay), which passes the protocol's messages, one
 // JSON-RPC message per line as the stdio transport has them, between the
-// assistant and the server of the MixMusic that runs (Server). The server
+// assistant and the server of the MixYun that runs (Server). The server
 // listens on 127.0.0.1 alone, and lets in a connection only with the key of
 // the file it keeps in the data folder while it runs, which the user alone
 // can read.

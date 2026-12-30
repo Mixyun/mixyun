@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fzn0x/mixmusic/internal/localfiles"
-	"github.com/fzn0x/mixmusic/internal/settings"
+	"github.com/mixyun/mixyun/internal/localfiles"
+	"github.com/mixyun/mixyun/internal/settings"
 )
 
 // waitLocal waits until ok, failing the test with what saw tells after
@@ -35,7 +35,7 @@ func localTitles(a *App) []string {
 }
 
 // TestLocalWatch shows a file added to a folder of music, and one removed,
-// once MixMusic started, as the system tells of them, without a scan.
+// once MixYun started, as the system tells of them, without a scan.
 func TestLocalWatch(t *testing.T) {
 	a, music := localApp(t)
 	a.startLocalFiles()
@@ -152,7 +152,7 @@ func TestLocalWatchFollows(t *testing.T) {
 }
 
 // TestLocalUnwatched tells why a folder of music can't be watched, as on
-// a network drive; before MixMusic starts, it tells nothing.
+// a network drive; before MixYun starts, it tells nothing.
 func TestLocalUnwatched(t *testing.T) {
 	a, music := localApp(t)
 	l := &LocalFiles{a}

@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fzn0x/mixmusic/internal/media"
+	"github.com/mixyun/mixyun/internal/media"
 )
 
 // sourceOf is the current entry's source, on the player's goroutine.

@@ -8,7 +8,7 @@ import (
 	"io"
 	"testing"
 
-	"github.com/fzn0x/mixmusic/ogg"
+	"github.com/mixyun/mixyun/ogg"
 )
 
 // oggPackets reads the packets of an Ogg file's first stream through the

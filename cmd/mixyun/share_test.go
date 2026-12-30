@@ -12,11 +12,11 @@ import (
 
 	"github.com/egoist/mygo"
 
-	"github.com/fzn0x/mixmusic/internal/app"
-	"github.com/fzn0x/mixmusic/internal/media"
-	"github.com/fzn0x/mixmusic/internal/player"
-	"github.com/fzn0x/mixmusic/internal/sharecard"
-	"github.com/fzn0x/mixmusic/lyrics"
+	"github.com/mixyun/mixyun/internal/app"
+	"github.com/mixyun/mixyun/internal/media"
+	"github.com/mixyun/mixyun/internal/player"
+	"github.com/mixyun/mixyun/internal/sharecard"
+	"github.com/mixyun/mixyun/lyrics"
 )
 
 // savesTo makes the save dialog answer path, and returns what it was asked.
@@ -191,7 +191,7 @@ func TestShareFailed(t *testing.T) {
 }
 
 // TestSongShareLinks links a Spotify song's page, and its page on YouTube
-// Music too when MixMusic matched it there.
+// Music too when MixYun matched it there.
 func TestSongShareLinks(t *testing.T) {
 	s := newTestShell(t)
 	tr := testTracks[1]
@@ -219,11 +219,11 @@ func TestCardFileName(t *testing.T) {
 	for in, want := range map[string]string{
 		"Glass Harbor":          "Glass Harbor.png",
 		`AC/DC: "Back"?`:        "AC-DC- -Back.png",
-		"   ":                   "Mixyun.png",
-		"...":                   "Mixyun.png",
+		"   ":                   "MixYun.png",
+		"...":                   "MixYun.png",
 		"Ñandú blanco":          "Ñandú blanco.png",
 		"a\nb":                  "a-b.png",
-		string(make([]rune, 0)): "Mixyun.png",
+		string(make([]rune, 0)): "MixYun.png",
 	} {
 		if got := cardFileName(in); got != want {
 			t.Errorf("cardFileName(%q) = %q, want %q", in, got, want)

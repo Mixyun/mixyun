@@ -1,11 +1,11 @@
 /*
- * The Mixyun site: Material 3 components on neutral near-black greys, in
- * the shapes of Mixyun's default layout, Blend: rounded cards, pill
+ * The MixYun site: Material 3 components on neutral near-black greys, in
+ * the shapes of MixYun's default layout, Blend: rounded cards, pill
  * buttons and chips, bold headings in sentence case. Colour comes from
  * the brand pink of the mark and the download button, and the artwork of
  * each cover and screenshot, which tints its glow. Light or dark as the
  * system is, or as the theme button chose (partials/theme.html): light
- * takes the scheme of Mixyun's Material theme, as the docs do. The
+ * takes the scheme of MixYun's Material theme, as the docs do. The
  * working player, the sketches of the app and the screenshots show the
  * app in its default, dark look in either.
  */
@@ -84,7 +84,7 @@
   --mono: "Cascadia Mono", Consolas, "SFMono-Regular", ui-monospace, monospace;
 }
 
-/* Light: the scheme of Mixyun's Material theme (builtin/themes/material),
+/* Light: the scheme of MixYun's Material theme (builtin/themes/material),
    with its Spotify and YouTube marks, as the system has it unless the
    visitor chose dark, or as the visitor chose. The two blocks are the
    same: keep them so. */
@@ -935,7 +935,7 @@ kbd {
 .brand-small { font-size: 1rem; }
 
 /* The wordmark at the foot, across the content's width at every size: in
-   Figtree's 800 with this tracking, "mixmusic"'s letters span 4.15em from
+   Figtree's 800 with this tracking, "mixyun"'s letters span 4.15em from
    0.04em in, so 100cqi / 4.15, shifted back 0.04em, spans the container.
    It fades into the page and the footer's edge cuts its foot. Decorative:
    aria-hidden, and the brand link above stays the footer's link. */
@@ -964,7 +964,7 @@ kbd {
    reader takes them for text. */
 .footer-wordmark [data-w]::before { content: attr(data-w); }
 
-/* The player in the hero: a working copy of Mixyun's window in its
+/* The player in the hero: a working copy of MixYun's window in its
    default look, the Blend layout and the Mix theme, drawn at the app's
    own measures (layout.go, theme.go) in its first window, 1280x820, and
    scaled to the column; or its mini player on narrow screens. Its accent

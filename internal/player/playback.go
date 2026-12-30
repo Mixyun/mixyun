@@ -10,10 +10,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/fzn0x/mixmusic/internal/media"
-	"github.com/fzn0x/mixmusic/internal/recommend"
-	"github.com/fzn0x/mixmusic/internal/settings"
-	"github.com/fzn0x/mixmusic/internal/volume"
+	"github.com/mixyun/mixyun/internal/media"
+	"github.com/mixyun/mixyun/internal/recommend"
+	"github.com/mixyun/mixyun/internal/settings"
+	"github.com/mixyun/mixyun/internal/volume"
 )
 
 // toggleDebounce is how soon a second toggle is taken as the same press:
@@ -323,14 +323,14 @@ func (p *Player) switchAudio(on bool) {
 // entry, or until 5.1 is turned on again, it plays in stereo.
 func (p *Player) fallBackToStereo(why string) {
 	cur, _ := p.s.Current()
-	log.Printf("mixmusic: the 5.1 surround audio of %s stopped at %s: %s; playing it in stereo", cur.Track.ID, p.s.Position.Round(time.Second), why)
+	log.Printf("mixyun: the 5.1 surround audio of %s stopped at %s: %s; playing it in stereo", cur.Track.ID, p.s.Position.Round(time.Second), why)
 	p.stereoFor(why)
 	p.retry = retryState{played: p.retry.played, from: p.s.Position}
 	p.loaded = true
 	p.loadAudio(*p.s.Source, p.cue(p.s.Position, !p.paused), false)
 }
 
-// speedOf is the speed the settings s play t at in MixMusic's own engine:
+// speedOf is the speed the settings s play t at in MixYun's own engine:
 // a podcast's episode's, or a song's, of which a Spotify track played from
 // YouTube Music is one. A live stream plays at its own, as it is
 // broadcast: from near its live edge, faster would run out of what came of
@@ -484,7 +484,7 @@ func (p *Player) playAtWith(i int, start time.Duration, autoplay bool, interrupt
 		case src.Mode == ModeSpotify && p.here != nil:
 			p.playOnDevice(token, entry, src, start, autoplay, p.here)
 		case src.Mode == ModeSpotify:
-			p.fellBack("Spotify can't play inside Mixyun on this computer")
+			p.fellBack("Spotify can't play inside MixYun on this computer")
 			p.streamInstead(token, entry, start, autoplay)
 		default:
 			p.loadStream(src, start, autoplay)
@@ -493,7 +493,7 @@ func (p *Player) playAtWith(i int, start time.Duration, autoplay bool, interrupt
 }
 
 // playOnDevice plays a Spotify track on a Spotify device: a Spotify
-// Connect device, or MixMusic's own.
+// Connect device, or MixYun's own.
 func (p *Player) playOnDevice(token int, entry Item, src Source, start time.Duration, autoplay bool, d Device) {
 	p.stopStream()
 	p.s.Live = false
@@ -637,8 +637,8 @@ func (p *Player) fail(message string) {
 	if ok {
 		why = fmt.Sprintf("Couldn't play %s: %s", cur.Track.Title, why)
 		// The log keeps it too, for a report of the problem: the notice
-		// goes, and the details last until MixMusic closes.
-		log.Printf("mixmusic: couldn't play %s: %s", cur.Track.ID, message)
+		// goes, and the details last until MixYun closes.
+		log.Printf("mixyun: couldn't play %s: %s", cur.Track.ID, message)
 	}
 	p.notify(Notice{Message: why, Error: true, Failure: p.keepFailure(message, stop)})
 	if stop {
@@ -727,7 +727,7 @@ func (p *Player) retryStream(why string) {
 	r.n++
 	token, at, autoplay := p.loadToken, p.s.Position, !p.paused
 	r.from, r.why, r.dur = at, why, max(r.dur, p.s.Duration)
-	log.Printf("mixmusic: the audio of %s stopped at %s: %s; trying again in %s, %d of %d",
+	log.Printf("mixyun: the audio of %s stopped at %s: %s; trying again in %s, %d of %d",
 		entry.Track.ID, at.Round(time.Second), why, wait, r.n, tries)
 	// Meanwhile the track loads again, as one chosen does: it can't be
 	// paused or moved, and Next or another track takes over.
@@ -1416,7 +1416,7 @@ func (p *Player) onTime(position, duration time.Duration) {
 	if !p.askedAt.IsZero() && p.loaded && position > p.askedFrom {
 		took := time.Since(p.askedAt)
 		if src := p.s.Source; took > slowStart && src != nil && src.Mode == ModeStream {
-			log.Printf("mixmusic: %s started %.1fs after it was asked to play", src.Track.ID, took.Seconds())
+			log.Printf("mixyun: %s started %.1fs after it was asked to play", src.Track.ID, took.Seconds())
 		}
 		p.askedAt = time.Time{}
 	}

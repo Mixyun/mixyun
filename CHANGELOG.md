@@ -1,6 +1,6 @@
 # Changelog
 
-All notable changes to Mixyun are documented here. The format follows
+All notable changes to MixYun are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
@@ -68,9 +68,9 @@ All notable changes to Mixyun are documented here. The format follows
 
 ### Added
 
-- `mixyun-tui`: a terminal interface for Mixyun built from the same Go core, library, credentials, and lyrics sources without MyGo or a GPU, with remote-control attachment when the desktop app is running, NetEase QR sign-in in half-block characters, synced word-by-word lyrics, and Linux MPRIS support (#66, #105).
+- `mixyun-tui`: a terminal interface for MixYun built from the same Go core, library, credentials, and lyrics sources without MyGo or a GPU, with remote-control attachment when the desktop app is running, NetEase QR sign-in in half-block characters, synced word-by-word lyrics, and Linux MPRIS support (#66, #105).
 - Roam cards now show blurred representative artwork backgrounds (#103).
-- One-click sync of a NetEase Cloud Music playlist into Mixyun's Liked songs, and following NetEase and Navidrome artists in your Mixyun library (#99).
+- One-click sync of a NetEase Cloud Music playlist into MixYun's Liked songs, and following NetEase and Navidrome artists in your MixYun library (#99).
 - Configurable haptic feedback toggle in Settings › Appearance on phones (#99).
 - Horizontal drag-and-flick switching with a sliding active pill indicator on the phone bottom navigation bar (#102).
 
@@ -82,7 +82,7 @@ All notable changes to Mixyun are documented here. The format follows
 
 ### Fixed
 
-- Desktop updates now use Mixyun's own signing key, and fall back to
+- Desktop updates now use MixYun's own signing key, and fall back to
   offering the manual download with a plain explanation when a release
   has no update manifest for the current platform; copies up to v0.9.0
   need one manual download, after which updates install themselves (#98, #104).
@@ -95,7 +95,7 @@ All notable changes to Mixyun are documented here. The format follows
 - Sync between computers through a private GitHub repository of yours:
   Settings › General › Sync keeps the library, the settings, the history,
   podcast places, the queue and add-ons in step, merging what each
-  computer changed, as Mixyun starts, a few seconds after a change, and as
+  computer changed, as MixYun starts, a few seconds after a change, and as
   it quits. The welcome guide offers it second, so that a new computer
   takes the others' settings before the steps after. The token stays in
   the system's credential store (#62).
@@ -104,26 +104,26 @@ All notable changes to Mixyun are documented here. The format follows
   speaker or headphones. Music plays on with the screen locked and in
   other apps, and the lock screen, the notification, headphones and
   Bluetooth control it; a phone call pauses it, and unplugged headphones
-  too. Mixyun saves the queue and the settings as it goes to the
+  too. MixYun saves the queue and the settings as it goes to the
   background, and comes back to the page it showed if Android ended it
   there. The phone layout comes next: for now the window is the
   computer's (#63).
-- Each release has APKs for Android 8 and later, signed with Mixyun's own
+- Each release has APKs for Android 8 and later, signed with MixYun's own
   key, so that the next one installs over it: `mixmusic-<version>-android.apk`
   for every chip, its libraries compressed, about 70 MB, and the smaller
   `-arm64-v8a.apk`, `-armeabi-v7a.apk` and `-x86_64.apk` of one chip each.
-  Android knows Mixyun as `app.mixyun`. Settings › About says when a new
+  Android knows MixYun as `app.mixyun`. Settings › About says when a new
   version is out, and offers the APK of the phone's own chip, which
-  installs over this copy. The launcher's icon is Mixyun's rings, fitted to
-  the launcher's shape, on black while Mixyun starts, and the playback
+  installs over this copy. The launcher's icon is MixYun's rings, fitted to
+  the launcher's shape, on black while MixYun starts, and the playback
   notification's small icon is its mark in one colour (#63).
 - On an Android phone, a small tick plays under the finger as a track is
   liked or a row of the queue moves (#63).
 - On an Android phone, the full-screen lyrics turn with the phone on its
-  side, for longer lines across the screen; closed, Mixyun is upright again
+  side, for longer lines across the screen; closed, MixYun is upright again
   (#63).
 - On an Android phone, NetEase Cloud Music signs in with the NetEase Cloud
-  Music app on it: Mixyun opens the app to confirm, with no QR code to
+  Music app on it: MixYun opens the app to confirm, with no QR code to
   scan from the same screen. The QR sign-in option is still available on
   phones, and the desktop sign-in page also takes a phone number and a
   code (#63).
@@ -133,7 +133,7 @@ All notable changes to Mixyun are documented here. The format follows
   to 320 kbit/s (#63).
 - On an Android phone, downloads wait for Wi-Fi unless Download on mobile
   data, in Settings › Storage, lets them go on (#63).
-- On phones, and in windows as narrow, Mixyun shows its pages across the
+- On phones, and in windows as narrow, MixYun shows its pages across the
   whole screen, with tabs for Home, Roam, Library and More, icons alone,
   in a pill that floats over the foot, and the player bar in another
   above it, which opens now playing. Pages slide in under the system's
@@ -146,20 +146,20 @@ All notable changes to Mixyun are documented here. The format follows
 - On phones, the floating bars can be frosted glass, a plain blur of the
   page under them (#63).
 - Tapping the phone player bar opens the now playing sheet with the cover
-  and controls, Mixyun's lyrics, and the queue (#63).
+  and controls, MixYun's lyrics, and the queue (#63).
 - On phones, tapping a track plays it, holding opens its menu, and pulling
   a page refreshes it (#63).
-- On phones, Mixyun drops off-screen artwork, GIF frames and cached calls
+- On phones, MixYun drops off-screen artwork, GIF frames and cached calls
   when memory runs short, and turns off blur and phosphor glow (#63).
 - Settings › About can record slow frames and copy recent timing logs,
   including whether the floating bars were frosted (#63).
-- On an Android phone, Mixyun plays the songs in the phone's Music folder,
+- On an Android phone, MixYun plays the songs in the phone's Music folder,
   once you allow it: Library › On this device shows them (#63).
 - On an Android phone, Share opens the system's share sheet with the link,
   or with the image of a song, an album, a playlist, the lyrics' lines or a
   recap (#63).
 - On an Android phone, signing in to Spotify with your Client ID opens
-  Spotify's page in a window of Mixyun, which closes once you agree, rather
+  Spotify's page in a window of MixYun, which closes once you agree, rather
   than in the browser (#63).
 - On Android, YouTube Music's tracks play through YouTube's player API,
   with no yt-dlp, and so do Spotify tracks played from their YouTube
@@ -218,7 +218,7 @@ All notable changes to Mixyun are documented here. The format follows
 
 - A song on this computer shows the lyrics its file holds, or a .lrc file
   of its name beside it, rather than "No lyrics found for this track.":
-  at once, offline too, and when its file names no artist. Mixyun reads
+  at once, offline too, and when its file names no artist. MixYun reads
   the lyrics tags of MP3, WAV, FLAC, Ogg, Opus and M4A files, timed ones
   too, and lights word by word the LRC whose words are timed. Synced
   lyrics of the file show without asking the sources; plain ones give way
@@ -237,7 +237,7 @@ All notable changes to Mixyun are documented here. The format follows
 ### Added
 
 - A new install opens on a welcome guide: the language, the theme and the
-  layout, the accounts, the language lyrics translate to, and how Mixyun
+  layout, the accounts, the language lyrics translate to, and how MixYun
   starts and closes, in five steps with Back, Next and Skip. It opens
   again from Settings › General and the command palette (#5).
 - Settings › Sources turns off the music sources you don't use: a source
@@ -268,7 +268,7 @@ All notable changes to Mixyun are documented here. The format follows
 - On macOS, with an output device chosen, a FLAC can play at its own
   sample rate, with no resampling: Settings › Audio › Output (#26).
 - Home asks NetEase again by itself once what it shows is an hour old,
-  so Mixyun left open overnight shows today's 每日推荐 and 推荐歌单.
+  so MixYun left open overnight shows today's 每日推荐 and 推荐歌单.
   What showed stays until the answer comes, and if the answer fails
   (#31).
 - Skip the parts SponsorBlock marks, in Settings › Playback › Skip parts
@@ -293,7 +293,7 @@ All notable changes to Mixyun are documented here. The format follows
   and gets its own queue back as it leaves. Your audio is never sent:
   each computer plays the same track from where it can (#561).
 - Friends outside your network join your room: turn on Let friends
-  outside this network join on its page, and Mixyun asks your router
+  outside this network join on its page, and MixYun asks your router
   to forward the room's port by UPnP, NAT-PMP or PCP, and the invite
   link carries your router's address, your IPv6 address, or one you type
   for invites, as a VPN's. There is no server: friends reach your
@@ -303,7 +303,7 @@ All notable changes to Mixyun are documented here. The format follows
   an address and a code, and a guest that drops off tries to come back
   for 15 minutes (#562).
 - A music video's lyrics that are its song's, from LRCLIB, keep time with
-  the video: Mixyun compares the two recordings' audio on your
+  the video: MixYun compares the two recordings' audio on your
   computer, finds where the song starts in the video, and moves the
   lines there, so a video that opens with a scene gets its lyrics in
   time, and one longer only by its outro keeps them synced. The first
@@ -312,7 +312,7 @@ All notable changes to Mixyun are documented here. The format follows
   (+29.1 s)", remembered for 180 days. Settings › Lyrics turns Time lyrics to music videos off (#565).
 - Settings › Lyrics lists the lyrics sources, a row each with
   a switch and what the source gets. Drag a row, or press Alt+Up and
-  Alt+Down on it, to change the order Mixyun asks them in, switch off
+  Alt+Down on it, to change the order MixYun asks them in, switch off
   a source it should never ask, and reset to default to put them back.
   Prefer word-by-word lyrics has lyrics timed word by word from a lower
   source win over lyrics timed line by line from a higher one. Of two
@@ -345,11 +345,11 @@ All notable changes to Mixyun are documented here. The format follows
 - Play, pause and skip from a Stream Deck key, a keyboard macro or a
   script, with no window coming forward: the links mixmusic://toggle,
   play, pause, next, previous, mute, shuffle, repeat, volume-up and
-  volume-down, or the flags of the same names given to Mixyun's
-  program, as `Mixyun --next`. The volume turns by 5%, as the global
-  shortcuts turn it. With no Mixyun running, a flag says "Mixyun
+  volume-down, or the flags of the same names given to MixYun's
+  program, as `MixYun --next`. The volume turns by 5%, as the global
+  shortcuts turn it. With no MixYun running, a flag says "MixYun
   isn't running" and ends with status 1, rather than start it. Starting
-  Mixyun again with no flag, or with the link of a page or a track,
+  MixYun again with no flag, or with the link of a page or a track,
   still shows its window (#590).
 - A shelf of songs on Home and Explore has Play
   and Shuffle buttons in its title row, before its scroll arrows. Play
@@ -390,7 +390,7 @@ queue puts a track during an album or a playlist (#631).
   if the others can reach it. The host checks each of these itself. A
   crossfade on the host waits for the guests as a track change does, a
   guest's SponsorBlock skips rest in a room as its crossfade does, and a
-  room started before macOS lets Mixyun use the local network is found
+  room started before macOS lets MixYun use the local network is found
   once it may (#734).
 - On the now playing page, the cover of what plays fills the whole
   window, blurred to a wash of its colours, under the rail, the top bar
@@ -417,7 +417,7 @@ queue puts a track during an album or a playlist (#631).
   after a failed send on a timer of 15 seconds that doubles up to every
   5 minutes, not only when a track starts. A batch Last.fm rejects goes
   again in halves, so that only the scrobble at fault is dropped, a line
-  under Scrobbling as says how many wait, and Last.fm hears Mixyun's
+  under Scrobbling as says how many wait, and Last.fm hears MixYun's
   version (#568).
 - An artist's tile has a shuffle button like the playlists' play button,
   and its menu has Play and Shuffle, which play all of the artist's
@@ -463,7 +463,7 @@ when the computer asks for less motion, as the seek bar does (#632).
   word lights up word by word as it is sung, as the lyrics do.
 - The now playing page's visualizer draws at 60 frames a second rather
   than at the display's rate, 120 on ProMotion displays, and only while
-  Mixyun hears what plays, for less power.
+  MixYun hears what plays, for less power.
 - The visualizer's bars keep to the cover's rounded corners.
 - On Windows, the window has no title bar of its own: the page fills it,
   under the cover's backdrop too, and minimize, maximize and close sit
@@ -502,7 +502,7 @@ when the computer asks for less motion, as the seek bar does (#632).
   computer gets Shuffle too (#543).
 - Stats, Your year and the Plays sort count every play, rather than your
   last 1,000: All time said "You played 1,000 tracks" and never more, and
-  a year's recap held only its last months. Mixyun keeps each play in
+  a year's recap held only its last months. MixYun keeps each play in
   `plays.jsonl` in your data folder, about 1 MB a year at 10 plays a
   day, and fills it once from the last 1,000 plays of the history. Clear
   history empties it too (#545).
@@ -511,15 +511,15 @@ when the computer asks for less motion, as the seek bar does (#632).
   and the next fades in from silence then, or starts at full volume with
   under half a second of the one before left. A pause during a fade,
   however long, no longer drops the track fading out (#549).
-- Scrobbles are no longer lost when Last.fm stops accepting Mixyun's
+- Scrobbles are no longer lost when Last.fm stops accepting MixYun's
   connection. Plays heard meanwhile wait with the earlier ones, Settings
   › Accounts › Last.fm offers "connect again" in place, which sends them
   all, and, if another Last.fm user approves, asks whether to send them
   to that profile or drop them. Disconnecting says how many scrobbles it
   drops (#567).
-- A long Spotify playlist goes on loading when Spotify asks Mixyun to
+- A long Spotify playlist goes on loading when Spotify asks MixYun to
   wait: the page waits as long as Spotify asks, up to a minute, says
-  "Spotify asked Mixyun to wait" with how many tracks came, and reads
+  "Spotify asked MixYun to wait" with how many tracks came, and reads
   the rest by itself, rather than stopping partway with Try again (#570).
 - Play on a Spotify artist's page plays all of their songs, read from
   every album and single, not the ten of their top songs. Sound starts
@@ -551,7 +551,7 @@ when the computer asks for less motion, as the seek bar does (#632).
   a song a partial Songs list lacks asks YouTube Music whether you keep
   it, so a song saved long ago offers Remove from library (#586).
 - After LRCLIB, Better Lyrics or Unison answers "Too Many Requests",
-  Mixyun leaves it alone for as long as it asks (with a little more),
+  MixYun leaves it alone for as long as it asks (with a little more),
   instead of asking again at once for the next track or on try again; the
   other sources answer meanwhile. LRCLIB's cached lookup is tried only
   after a server error (#619).
@@ -565,9 +565,9 @@ when the computer asks for less motion, as the seek bar does (#632).
   dub, or an audio description (#621).
 - Searching the settings for "phone" no longer finds Remote control,
   which phones can't use (#622).
-- Quitting Mixyun stops its plugins: the function a plugin returns to
+- Quitting MixYun stops its plugins: the function a plugin returns to
   run when it stops runs at every quit too, as it does when the plugin is
-  turned off, and what it keeps with `api.storage` then is saved. Mixyun
+  turned off, and what it keeps with `api.storage` then is saved. MixYun
   waits 3 seconds at most for all of them, so a plugin can't hold up the
   quit (#623).
 - A small bright mark on a black or grey cover no longer sets the
@@ -604,13 +604,13 @@ asks as your account first (#634).
   3:33. Lengths are now rounded up to the whole second, as YouTube Music
   lists them (#718).
 - On macOS, a computer whose remote control started before you let
-  Mixyun use the local network is found by the others within a minute
-  of allowing it, rather than only after Mixyun restarted (#725).
-- A Spotify song Mixyun plays itself stops as the next song starts, as
+  MixYun use the local network is found by the others within a minute
+  of allowing it, rather than only after MixYun restarted (#725).
+- A Spotify song MixYun plays itself stops as the next song starts, as
   one picked from YouTube Music. It sometimes played on beside it: when
   Spotify told of it under another name, when its play failed after
-  Spotify took it and Mixyun played it from YouTube Music instead, or
-  when Spotify went on by itself past Mixyun's queue (#745).
+  Spotify took it and MixYun played it from YouTube Music instead, or
+  when Spotify went on by itself past MixYun's queue (#745).
 - On Windows, the taskbar's lyrics keep clear of its buttons: the widgets,
   Start, search and the apps' buttons, whether centred or at the left. They
   sit in the room left between them, narrower where it is short.
@@ -621,9 +621,9 @@ asks as your account first (#634).
 
 ### Changed
 
-- MixMusic is Mixyun now, 混云 in Chinese: the app, its windows, menus and
+- MixMusic is MixYun now, 混云 in Chinese: the app, its windows, menus and
   words take the new name. It keeps its data folder's place, so a fresh
-  name starts with fresh settings: move the MixMusic folder to Mixyun to
+  name starts with fresh settings: move the MixMusic folder to MixYun to
   keep yours.
 
 ## [0.7.2] - 2026-11-14
@@ -2501,11 +2501,11 @@ player, for macOS, Windows and Linux.
 - Apps for macOS 12 and later (Apple silicon and Intel), Windows 10 and 11,
   and Linux, on x64 and Arm64.
 
-[Unreleased]: https://github.com/Mixyun/mixyun/compare/v0.9.2...HEAD
-[0.9.2]: https://github.com/Mixyun/mixyun/compare/v0.9.1...v0.9.2
-[0.9.1]: https://github.com/Mixyun/mixyun/compare/v0.9.0...v0.9.1
-[0.9.0]: https://github.com/Mixyun/mixyun/compare/v0.8.0...v0.9.0
-[0.8.0]: https://github.com/Mixyun/mixyun/compare/v0.7.4...v0.8.0
+[Unreleased]: https://github.com/mixyun/mixyun/compare/v0.9.2...HEAD
+[0.9.2]: https://github.com/mixyun/mixyun/compare/v0.9.1...v0.9.2
+[0.9.1]: https://github.com/mixyun/mixyun/compare/v0.9.0...v0.9.1
+[0.9.0]: https://github.com/mixyun/mixyun/compare/v0.8.0...v0.9.0
+[0.8.0]: https://github.com/mixyun/mixyun/compare/v0.7.4...v0.8.0
 [0.7.4]: https://github.com/fzn0x/mixmusic/compare/v0.7.2...v0.7.4
 [0.7.2]: https://github.com/fzn0x/mixmusic/compare/v0.7.1...v0.7.2
 [0.7.1]: https://github.com/fzn0x/mixmusic/compare/v0.7.0...v0.7.1

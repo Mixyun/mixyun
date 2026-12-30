@@ -4,7 +4,7 @@ import (
 	"image/color"
 	"testing"
 
-	"github.com/fzn0x/mixmusic/internal/settings"
+	"github.com/mixyun/mixyun/internal/settings"
 )
 
 // TestEqualizerNote says the equalizer works only on YouTube Music, and
@@ -14,7 +14,7 @@ func TestEqualizerNote(t *testing.T) {
 	s.settingsHelp().Set(true)
 	tt := testerOf(t, s, 1280, 2400)
 	show(s, tt, "/settings/audio")
-	for _, want := range []string{"works only on music Mixyun plays itself", "use a system-wide equalizer", "Spotify notes"} {
+	for _, want := range []string{"works only on music MixYun plays itself", "use a system-wide equalizer", "Spotify notes"} {
 		if !tt.HasText(want) {
 			t.Errorf("the equalizer doesn't say %q", want)
 		}

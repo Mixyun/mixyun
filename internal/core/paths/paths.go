@@ -1,4 +1,4 @@
-// Package paths resolves Mixyun's data, cache, logs, and downloads directories
+// Package paths resolves MixYun's data, cache, logs, and downloads directories
 // and language preference without depending on MyGo.
 package paths
 
@@ -8,15 +8,15 @@ import (
 	"runtime"
 	"strings"
 
-	"github.com/fzn0x/mixmusic/internal/core/datalock"
+	"github.com/mixyun/mixyun/internal/core/datalock"
 )
 
 const (
-	// AppName matches mygo.config.ts ("Mixyun").
-	AppName = "Mixyun"
-	// AppIdentifier matches mygo.config.ts ("app.mixmusic.desktop"), used as
+	// AppName matches mygo.config.ts ("MixYun").
+	AppName = "MixYun"
+	// AppIdentifier matches mygo.config.ts ("app.mixyun.desktop"), used as
 	// the credential store service name by mygo.Secrets.
-	AppIdentifier = "app.mixmusic.desktop"
+	AppIdentifier = "app.mixyun.desktop"
 )
 
 // Dirs holds the resolved per-user directories shared between desktop and TUI.
@@ -27,10 +27,10 @@ type Dirs struct {
 	Downloads string
 }
 
-// Resolve returns Mixyun's data, cache, logs, and downloads directories,
+// Resolve returns MixYun's data, cache, logs, and downloads directories,
 // matching cmd/mixyun and mygo.App.Path.
 func Resolve() (Dirs, error) {
-	return ResolveWith(runtime.GOOS, os.Getenv("MIXMUSIC_DATA_DIR"), os.Getenv("XDG_DATA_HOME"))
+	return ResolveWith(runtime.GOOS, os.Getenv("MIXYUN_DATA_DIR"), os.Getenv("XDG_DATA_HOME"))
 }
 
 // ResolveWith resolves directories with explicit parameters (useful for tests).
@@ -118,7 +118,7 @@ func Locale(dataDir string) string {
 	return "en"
 }
 
-// NormalizeLocale maps a locale tag or POSIX LANG value to a supported Mixyun
+// NormalizeLocale maps a locale tag or POSIX LANG value to a supported MixYun
 // locale ("zh-Hans" or "en").
 func NormalizeLocale(tag string) string {
 	tag = strings.TrimSpace(tag)
@@ -141,7 +141,8 @@ func NormalizeLocale(tag string) string {
 // desktop library, leaving the older terminal profile intact.
 func profileName(root string) (string, error) {
 	const chinese = "混云"
-	for _, name := range []string{chinese, AppName} {
+	const oldName = "Mixyun"
+	for _, name := range []string{chinese, oldName, AppName} {
 		active, err := datalock.Active(filepath.Join(root, name))
 		if err != nil {
 			return "", err
@@ -150,13 +151,15 @@ func profileName(root string) (string, error) {
 			return name, nil
 		}
 	}
-	for _, file := range []string{"library.json", "settings.json", "queue.json", "local-files.json", "plays.jsonl", "downloads", "locale"} {
-		_, err := os.Stat(filepath.Join(root, chinese, file))
-		if err == nil {
-			return chinese, nil
-		}
-		if !os.IsNotExist(err) {
-			return "", err
+	for _, name := range []string{chinese, oldName} {
+		for _, file := range []string{"library.json", "settings.json", "queue.json", "local-files.json", "plays.jsonl", "downloads", "locale"} {
+			_, err := os.Stat(filepath.Join(root, name, file))
+			if err == nil {
+				return name, nil
+			}
+			if !os.IsNotExist(err) {
+				return "", err
+			}
 		}
 	}
 	return AppName, nil

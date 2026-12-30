@@ -3,7 +3,7 @@ package recommend
 import (
 	"strings"
 
-	"github.com/fzn0x/mixmusic/internal/media"
+	"github.com/mixyun/mixyun/internal/media"
 )
 
 // Keep original labels for display. Only compare known aliases and the

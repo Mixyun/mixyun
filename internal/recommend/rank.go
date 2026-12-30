@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/fzn0x/mixmusic/internal/media"
+	"github.com/mixyun/mixyun/internal/media"
 )
 
 // RoamMode is how a roam weighs the songs the listener knows against the

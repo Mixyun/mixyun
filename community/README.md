@@ -1,21 +1,21 @@
 # Community themes and plugins
 
-Mixyun's default marketplace reads the Cloudflare catalog published from [Mixyun/plugins](https://github.com/Mixyun/plugins)
+MixYun's default marketplace reads the Cloudflare catalog published from [mixyun/plugins](https://github.com/mixyun/plugins)
 (`registry.json`, with SHA-256 checksums for every file). Users can also
 point Settings › Marketplace at any custom HTTPS registry or turn remote
 catalog fetching off.
 
 This folder (`community/`) holds the in-repo reference themes and plugins
 (such as `sleep-timer` and `spectrum`) used to test the SDK, the registry
-tooling (`tools/registry`), and the plugin host. Plugins target Mixyun's
+tooling (`tools/registry`), and the plugin host. Plugins target MixYun's
 Plugin API v2 (`"api": 2` in `plugin.json`) and are written in TypeScript;
 `main` keeps their TypeScript source, and `bun run build:plugins` compiles
 them to JavaScript.
 
 ## Share a theme or plugin
 
-To publish a community theme or plugin to the default Mixyun marketplace,
-submit it to [Mixyun/plugins](https://github.com/Mixyun/plugins).
+To publish a community theme or plugin to the default MixYun marketplace,
+submit it to [mixyun/plugins](https://github.com/mixyun/plugins).
 
 To add or update an in-repo reference add-on here:
 
@@ -35,7 +35,7 @@ To add or update an in-repo reference add-on here:
    go run ./tools/registry -check
    ```
 
-5. Open a pull request against `Mixyun/mixyun` with a screenshot.
+5. Open a pull request against `mixyun/mixyun` with a screenshot.
 
 ## What reviewers check
 

@@ -41,7 +41,7 @@ type BrowseOptions struct {
 	From string
 }
 
-// Browse finds the instances of service, as "_mixmusic._tcp.local.": it
+// Browse finds the instances of service, as "_mixyun._tcp.local.": it
 // asks for them by mDNS, and gathers what they answer for opts.Wait, sorted
 // by name.
 //

@@ -4,7 +4,7 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/fzn0x/mixmusic/internal/media"
+	"github.com/mixyun/mixyun/internal/media"
 )
 
 // YouTubeArtistSongs reads all the songs of a YouTube Music artist, by

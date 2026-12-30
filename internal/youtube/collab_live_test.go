@@ -12,26 +12,26 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fzn0x/mixmusic/internal/media"
+	"github.com/mixyun/mixyun/internal/media"
 )
 
 // TestLiveCollaboration makes a private playlist of one song on a real
 // account, makes it unlisted, invites collaborators, and turns that off,
 // reading the playlist's page between the steps; then it deletes the
 // playlist. It changes the account, so it runs only with
-// MIXMUSIC_YT_WRITE=1 too, best with an account kept for tests.
-// MIXMUSIC_YT_RECORD names a folder to keep YouTube's answers in, for the
+// MIXYUN_YT_WRITE=1 too, best with an account kept for tests.
+// MIXYUN_YT_RECORD names a folder to keep YouTube's answers in, for the
 // fixtures of collab_test.go, whose names and IDs are to be taken out
-// before they're kept. MIXMUSIC_YT_COOKIES2, the cookies of a second
+// before they're kept. MIXYUN_YT_COOKIES2, the cookies of a second
 // account, joins the playlist by its invite link, and reads it and its
 // library as a collaborator sees them, which the tests here don't know
 // yet:
 //
-//	MIXMUSIC_LIVE=1 MIXMUSIC_YT_WRITE=1 MIXMUSIC_YT_COOKIES='SAPISID=…; …' MIXMUSIC_YT_COOKIES2='SAPISID=…; …' MIXMUSIC_YT_RECORD=dir go test ./internal/youtube -run LiveCollaboration -v
+//	MIXYUN_LIVE=1 MIXYUN_YT_WRITE=1 MIXYUN_YT_COOKIES='SAPISID=…; …' MIXYUN_YT_COOKIES2='SAPISID=…; …' MIXYUN_YT_RECORD=dir go test ./internal/youtube -run LiveCollaboration -v
 func TestLiveCollaboration(t *testing.T) {
-	header := os.Getenv("MIXMUSIC_YT_COOKIES")
-	if os.Getenv("MIXMUSIC_LIVE") == "" || os.Getenv("MIXMUSIC_YT_WRITE") == "" || header == "" {
-		t.Skip("set MIXMUSIC_LIVE=1, MIXMUSIC_YT_WRITE=1 and MIXMUSIC_YT_COOKIES to invite collaborators to a playlist of a signed-in account")
+	header := os.Getenv("MIXYUN_YT_COOKIES")
+	if os.Getenv("MIXYUN_LIVE") == "" || os.Getenv("MIXYUN_YT_WRITE") == "" || header == "" {
+		t.Skip("set MIXYUN_LIVE=1, MIXYUN_YT_WRITE=1 and MIXYUN_YT_COOKIES to invite collaborators to a playlist of a signed-in account")
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
 	defer cancel()
@@ -39,14 +39,14 @@ func TestLiveCollaboration(t *testing.T) {
 	record := func(name string, n node) {
 		t.Helper()
 		data, _ := json.MarshalIndent(n.v, "", " ")
-		if dir := os.Getenv("MIXMUSIC_YT_RECORD"); dir != "" {
+		if dir := os.Getenv("MIXYUN_YT_RECORD"); dir != "" {
 			if err := os.WriteFile(filepath.Join(dir, name+".json"), data, 0o644); err != nil {
 				t.Fatal(err)
 			}
 		}
 	}
 	const song = "BH-SnQ8J1VU" // the first song of testdata/playlist.json
-	id, err := c.CreatePlaylist(ctx, "Mixyun live test "+time.Now().Format("2006-01-02 15:04:05"), []string{song})
+	id, err := c.CreatePlaylist(ctx, "MixYun live test "+time.Now().Format("2006-01-02 15:04:05"), []string{song})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -96,7 +96,7 @@ func TestLiveCollaboration(t *testing.T) {
 	t.Logf("the invite link: %s", link)
 	page(c, "collab-page-invited", func(media.Playlist) bool { return true })
 
-	if header2 := os.Getenv("MIXMUSIC_YT_COOKIES2"); header2 != "" {
+	if header2 := os.Getenv("MIXYUN_YT_COOKIES2"); header2 != "" {
 		joinAsCollaborator(t, ctx, signedInClient(t, header2), id, link, record, page)
 		page(c, "collab-page-joined", func(p media.Playlist) bool { return p.Collaborative })
 	}

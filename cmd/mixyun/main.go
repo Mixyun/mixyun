@@ -1,4 +1,4 @@
-// Command mixmusic is a desktop music player that brings Spotify and
+// Command mixyun is a desktop music player that brings Spotify and
 // YouTube Music together in one customizable interface.
 package main
 
@@ -13,17 +13,17 @@ import (
 
 	"github.com/egoist/mygo"
 
-	"github.com/fzn0x/mixmusic/brand"
-	"github.com/fzn0x/mixmusic/builtin"
-	"github.com/fzn0x/mixmusic/internal/app"
-	"github.com/fzn0x/mixmusic/internal/core/datalock"
-	"github.com/fzn0x/mixmusic/internal/core/paths"
-	"github.com/fzn0x/mixmusic/internal/diag"
-	"github.com/fzn0x/mixmusic/internal/sysproxy"
+	"github.com/mixyun/mixyun/brand"
+	"github.com/mixyun/mixyun/builtin"
+	"github.com/mixyun/mixyun/internal/app"
+	"github.com/mixyun/mixyun/internal/core/datalock"
+	"github.com/mixyun/mixyun/internal/core/paths"
+	"github.com/mixyun/mixyun/internal/diag"
+	"github.com/mixyun/mixyun/internal/sysproxy"
 )
 
 // allowAudio lets pages play sound no click started: the hidden page of
-// MixMusic's own Spotify device gets none. WebView2 takes the arguments of
+// MixYun's own Spotify device gets none. WebView2 takes the arguments of
 // its browser from this variable, which must be set before its first page.
 func allowAudio() {
 	const name, arg = "WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS", "--autoplay-policy=no-user-gesture-required"
@@ -37,15 +37,15 @@ func allowAudio() {
 const version = "0.9.2"
 
 func main() {
-	// MIXMUSIC_DATA_DIR keeps everything in one folder: a portable copy,
-	// or a test run apart from the user's own data. MIXMUSIC_PREVIEW marks
+	// MIXYUN_DATA_DIR keeps everything in one folder: a portable copy,
+	// or a test run apart from the user's own data. MIXYUN_PREVIEW marks
 	// an independent preview build: its own single-instance name, with no
 	// URL scheme, MPRIS or media keys taking over the installed app's.
-	preview := os.Getenv("MIXMUSIC_PREVIEW") != ""
+	preview := os.Getenv("MIXYUN_PREVIEW") != ""
 	if preview {
-		mygo.App.SetName("Mixyun MyGo1 Preview")
+		mygo.App.SetName("MixYun MyGo1 Preview")
 	}
-	portable := os.Getenv("MIXMUSIC_DATA_DIR")
+	portable := os.Getenv("MIXYUN_DATA_DIR")
 	if !onPhone || portable != "" {
 		dirs, err := paths.Resolve()
 		if err != nil {
@@ -77,7 +77,7 @@ func main() {
 	}
 	logs, lastCrash, err := diag.Start(logsDir, running)
 	if err != nil {
-		log.Printf("mixmusic: writing the log: %v", err)
+		log.Printf("mixyun: writing the log: %v", err)
 		logsDir = ""
 	} else {
 		defer logs.Close()
@@ -93,15 +93,15 @@ func main() {
 		var holder datalock.Info
 		dataLock, holder, err = datalock.Acquire(dataDir, datalock.KindDesktop)
 		if errors.Is(err, datalock.ErrLocked) {
-			msg := "Mixyun's data folder is already in use by another process."
+			msg := "MixYun's data folder is already in use by another process."
 			if holder.Kind == datalock.KindTUI {
-				msg = fmt.Sprintf("The Mixyun terminal client (PID %d) is using this data folder.\nQuit the terminal client before opening the desktop app.", holder.PID)
+				msg = fmt.Sprintf("The MixYun terminal client (PID %d) is using this data folder.\nQuit the terminal client before opening the desktop app.", holder.PID)
 			}
 			fmt.Fprintln(os.Stderr, msg)
 			mygo.App.WhenReady(func() {
 				mygo.Dialog.Message(mygo.MessageOptions{
 					Type:    mygo.MessageWarning,
-					Title:   "Mixyun",
+					Title:   "MixYun",
 					Message: msg,
 				})
 				mygo.App.Quit()
@@ -178,22 +178,22 @@ func main() {
 	}
 }
 
-// commandLine does what the command line asks of MixMusic, and exits, if
+// commandLine does what the command line asks of MixYun, and exits, if
 // it asks for anything but to run: to relay an AI assistant, to allow
-// MixMusic in Windows Firewall, or to control the MixMusic that runs.
+// MixYun in Windows Firewall, or to control the MixYun that runs.
 func commandLine() {
-	// An AI assistant starts MixMusic --mcp to reach the MixMusic that runs.
+	// An AI assistant starts MixYun --mcp to reach the MixYun that runs.
 	userData := func() (string, error) { return mygo.App.Path(mygo.PathUserData) }
 	if relayed, status := relayAssistant(os.Args[1:], userData, os.Stdin, os.Stdout, os.Stderr); relayed {
 		os.Exit(status)
 	}
-	// Windows Firewall's Allow starts MixMusic --allow-firewall as
+	// Windows Firewall's Allow starts MixYun --allow-firewall as
 	// administrator, to change the firewall's rules and end.
 	if allowed, status := allowFirewall(os.Args[1:], os.Stderr); allowed {
 		os.Exit(status)
 	}
-	// A Stream Deck key or a script starts MixMusic --next and the like,
-	// for the MixMusic that runs to do. Should this one take the single
+	// A Stream Deck key or a script starts MixYun --next and the like,
+	// for the MixYun that runs to do. Should this one take the single
 	// instance's lock, none runs: it ends all the same, and the lock it
 	// leaves goes to the next start, as one a crash left does.
 	handOver := func() bool { return !mygo.App.RequestSingleInstanceLock() }
@@ -207,12 +207,12 @@ func commandLine() {
 // keeps, never its cache, whose files may go, nor the Windows folder that
 // roams. A portable copy keeps them in its own folder.
 //
-//   - Windows: %LocalAppData%\MixMusic\downloads, beside the cache
-//   - macOS: ~/Library/Application Support/MixMusic/downloads
-//   - iOS and iPadOS: the app's Library/Application Support/MixMusic/downloads
-//   - Android: the app's own files/MixMusic/downloads, which no other app
+//   - Windows: %LocalAppData%\MixYun\downloads, beside the cache
+//   - macOS: ~/Library/Application Support/MixYun/downloads
+//   - iOS and iPadOS: the app's Library/Application Support/MixYun/downloads
+//   - Android: the app's own files/MixYun/downloads, which no other app
 //     reads, and the system never clears as it does the cache
-//   - Linux and others: $XDG_DATA_HOME/MixMusic/downloads, of
+//   - Linux and others: $XDG_DATA_HOME/MixYun/downloads, of
 //     ~/.local/share without it; a relative XDG_DATA_HOME doesn't count,
 //     as the XDG specification says.
 func defaultDownloadsDir(goos, portable, dataDir, cacheDir, home, xdgDataHome string) string {

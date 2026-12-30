@@ -5,7 +5,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/fzn0x/mixmusic/internal/media"
+	"github.com/mixyun/mixyun/internal/media"
 )
 
 // Listening is one existing history entry, newest first. No graph is persisted.

@@ -9,20 +9,20 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fzn0x/mixmusic/internal/media"
+	"github.com/mixyun/mixyun/internal/media"
 )
 
 // TestLivePlaylistSuggestions reads the songs YouTube Music suggests for a
 // playlist of a real account, and five more by the refresh, which changes
-// nothing: the playlist MIXMUSIC_YT_PLAYLIST names, or the account's first
-// playlist of its own. MIXMUSIC_YT_RECORD names a folder to keep the
+// nothing: the playlist MIXYUN_YT_PLAYLIST names, or the account's first
+// playlist of its own. MIXYUN_YT_RECORD names a folder to keep the
 // answers in, for testdata:
 //
-//	MIXMUSIC_LIVE=1 MIXMUSIC_YT_COOKIES='SAPISID=…; …' MIXMUSIC_YT_RECORD=dir go test ./internal/youtube -run LivePlaylistSuggestions -v
+//	MIXYUN_LIVE=1 MIXYUN_YT_COOKIES='SAPISID=…; …' MIXYUN_YT_RECORD=dir go test ./internal/youtube -run LivePlaylistSuggestions -v
 func TestLivePlaylistSuggestions(t *testing.T) {
-	header := os.Getenv("MIXMUSIC_YT_COOKIES")
-	if os.Getenv("MIXMUSIC_LIVE") == "" || header == "" {
-		t.Skip("set MIXMUSIC_LIVE=1 and MIXMUSIC_YT_COOKIES to read the suggestions of a signed-in account's playlist")
+	header := os.Getenv("MIXYUN_YT_COOKIES")
+	if os.Getenv("MIXYUN_LIVE") == "" || header == "" {
+		t.Skip("set MIXYUN_LIVE=1 and MIXYUN_YT_COOKIES to read the suggestions of a signed-in account's playlist")
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 	defer cancel()
@@ -32,7 +32,7 @@ func TestLivePlaylistSuggestions(t *testing.T) {
 		t.Fatal(err)
 	}
 	c.SetCookies(cookies)
-	id := os.Getenv("MIXMUSIC_YT_PLAYLIST")
+	id := os.Getenv("MIXYUN_YT_PLAYLIST")
 	if id == "" {
 		playlists, err := c.LibraryPlaylists(ctx)
 		if err != nil {
@@ -49,7 +49,7 @@ func TestLivePlaylistSuggestions(t *testing.T) {
 		}
 	}
 	record := func(name string, n node) {
-		dir := os.Getenv("MIXMUSIC_YT_RECORD")
+		dir := os.Getenv("MIXYUN_YT_RECORD")
 		if dir == "" {
 			return
 		}

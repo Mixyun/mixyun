@@ -3,7 +3,7 @@ package app
 import (
 	"context"
 
-	"github.com/fzn0x/mixmusic/internal/media"
+	"github.com/mixyun/mixyun/internal/media"
 )
 
 // MoveInYouTubePlaylist moves a track, as read from a playlist of the user

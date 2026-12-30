@@ -1,4 +1,4 @@
-# MixMusic for Linux, built from source. MyGo needs no C toolchain: it
+# MixYun for Linux, built from source. MyGo needs no C toolchain: it
 # loads GTK, WebKitGTK, the tray's AppIndicator, the keyring and the sound
 # libraries as it runs, which the wrapper finds for it.
 {
@@ -27,7 +27,7 @@
 }:
 
 let
-  # What MixMusic loads as it runs, by these libraries' names.
+  # What MixYun loads as it runs, by these libraries' names.
   runtimeLibraries = [
     gtk4
     glib
@@ -45,7 +45,7 @@ let
   ];
 in
 (buildGoModule.override { go = go_1_27; }) {
-  pname = "mixmusic";
+  pname = "mixyun";
   inherit version;
 
   src = lib.cleanSource ../.;
@@ -78,34 +78,33 @@ in
   '';
 
   postInstall = ''
-    mv "$out/bin/mixyun" "$out/bin/mixmusic"
-    install -Dm644 brand/icon.png $out/share/pixmaps/mixmusic.png
+    install -Dm644 brand/icon.png $out/share/pixmaps/mixyun.png
   '';
 
   desktopItems = [
     (makeDesktopItem {
-      name = "mixmusic";
-      desktopName = "MixMusic";
+      name = "mixyun";
+      desktopName = "MixYun";
       comment = "Spotify and YouTube Music in one customizable player";
-      exec = "mixmusic %U";
-      icon = "mixmusic";
+      exec = "mixyun %U";
+      icon = "mixyun";
       categories = [
         "AudioVideo"
         "Audio"
         "Player"
       ];
-      mimeTypes = [ "x-scheme-handler/mixmusic" ];
+      mimeTypes = [ "x-scheme-handler/mixyun" ];
     })
   ];
 
   meta = {
     description = "Spotify and YouTube Music in one customizable desktop player";
-    homepage = "https://github.com/fzn0x/mixmusic";
+    homepage = "https://github.com/mixyun/mixyun";
     license = with lib.licenses; [
       mit
       gpl3Only
     ];
-    mainProgram = "mixmusic";
+    mainProgram = "mixyun";
     platforms = lib.platforms.linux;
   };
 }

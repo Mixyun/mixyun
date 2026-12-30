@@ -16,11 +16,11 @@ import (
 	"time"
 
 	"context"
-	"github.com/fzn0x/mixmusic/internal/core/control"
-	"github.com/fzn0x/mixmusic/internal/core/paths"
-	"github.com/fzn0x/mixmusic/internal/core/secrets"
-	"github.com/fzn0x/mixmusic/internal/jellyfin"
-	"github.com/fzn0x/mixmusic/internal/media"
+	"github.com/mixyun/mixyun/internal/core/control"
+	"github.com/mixyun/mixyun/internal/core/paths"
+	"github.com/mixyun/mixyun/internal/core/secrets"
+	"github.com/mixyun/mixyun/internal/jellyfin"
+	"github.com/mixyun/mixyun/internal/media"
 )
 
 type jellyfinTestKeeper struct {
@@ -183,8 +183,8 @@ func (f *terminalJellyfinFixture) counts() (items, streams int) {
 
 func openTerminalJellyfin(t *testing.T, dir string) *StandaloneBackend {
 	t.Helper()
-	t.Setenv("MIXMUSIC_DATA_DIR", dir)
-	t.Setenv("MIXMUSIC_SILENT", "1")
+	t.Setenv("MIXYUN_DATA_DIR", dir)
+	t.Setenv("MIXYUN_SILENT", "1")
 	dirs, err := paths.Resolve()
 	if err != nil {
 		t.Fatal(err)

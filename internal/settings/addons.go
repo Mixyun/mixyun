@@ -5,32 +5,32 @@ import (
 	"strings"
 )
 
-// LegacyRegistryURL is the upstream community registry that older Mixyun
+// LegacyRegistryURL is the upstream community registry that older MixYun
 // versions used as their default. It is kept only to recognize and migrate
 // that old default; a self-hosted default is chosen separately.
-const LegacyRegistryURL = "https://raw.githubusercontent.com/fzn0x/mixmusic/main/community/registry-2.json"
+const LegacyRegistryURL = "https://raw.githubusercontent.com/mixyun/mixyun/main/community/registry-2.json"
 
 // MarketplaceBaseURL serves the official index and its plugin files.
 const MarketplaceBaseURL = "https://mixyun-market.shizuku11451.workers.dev/"
 const DefaultRegistryURL = MarketplaceBaseURL + "registry.json"
 
 // GitHubRegistryBaseURL also serves the frozen community registries.
-const GitHubRegistryBaseURL = "https://raw.githubusercontent.com/Mixyun/plugins/main/"
+const GitHubRegistryBaseURL = "https://raw.githubusercontent.com/mixyun/plugins/main/"
 const GitHubRegistryURL = GitHubRegistryBaseURL + "registry.json"
 
 // PersonalRegistryURL identifies installs made before the organization transfer.
 const PersonalRegistryURL = "https://raw.githubusercontent.com/Shizuku11451/mixyun-plugins/main/registry.json"
 
 // MarketplaceRepoURL is the repository of the community marketplace.
-const MarketplaceRepoURL = "https://github.com/Mixyun/plugins"
+const MarketplaceRepoURL = "https://github.com/mixyun/plugins"
 
 // MarketplaceShareURL tells how to share an add-on with the marketplace.
 const MarketplaceShareURL = MarketplaceRepoURL + "/blob/main/README.md"
 
 // WebRegistryURL is the registry of the add-ons of the web interface,
-// which the versions of MixMusic before its own interface read, and kept
+// which the versions of MixYun before its own interface read, and kept
 // in their settings.
-const WebRegistryURL = "https://raw.githubusercontent.com/fzn0x/mixmusic/main/community/registry.json"
+const WebRegistryURL = "https://raw.githubusercontent.com/mixyun/mixyun/main/community/registry.json"
 
 // Addons are the plugins that run, and where more come from.
 type Addons struct {

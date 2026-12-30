@@ -12,9 +12,9 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	"github.com/fzn0x/mixmusic/internal/player"
-	"github.com/fzn0x/mixmusic/internal/settings"
-	"github.com/fzn0x/mixmusic/lyrics"
+	"github.com/mixyun/mixyun/internal/player"
+	"github.com/mixyun/mixyun/internal/settings"
+	"github.com/mixyun/mixyun/lyrics"
 )
 
 // ballSong is made-up lyrics whose lines are sung word by word, with room
@@ -248,12 +248,12 @@ func TestLyricBallMotionSettings(t *testing.T) {
 	}
 }
 
-// TestStageBallRender draws the ball's flights to MIXMUSIC_RENDER, a sheet of
+// TestStageBallRender draws the ball's flights to MIXYUN_RENDER, a sheet of
 // four moments of each motion, for a look.
 func TestStageBallRender(t *testing.T) {
-	dir := os.Getenv("MIXMUSIC_RENDER")
+	dir := os.Getenv("MIXYUN_RENDER")
 	if dir == "" {
-		t.Skip("MIXMUSIC_RENDER names no folder")
+		t.Skip("MIXYUN_RENDER names no folder")
 	}
 	s, tt := stageOn(t, ballSong, 4000*time.Millisecond, false)
 	// The lines fade and blur to where their distance puts them, which takes a

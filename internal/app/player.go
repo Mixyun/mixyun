@@ -11,24 +11,24 @@ import (
 
 	"github.com/egoist/mygo"
 
-	"github.com/fzn0x/mixmusic/internal/core/engine"
-	"github.com/fzn0x/mixmusic/internal/media"
-	"github.com/fzn0x/mixmusic/internal/player"
-	"github.com/fzn0x/mixmusic/internal/settings"
-	"github.com/fzn0x/mixmusic/internal/spotify"
-	"github.com/fzn0x/mixmusic/internal/stream"
-	"github.com/fzn0x/mixmusic/internal/volume"
+	"github.com/mixyun/mixyun/internal/core/engine"
+	"github.com/mixyun/mixyun/internal/media"
+	"github.com/mixyun/mixyun/internal/player"
+	"github.com/mixyun/mixyun/internal/settings"
+	"github.com/mixyun/mixyun/internal/spotify"
+	"github.com/mixyun/mixyun/internal/stream"
+	"github.com/mixyun/mixyun/internal/volume"
 )
 
 // PlaybackMode is how a track plays.
 type PlaybackMode string
 
 const (
-	// PlaybackStream plays the track in MixMusic's audio engine, from Url.
+	// PlaybackStream plays the track in MixYun's audio engine, from Url.
 	PlaybackStream PlaybackMode = "stream"
 	// PlaybackConnect plays the track on a Spotify Connect device.
 	PlaybackConnect PlaybackMode = "connect"
-	// PlaybackSpotify plays the track in MixMusic, as a Spotify device of
+	// PlaybackSpotify plays the track in MixYun, as a Spotify device of
 	// its own, with Spotify's Web Playback SDK.
 	PlaybackSpotify PlaybackMode = "spotify"
 )
@@ -60,7 +60,7 @@ type Player struct{ a *App }
 
 // Prepare finds how to play a track: the URL of its audio, found ahead so
 // that errors such as YouTube refusing it show before playback starts, a
-// Spotify Connect device, or Spotify in MixMusic.
+// Spotify Connect device, or Spotify in MixYun.
 //
 // While the network is known to be gone, a Spotify track that plays
 // through Spotify plays from its download, or the offline cache, instead,
@@ -194,7 +194,7 @@ func (p *Player) PrepareStream(ctx context.Context, track media.Track) (Playback
 		} else {
 			src.Cached = stereo
 		}
-		// A track cached before MixMusic kept measures gets one now.
+		// A track cached before MixYun kept measures gets one now.
 		p.learnLoudness(videoID)
 		return src, nil
 	}
@@ -258,7 +258,7 @@ func liveSource(src PlaybackSource, videoID string) PlaybackSource {
 	return src
 }
 
-// learnLoudness asks YouTube how loud a video MixMusic holds the audio of
+// learnLoudness asks YouTube how loud a video MixYun holds the audio of
 // is, unless the book knows, or the network is gone: the engine would wait
 // for an answer that can't come.
 func (p *Player) learnLoudness(videoID string) {
@@ -373,24 +373,24 @@ func (a *App) command(cmd PlayerCommand) {
 func trayTip(np NowPlaying) string { return cut(playingLine(np), 120) }
 
 // windowTitle is the main window's title: what plays, unless the settings
-// keep it to MixMusic's name.
+// keep it to MixYun's name.
 func windowTitle(np NowPlaying, show bool) string {
 	if !show {
-		return "Mixyun"
+		return "MixYun"
 	}
 	return cut(playingLine(np), 256)
 }
 
 // playingLine names what plays, as the tray's tooltip and the main
 // window's title show it: "One More Time - Daft Punk", after "Paused: "
-// while it's paused, or "Mixyun" with nothing to play.
+// while it's paused, or "MixYun" with nothing to play.
 func playingLine(np NowPlaying) string {
 	if np.Track == nil {
-		return "Mixyun"
+		return "MixYun"
 	}
 	line := oneLine(np.Track.Title)
 	if line == "" {
-		return "Mixyun"
+		return "MixYun"
 	}
 	if artists := oneLine(np.Track.ArtistNames()); artists != "" {
 		line += " - " + artists
@@ -442,7 +442,7 @@ func (a *App) notifyTrack(t media.Track) {
 	n := mygo.NewNotification(opts)
 	n.OnClick(a.showMain)
 	if err := showNote(n); err != nil && !errors.Is(err, mygo.ErrNotificationsDenied) {
-		log.Printf("mixmusic: notification: %v", err)
+		log.Printf("mixyun: notification: %v", err)
 	}
 }
 
@@ -464,7 +464,7 @@ func (a *App) notifyDisliked(t media.Track, disliked bool) {
 }
 
 // notifyRated shows the notification id of a track liked or disliked from
-// outside MixMusic's windows, unless one that shows it is in front.
+// outside MixYun's windows, unless one that shows it is in front.
 func (a *App) notifyRated(id, title, body string) {
 	if !a.settings.Get().Notifications || a.inFront() {
 		return
@@ -472,7 +472,7 @@ func (a *App) notifyRated(id, title, body string) {
 	n := mygo.NewNotification(mygo.NotificationOptions{ID: id, Title: title, Body: body, Silent: true})
 	n.OnClick(a.showMain)
 	if err := showNote(n); err != nil && !errors.Is(err, mygo.ErrNotificationsDenied) {
-		log.Printf("mixmusic: notification: %v", err)
+		log.Printf("mixyun: notification: %v", err)
 	}
 }
 
@@ -540,7 +540,7 @@ func (p *Player) ConnectPlay(ctx context.Context, track media.Track, positionMs 
 var playHereRetry = time.Second
 
 // PlayHere plays a Spotify track, or a podcast's episode, from positionMs
-// on the device of the Web Playback SDK, MixMusic's own, by its ID, and
+// on the device of the Web Playback SDK, MixYun's own, by its ID, and
 // the Spotify tracks and episodes ahead after it, which the device goes
 // on to by itself: up to the first that isn't one, so that it plays none
 // but those, in their order. Spotify may not know a device that just
@@ -607,7 +607,7 @@ func (p *Player) ConnectSeek(ctx context.Context, positionMs int) error {
 
 // ConnectVolume sets the volume of the Spotify Connect device to the
 // player's volume v, from 0 to 1: the percentage earlier versions sent for
-// the same loudness of MixMusic's own player, on the curve of the settings,
+// the same loudness of MixYun's own player, on the curve of the settings,
 // so that a Spotify track on a device keeps its balance against a YouTube
 // Music one.
 func (p *Player) ConnectVolume(ctx context.Context, v float64) error {

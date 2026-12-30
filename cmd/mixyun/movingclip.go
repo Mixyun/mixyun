@@ -11,7 +11,7 @@ package main
 // The picture of a music video wins, and nothing shows while the mini
 // player is open. The cover shows until the clip's first frame, and on any
 // failure: a clip that didn't play is tried once more, of another
-// rendition, then the track keeps its cover until MixMusic starts again.
+// rendition, then the track keeps its cover until MixYun starts again.
 // While the desktop asks for less motion, a button plays it.
 
 import (
@@ -21,9 +21,9 @@ import (
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
-	"github.com/fzn0x/mixmusic/internal/app"
-	"github.com/fzn0x/mixmusic/internal/media"
-	"github.com/fzn0x/mixmusic/locales"
+	"github.com/mixyun/mixyun/internal/app"
+	"github.com/mixyun/mixyun/internal/media"
+	"github.com/mixyun/mixyun/locales"
 )
 
 // movingClips is what the window keeps of the clips of the tracks played,
@@ -159,7 +159,7 @@ func (s *shell) clipTold(st videoStatus) bool {
 		}
 		if !m.broken[t.ID] {
 			m.broken[t.ID] = true
-			log.Printf("mixmusic: the moving cover of %s doesn't play: %s", t.ID, st.Failed)
+			log.Printf("mixyun: the moving cover of %s doesn't play: %s", t.ID, st.Failed)
 			s.svc.Player.ForgetMovingCover(t)
 		}
 		return true

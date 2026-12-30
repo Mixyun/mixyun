@@ -10,7 +10,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/fzn0x/mixmusic/internal/tools"
+	"github.com/mixyun/mixyun/internal/tools"
 )
 
 // Asking as the account: YouTube serves YouTube Music Premium's audio of a
@@ -23,9 +23,9 @@ import (
 
 // SessionFilePrefix begins the names of the files that hand the session of
 // the user's YouTube Music account to yt-dlp, one a run: the app removes
-// those a MixMusic that stopped meanwhile left, as it does the copies of
+// those a MixYun that stopped meanwhile left, as it does the copies of
 // browsers' cookies, which are named alike.
-const SessionFilePrefix = "mixmusic-cookies-"
+const SessionFilePrefix = "mixyun-cookies-"
 
 // accountTimeout bounds yt-dlp's run as the account, which leaves the rest
 // of resolveTimeout to the ways that ask signed out. Tests shorten it.
@@ -67,7 +67,7 @@ func (r *Resolver) accountStream(ctx context.Context, videoID string, quality Qu
 	}
 	took := time.Since(start).Round(10 * time.Millisecond)
 	if err != nil {
-		log.Printf("mixmusic: yt-dlp found no stream of %s as your YouTube Music account in %s (%s); it's found signed out",
+		log.Printf("mixyun: yt-dlp found no stream of %s as your YouTube Music account in %s (%s); it's found signed out",
 			videoID, took, strings.TrimPrefix(err.Error(), "stream: "))
 		return Stream{}, false
 	}
@@ -75,7 +75,7 @@ func (r *Resolver) accountStream(ctx context.Context, videoID string, quality Qu
 	if s.Surround != nil {
 		s.Surround.AsAccount = true
 	}
-	log.Printf("mixmusic: found the stream of %s as your YouTube Music account in %s with yt-dlp: %s at %.0f kbit/s",
+	log.Printf("mixyun: found the stream of %s as your YouTube Music account in %s with yt-dlp: %s at %.0f kbit/s",
 		videoID, took, s.Codec, s.Bitrate)
 	return s, true
 }
@@ -106,7 +106,7 @@ func (r *Resolver) accountSession(videoID string, quality Quality) []*http.Cooki
 	}
 	if !signedInFor(cookies) {
 		r.noLogin.Do(func() {
-			log.Print("mixmusic: the YouTube Music session lacks its LOGIN_INFO or SAPISID cookie, without which yt-dlp asks signed out: " +
+			log.Print("mixyun: the YouTube Music session lacks its LOGIN_INFO or SAPISID cookie, without which yt-dlp asks signed out: " +
 				"streams are found signed out; signing in to YouTube Music again may bring them")
 		})
 		return nil
@@ -142,7 +142,7 @@ func takenAsAccount(s Stream) error {
 	case s.Live:
 		return errors.New("a live video, whose audio is the same signed out")
 	case !strings.EqualFold(s.Codec, "opus") && s.Codec != "mp4a.40.2":
-		return fmt.Errorf("its audio is %q, which Mixyun doesn't play", s.Codec)
+		return fmt.Errorf("its audio is %q, which MixYun doesn't play", s.Codec)
 	}
 	return nil
 }
@@ -176,7 +176,7 @@ func (r *Resolver) ytdlpAsAccount(ctx context.Context, videoID string, quality Q
 // of the Netscape format, which yt-dlp reads with --cookies, and writes
 // again as it ends: readable by the user alone, as os.CreateTemp makes it,
 // in the system's temporary folder. The caller removes it once yt-dlp ran.
-// Each cookie goes to every host of youtube.com, as MixMusic's own
+// Each cookie goes to every host of youtube.com, as MixYun's own
 // requests to music.youtube.com send them all, and yt-dlp asks
 // www.youtube.com too. Those that expired, a second of a name, and those
 // whose name or value would break a line are left out.
@@ -214,7 +214,7 @@ func writeSession(cookies []*http.Cookie, now time.Time) (string, error) {
 
 // refused remembers that YouTube refused the stream of a video found as
 // the account, when res, which the resolver drops, holds one: it is found
-// signed out from then on, while MixMusic runs. It runs under the
+// signed out from then on, while MixYun runs. It runs under the
 // resolver's mutex.
 func (r *Resolver) refused(videoID string, res *resolution) {
 	if res.err != nil || !res.stream.AsAccount {

@@ -10,9 +10,9 @@ import (
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
-	"github.com/fzn0x/mixmusic/internal/app"
-	"github.com/fzn0x/mixmusic/internal/player"
-	"github.com/fzn0x/mixmusic/locales"
+	"github.com/mixyun/mixyun/internal/app"
+	"github.com/mixyun/mixyun/internal/player"
+	"github.com/mixyun/mixyun/locales"
 )
 
 // globalRecording starts recording, before a command's ID, while the user
@@ -221,7 +221,7 @@ func (s *shell) takeGlobalKeys(gc app.GlobalCommand, keys string) {
 
 // setGlobalShortcut gives a command the keys of a global shortcut, "" for
 // none. Another command that had them gives them up, a command of the
-// window too: the global shortcut takes them in MixMusic's window as well.
+// window too: the global shortcut takes them in MixYun's window as well.
 func (s *shell) setGlobalShortcut(gc app.GlobalCommand, keys string) {
 	s.setSettingsRecording("")
 	if s.set.GlobalShortcuts == nil {
@@ -263,7 +263,7 @@ func (s *shell) giveUpGlobal(id, keys string) {
 	}
 }
 
-// globalPress takes the press of one of MixMusic's own global shortcuts,
+// globalPress takes the press of one of MixYun's own global shortcuts,
 // whose keys never reach the window, as the user records the keys of a
 // shortcut in Settings › Shortcuts, or in a search of the settings that
 // found it: on the main thread, while the window has the focus. Then too,

@@ -78,7 +78,7 @@ func song(size Size, colors Colors, title, artist string, withCover bool) Card {
 			{Text: title, Size: 88, Weight: 700, MaxLines: 3},
 			{Text: artist, Size: 52, Weight: 400, Ink: colors.Muted, MaxLines: 2, Gap: 20},
 		},
-		Foot: []Line{{Text: "Mixyun", Size: 34, Weight: 600, Ink: colors.Accent}},
+		Foot: []Line{{Text: "MixYun", Size: 34, Weight: 600, Ink: colors.Accent}},
 	}
 	if withCover {
 		c.Cover = cover(600)
@@ -350,7 +350,7 @@ func TestMark(t *testing.T) {
 	pink := color.NRGBA{230, 0, 126, 255}
 	logo := image.NewNRGBA(image.Rect(0, 0, 64, 64))
 	draw.Draw(logo, logo.Bounds(), &image.Uniform{pink}, image.Point{}, draw.Src)
-	mark := &Mark{Logo: logo, Name: Line{Text: "mixmusic", Size: 30, Weight: 700}}
+	mark := &Mark{Logo: logo, Name: Line{Text: "mixyun", Size: 30, Weight: 700}}
 	for name, size := range map[string]Size{"story": Story, "square": Square} {
 		c := Card{
 			Size: size, Colors: dark, Cover: cover(300), CoverAt: CoverFoot,

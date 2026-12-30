@@ -1,6 +1,6 @@
 package app
 
-// The audio engine: MixMusic's own player, which plays the stream of each
+// The audio engine: MixYun's own player, which plays the stream of each
 // track, and the player's view of it.
 
 import (
@@ -15,14 +15,14 @@ import (
 	"sync"
 	"time"
 
-	"github.com/fzn0x/mixmusic/internal/audio"
-	"github.com/fzn0x/mixmusic/internal/audio/output"
-	"github.com/fzn0x/mixmusic/internal/settings"
-	"github.com/fzn0x/mixmusic/internal/stream"
+	"github.com/mixyun/mixyun/internal/audio"
+	"github.com/mixyun/mixyun/internal/audio/output"
+	"github.com/mixyun/mixyun/internal/settings"
+	"github.com/mixyun/mixyun/internal/stream"
 )
 
 // errNoNative is returned where the system has no audio engine.
-var errNoNative = errors.New("Mixyun's audio engine isn't available on this system")
+var errNoNative = errors.New("MixYun's audio engine isn't available on this system")
 
 // errNativeOff is why the engine left a track's own rate: the setting
 // that asked for it is off.
@@ -81,14 +81,14 @@ func (a *App) nativeEngine() *audio.Engine {
 }
 
 // Silent reports whether the engine plays into no device, as
-// MIXMUSIC_SILENT asks: for screenshots of what plays, its visualizer and
+// MIXYUN_SILENT asks: for screenshots of what plays, its visualizer and
 // lyrics moving, without a sound.
-func Silent() bool { return os.Getenv("MIXMUSIC_SILENT") != "" }
+func Silent() bool { return os.Getenv("MIXYUN_SILENT") != "" }
 
 // startSilent starts an output that plays into no device: it renders at a
 // device's pace, in stereo, and drops what it renders.
 func startSilent(_, rate int, render func([]float32, int), _ func(error)) (audio.Output, error) {
-	log.Print("mixmusic: the audio engine plays into no device (MIXMUSIC_SILENT)")
+	log.Print("mixyun: the audio engine plays into no device (MIXYUN_SILENT)")
 	o := &silentOutput{stop: make(chan struct{}), done: make(chan struct{})}
 	go func() {
 		defer close(o.done)
@@ -121,7 +121,7 @@ func (o *silentOutput) Stop() {
 func (o *silentOutput) Delay() time.Duration { return 0 }
 
 // openNative opens, for the native engine, the audio at a URL PrepareStream
-// gave: with its loudness, when MixMusic knows it, for the engine to play
+// gave: with its loudness, when MixYun knows it, for the engine to play
 // it at an even loudness; or the live stream of a video, which has none;
 // or the file of a track on this computer.
 func (a *App) openNative(ctx context.Context, rawURL string, interrupted func() bool) (audio.Source, error) {
@@ -248,7 +248,7 @@ func (p *Player) readAnalysis(out *audio.Analysis, requestCapture bool) bool {
 
 // NativeAnalyser returns what the analyser gives now: the native engine's,
 // or, while the track plays outside the engine, the listener's, which hears
-// Spotify where MixMusic can, while the analyser is read.
+// Spotify where MixYun can, while the analyser is read.
 func (p *Player) NativeAnalyser(decibels, waveform bool) NativeAnalysis {
 	var a audio.Analysis
 	if !p.ReadAnalysis(&a) {

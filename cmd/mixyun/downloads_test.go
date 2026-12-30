@@ -12,11 +12,11 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	"github.com/fzn0x/mixmusic/internal/app"
-	"github.com/fzn0x/mixmusic/internal/downloads"
-	"github.com/fzn0x/mixmusic/internal/media"
-	"github.com/fzn0x/mixmusic/internal/settings"
-	"github.com/fzn0x/mixmusic/locales"
+	"github.com/mixyun/mixyun/internal/app"
+	"github.com/mixyun/mixyun/internal/downloads"
+	"github.com/mixyun/mixyun/internal/media"
+	"github.com/mixyun/mixyun/internal/settings"
+	"github.com/mixyun/mixyun/locales"
 )
 
 // keptTracks are tracks of real video IDs, which downloads keep files of.
@@ -397,11 +397,11 @@ func TestOfflineToast(t *testing.T) {
 }
 
 // TestRenderDownloads draws the downloads page and a list with marks to
-// MIXMUSIC_RENDER, for a look.
+// MIXYUN_RENDER, for a look.
 func TestRenderDownloads(t *testing.T) {
-	dir := os.Getenv("MIXMUSIC_RENDER")
+	dir := os.Getenv("MIXYUN_RENDER")
 	if dir == "" {
-		t.Skip("MIXMUSIC_RENDER names no folder")
+		t.Skip("MIXYUN_RENDER names no folder")
 	}
 	s, _ := newKeptShell(t, keptTracks...)
 	s.svc.Downloads.Add(testTracks[:3])

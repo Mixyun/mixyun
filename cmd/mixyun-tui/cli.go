@@ -9,9 +9,9 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/fzn0x/mixmusic/internal/core/control"
-	"github.com/fzn0x/mixmusic/internal/core/paths"
-	"github.com/fzn0x/mixmusic/internal/media"
+	"github.com/mixyun/mixyun/internal/core/control"
+	"github.com/mixyun/mixyun/internal/core/paths"
+	"github.com/mixyun/mixyun/internal/media"
 )
 
 const usage = `Usage of mixyun:

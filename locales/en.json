@@ -1,7 +1,7 @@
 {
   "@@locale": "en",
   "aboutContribute": "contribute",
-  "aboutDescription": "Spotify, YouTube Music and more in one player. Shizuku11451 makes Mixyun from MixMusic, by fzn0x and its contributors; both are open source under the MIT license or the GNU GPL, version 3. Your data lives in {dir}.",
+  "aboutDescription": "Spotify, YouTube Music and more in one player. Shizuku11451 makes MixYun from MixMusic, by fzn0x and its contributors; both are open source under the MIT license or the GNU GPL, version 3. Your data lives in {dir}.",
   "@aboutDescription": {
     "placeholders": {
       "dir": {
@@ -19,7 +19,7 @@
   "aboutNoticeMp3Scan": "mp3-decoder by Nicholas Fedor, which scans MP3 files for audio analysis",
   "aboutNoticeOpus": "libopus, which decodes Opus audio",
   "aboutNoticePinyin": "pinyin-data and phrase-pinyin-data, the readings of Chinese characters and words in pinyin",
-  "aboutNoticeSponsorBlock": "SponsorBlock's data, the parts of videos Mixyun skips",
+  "aboutNoticeSponsorBlock": "SponsorBlock's data, the parts of videos MixYun skips",
   "aboutNoticeUnihan": "Unihan, whose readings of Chinese characters write Chinese lyrics in pinyin",
   "aboutNoticeVorbis": "jfreymuth/vorbis, which decodes the Vorbis files on this computer",
   "aboutNoticeWebAudio": "Chromium's Web Audio, which shapes the sound",
@@ -30,7 +30,7 @@
   "aboutUpstream": "original project",
   "aboutVersion": "Version",
   "accountSettingsAPIKey": "API key",
-  "accountSettingsApproveLastfm": "Approve Mixyun on Last.fm, in your browser",
+  "accountSettingsApproveLastfm": "Approve MixYun on Last.fm, in your browser",
   "accountSettingsCharsPlaceholder": "32 letters and digits",
   "accountSettingsConnectButton": "connect to last.fm",
   "accountSettingsConnectLastfm": "Connect to Last.fm",
@@ -38,7 +38,7 @@
   "accountSettingsCopiedRedirect": "Copied the redirect URI",
   "accountSettingsCopy": "copy",
   "accountSettingsDisconnect": "disconnect",
-  "accountSettingsDisconnectAskBody": "Mixyun forgets your Last.fm connection; your scrobbles stay on Last.fm.",
+  "accountSettingsDisconnectAskBody": "MixYun forgets your Last.fm connection; your scrobbles stay on Last.fm.",
   "accountSettingsDisconnectAskTitle": "disconnect Last.fm",
   "accountSettingsFinishSpotify": "Finish signing in in your browser",
   "accountSettingsLastfmAgain": "Connect again to go on scrobbling.",
@@ -52,9 +52,9 @@
       }
     }
   },
-  "accountSettingsLastfmForm": "Create an API account on Last.fm; any name and description will do, and the callback URL can stay empty. Paste its API key and shared secret here, and connect. Approve Mixyun on the page that opens in your browser. Connect to Last.fm. Scrobble, scrobbling. Sign in, log in. Mixyun keeps them in your system's credential store, with the connection.",
+  "accountSettingsLastfmForm": "Create an API account on Last.fm; any name and description will do, and the callback URL can stay empty. Paste its API key and shared secret here, and connect. Approve MixYun on the page that opens in your browser. Connect to Last.fm. Scrobble, scrobbling. Sign in, log in. MixYun keeps them in your system's credential store, with the connection.",
   "accountSettingsLastfmGone": "Last.fm no longer accepts this connection",
-  "accountSettingsLastfmHint": "Mixyun keeps them in your system's credential store, with the connection.",
+  "accountSettingsLastfmHint": "MixYun keeps them in your system's credential store, with the connection.",
   "accountSettingsLastfmLoves": "Send likes as loves",
   "accountSettingsLastfmLovesDesc": "A like loves the song on Last.fm, and an unlike takes the love back.",
   "accountSettingsLastfmLovesLabel": "Send likes to Last.fm as loves",
@@ -84,7 +84,7 @@
   "accountSettingsLastfmStep1A": "Create an API account on ",
   "accountSettingsLastfmStep1B": "; any name and description will do, and the callback URL can stay empty.",
   "accountSettingsLastfmStep2": "Paste its API key and shared secret here, and connect.",
-  "accountSettingsLastfmStep3": "Approve Mixyun on the page that opens in your browser.",
+  "accountSettingsLastfmStep3": "Approve MixYun on the page that opens in your browser.",
   "accountSettingsLastfmWaiting": "{count, plural, one {# scrobble waits} other {# scrobbles wait}} to be sent.",
   "accountSettingsJellyfinConnect": "Connect to Jellyfin",
   "accountSettingsJellyfinConnected": "Connected to Jellyfin",
@@ -127,7 +127,7 @@
   "accountSettingsNavidromeConnectButton": "connect to navidrome",
   "accountSettingsNavidromeConnected": "Connected to Navidrome",
   "accountSettingsNavidromeForm": "The address of your Navidrome server, your user name and password there. Subsonic, OpenSubsonic, NAS, home server, personal library. Sign in, log in.",
-  "accountSettingsNavidromeHint": "Mixyun browses your Navidrome library and plays its original files through its Subsonic API. It keeps the password in your system's credential store.",
+  "accountSettingsNavidromeHint": "MixYun browses your Navidrome library and plays its original files through its Subsonic API. It keeps the password in your system's credential store.",
   "accountSettingsNavidromePassword": "Password",
   "accountSettingsNavidromeServer": "Server address",
   "accountSettingsNavidromeUser": "User name",
@@ -141,7 +141,7 @@
   "accountSettingsPluginQRSignIn": "Sign in with a QR code",
   "accountSettingsPluginQRWaiting": "Scan this code in the service’s app.",
   "accountSettingsPluginSignedOut": "Signed out",
-  "accountSettingsPluginSignOut": "Sign out of this account on Mixyun?",
+  "accountSettingsPluginSignOut": "Sign out of this account on MixYun?",
   "accountSettingsScrobbleDesc": "What you listen to joins your Last.fm profile: a track counts once half of it played, or four minutes.",
   "accountSettingsScrobbleSwitch": "Scrobble to Last.fm",
   "accountSettingsScrobblingAs": "Scrobbling as {name}",
@@ -173,14 +173,14 @@
   "accountSettingsSpotifyRedirect": "Add this redirect URI to it: ",
   "accountSettingsSpotifyRefused": "Spotify refused the sign-in",
   "accountSettingsSpotifySignIn": "Sign in to Spotify",
-  "accountSettingsSpotifySignOutBody": "Mixyun forgets your Spotify sign-in.",
+  "accountSettingsSpotifySignOutBody": "MixYun forgets your Spotify sign-in.",
   "accountSettingsSpotifySignOutTitle": "sign out of Spotify",
   "accountSettingsSpotifyStep1": "Create an app in the ",
   "accountSettingsSpotifyStep1Tail": ", with the Web API, signed in with a Spotify account that has Premium.",
   "accountSettingsSpotifyUsers": "In its settings, under Users Management, add your name and the email of the Spotify account you sign in with.",
   "accountSettingsSpotifyWindowClosed": "The Spotify sign-in window closed before signing in.",
   "@accountSettingsSpotifyWindowClosed": {
-    "description": "Why signing in to Spotify in Mixyun's window failed when the user closed the window early, in Settings › Accounts."
+    "description": "Why signing in to Spotify in MixYun's window failed when the user closed the window early, in Settings › Accounts."
   },
   "accountSettingsSpotifyWindowTitle": "Sign in to Spotify",
   "@accountSettingsSpotifyWindowTitle": {
@@ -224,39 +224,39 @@
   "accountSettingsYouTubeBrowser": "Browser",
   "accountSettingsYouTubeChannelAbout": "Brand channels of your account have their own home feed, library and likes.",
   "accountSettingsYouTubeChannelTitle": "Channel",
-  "accountSettingsYouTubeCookieForm": "Import from a browser. Sign in with the session of a browser you signed in to YouTube Music with. Browser. Profile. Another profile than the browser's own, by its name or its folder. Mixyun finds those of Zen, Helium and the browsers installed as Flatpaks in their folders. Import. Mixyun reads the browser's cookies with yt-dlp, keeps YouTube's alone, encrypted on this computer, and deletes the rest at once. Close the browser first: while it's open, it may hold its cookies, or not have saved a new sign-in yet. Recent Chrome on Windows seals its cookies against other programs: use Firefox there, or paste a cookie header. Paste a cookie header. In a tab signed in to music.youtube.com, open the developer tools, and copy the Cookie header of a request to music.youtube.com from the Network panel. The text of a cookies.txt file will do too. Sign in with it. Log in. A cookie header is as good as your password: paste it here alone. YouTube may end a session that goes on in the browser; one from a private window you then close lasts longest.",
+  "accountSettingsYouTubeCookieForm": "Import from a browser. Sign in with the session of a browser you signed in to YouTube Music with. Browser. Profile. Another profile than the browser's own, by its name or its folder. MixYun finds those of Zen, Helium and the browsers installed as Flatpaks in their folders. Import. MixYun reads the browser's cookies with yt-dlp, keeps YouTube's alone, encrypted on this computer, and deletes the rest at once. Close the browser first: while it's open, it may hold its cookies, or not have saved a new sign-in yet. Recent Chrome on Windows seals its cookies against other programs: use Firefox there, or paste a cookie header. Paste a cookie header. In a tab signed in to music.youtube.com, open the developer tools, and copy the Cookie header of a request to music.youtube.com from the Network panel. The text of a cookies.txt file will do too. Sign in with it. Log in. A cookie header is as good as your password: paste it here alone. YouTube may end a session that goes on in the browser; one from a private window you then close lasts longest.",
   "accountSettingsYouTubeCookieLabel": "Cookie header",
   "accountSettingsYouTubeCookieTitle": "Sign in to YouTube Music with a browser's cookies",
-  "accountSettingsYouTubeDidntSignIn": "Mixyun didn't sign in to YouTube Music",
-  "accountSettingsYouTubeForm": "Sign in to YouTube Music. Log in. Google account. YouTube Music needs no account: search, artists, albums, playlists and radios work signed out. Signed in, Mixyun shows your own home feed and library, and saves what you like and follow to YouTube Music. Tracks play as they do signed out, unless Play audio as your account is on: then yt-dlp asks as your account first. You sign in on Google's own page, in a window of Mixyun: Mixyun never sees your password, and keeps the session encrypted on this computer. YouTube Music does not offer this to apps officially, so it may stop working when YouTube changes.",
-  "accountSettingsYouTubeHint": "YouTube Music needs no account: search, artists, albums, playlists and radios work signed out. Signed in, Mixyun shows your own home feed and library, and saves what you like and follow to YouTube Music. Tracks play as they do signed out, unless Play audio as your account is on: then yt-dlp asks as your account first.",
+  "accountSettingsYouTubeDidntSignIn": "MixYun didn't sign in to YouTube Music",
+  "accountSettingsYouTubeForm": "Sign in to YouTube Music. Log in. Google account. YouTube Music needs no account: search, artists, albums, playlists and radios work signed out. Signed in, MixYun shows your own home feed and library, and saves what you like and follow to YouTube Music. Tracks play as they do signed out, unless Play audio as your account is on: then yt-dlp asks as your account first. You sign in on Google's own page, in a window of MixYun: MixYun never sees your password, and keeps the session encrypted on this computer. YouTube Music does not offer this to apps officially, so it may stop working when YouTube changes.",
+  "accountSettingsYouTubeHint": "YouTube Music needs no account: search, artists, albums, playlists and radios work signed out. Signed in, MixYun shows your own home feed and library, and saves what you like and follow to YouTube Music. Tracks play as they do signed out, unless Play audio as your account is on: then yt-dlp asks as your account first.",
   "accountSettingsYouTubeHistoryDesc": "YouTube Music makes its home and its radios of your history. Tracks join it once they played a while, as they do on Last.fm, and episodes keep where you left them, for YouTube Music to go on from there on your other devices.",
   "accountSettingsYouTubeHistoryLabel": "Add what you play to your YouTube Music history",
   "accountSettingsYouTubeHistoryTitle": "Add what you play to your history",
   "accountSettingsYouTubeImportButton": "import",
   "accountSettingsYouTubeImportDesc": "Sign in with the session of a browser you signed in to YouTube Music with.",
-  "accountSettingsYouTubeImportHint": "Mixyun reads the browser's cookies with yt-dlp, keeps YouTube's alone, encrypted on this computer, and deletes the rest at once. Close the browser first: while it's open, it may hold its cookies, or not have saved a new sign-in yet. Recent Chrome on Windows seals its cookies against other programs: use Firefox there, or paste a cookie header.",
+  "accountSettingsYouTubeImportHint": "MixYun reads the browser's cookies with yt-dlp, keeps YouTube's alone, encrypted on this computer, and deletes the rest at once. Close the browser first: while it's open, it may hold its cookies, or not have saved a new sign-in yet. Recent Chrome on Windows seals its cookies against other programs: use Firefox there, or paste a cookie header.",
   "accountSettingsYouTubeImportTitle": "Import from a browser",
   "accountSettingsYouTubeImporting": "importing…",
-  "accountSettingsYouTubeMultiple": "Your session reaches more than one account or channel. Mixyun uses the first account: choose another here.",
-  "accountSettingsYouTubeNoAccount": "The account or channel Mixyun used is no longer one of this session: choose one.",
+  "accountSettingsYouTubeMultiple": "Your session reaches more than one account or channel. MixYun uses the first account: choose another here.",
+  "accountSettingsYouTubeNoAccount": "The account or channel MixYun used is no longer one of this session: choose one.",
   "accountSettingsYouTubePasteButton": "sign in with it",
   "accountSettingsYouTubePasteDesc": "In a tab signed in to music.youtube.com, open the developer tools, and copy the Cookie header of a request to music.youtube.com from the Network panel. The text of a cookies.txt file will do too.",
   "accountSettingsYouTubePasteHint": "A cookie header is as good as your password: paste it here alone. YouTube may end a session that goes on in the browser; one from a private window you then close lasts longest.",
   "accountSettingsYouTubePasteTitle": "Paste a cookie header",
-  "accountSettingsYouTubeProfileDesc": "Another profile than the browser's own, by its name or its folder. Mixyun finds those of Zen, Helium and the browsers installed as Flatpaks in their folders.",
+  "accountSettingsYouTubeProfileDesc": "Another profile than the browser's own, by its name or its folder. MixYun finds those of Zen, Helium and the browsers installed as Flatpaks in their folders.",
   "accountSettingsYouTubeProfilePlaceholder": "the browser's own",
   "accountSettingsYouTubeProfileTitle": "Profile",
   "accountSettingsYouTubeRefused": "YouTube Music refused the sign-in",
-  "accountSettingsYouTubeSession": "You sign in on Google's own page, in a window of Mixyun: Mixyun never sees your password, and keeps the session encrypted on this computer. YouTube Music does not offer this to apps officially, so it may stop working when YouTube changes.",
+  "accountSettingsYouTubeSession": "You sign in on Google's own page, in a window of MixYun: MixYun never sees your password, and keeps the session encrypted on this computer. YouTube Music does not offer this to apps officially, so it may stop working when YouTube changes.",
   "accountSettingsYouTubeSignInButton": "sign in to youtube music",
   "accountSettingsYouTubeSignInTitle": "Sign in to YouTube Music",
-  "accountSettingsYouTubeSignOutBody": "Mixyun forgets your YouTube Music session; your library stays on YouTube Music.",
+  "accountSettingsYouTubeSignOutBody": "MixYun forgets your YouTube Music session; your library stays on YouTube Music.",
   "accountSettingsYouTubeSignOutTitle": "sign out of YouTube Music",
   "accountSettingsYouTubeSignedIn": "Signed in to YouTube Music",
   "accountSettingsYouTubeSignedInDesc": "Your home feed, your library, and likes that reach YouTube Music.",
   "accountSettingsYouTubeSigningIn": "signing in…",
-  "accountSettingsYouTubeSwitchNamed": "YouTube doesn't let Mixyun switch to {name}",
+  "accountSettingsYouTubeSwitchNamed": "YouTube doesn't let MixYun switch to {name}",
   "@accountSettingsYouTubeSwitchNamed": {
     "placeholders": {
       "name": {
@@ -264,7 +264,7 @@
       }
     }
   },
-  "accountSettingsYouTubeUnswitchable": "YouTube doesn't let Mixyun switch to this channel",
+  "accountSettingsYouTubeUnswitchable": "YouTube doesn't let MixYun switch to this channel",
   "accountSettingsYouTubeUsingAs": "Using YouTube Music as {name}",
   "@accountSettingsYouTubeUsingAs": {
     "placeholders": {
@@ -277,8 +277,8 @@
   "agentSetupAbout": "Let your personal agent search, queue and play music. Paste the prompt into an agent that can run commands on this computer. It will set up the Skill and check the connection.",
   "agentSetupCopied": "Prompt copied. Paste it into your agent.",
   "agentSetupCopy": "Copy prompt",
-  "agentSetupPrompt": "Please install the Mixyun SKILL.md below in your user skills directory if supported, or use it in this session. Locate the Mixyun terminal client (mixyun or mixyun-tui). If missing, install the terminal archive for this OS and architecture from https://github.com/Mixyun/mixyun/releases using a version compatible with my desktop app. Keep the desktop executable separate. Run status --json and confirm ok is true and instance is desktop. Leave playback and the queue untouched during setup. Report the result and any reload needed.",
-  "agentSetupSkill": "Mixyun Skill (optional)",
+  "agentSetupPrompt": "Please install the MixYun SKILL.md below in your user skills directory if supported, or use it in this session. Locate the MixYun terminal client (mixyun or mixyun-tui). If missing, install the terminal archive for this OS and architecture from https://github.com/mixyun/mixyun/releases using a version compatible with my desktop app. Keep the desktop executable separate. Run status --json and confirm ok is true and instance is desktop. Leave playback and the queue untouched during setup. Report the result and any reload needed.",
+  "agentSetupSkill": "MixYun Skill (optional)",
   "agentSetupTitle": "Connect your personal agent",
   "alreadyInAddAnyway": "add anyway",
   "alreadyInAdded": "Added {what} to {title}",
@@ -368,7 +368,7 @@
   "appearanceLayoutExpressive": "Expressive",
   "appearanceLayoutExpressiveDescription": "Playful and colourful: tonal fills, big rounded shapes, pill buttons, a floating player bar and springy motion. The Material themes go with it, their colours made of the cover's.",
   "appearanceLayoutTiles": "Tiles",
-  "appearanceLayoutTilesDescription": "Flat tiles, giant light lowercase words and outlined boxes, as Mixyun first was.",
+  "appearanceLayoutTilesDescription": "Flat tiles, giant light lowercase words and outlined boxes, as MixYun first was.",
   "appearanceLayoutTitle": "Layout",
   "appearanceManualMode": "Manual",
   "appearanceScheduledDarkMode": "Scheduled dark mode",
@@ -411,7 +411,7 @@
   "assistantsAbout": "Local MCP assistants can read playback status, the queue, current lyrics and source sign-in status, and search for music. The permissions below apply to all connected assistants.",
   "assistantsAccess": "MCP access",
   "assistantsCommand": "Command",
-  "assistantsCommandNote": ". An assistant starts it, as a server of MCP that runs a command (stdio), to reach Mixyun while it runs.",
+  "assistantsCommandNote": ". An assistant starts it, as a server of MCP that runs a command (stdio), to reach MixYun while it runs.",
   "assistantsConfigNote": "For the assistants that keep their servers in a JSON file, as mcpServers. ",
   "assistantsConfiguration": "Configuration",
   "assistantsConnected": "{list}. Turning this off ends their sessions at once.",
@@ -426,7 +426,7 @@
   "assistantsCopy": "copy",
   "assistantsCopyCommand": "Copy the command",
   "assistantsCopyConfig": "Copy the configuration",
-  "assistantsHowTo": "How to add Mixyun to an assistant",
+  "assistantsHowTo": "How to add MixYun to an assistant",
   "assistantsNameSeparator": ", ",
   "assistantsNone": "None now. Turning this off ends every session at once.",
   "assistantsPlayback": "Control playback",
@@ -444,11 +444,11 @@
   "assistantsProblemTitle": "AI assistants can't connect",
   "assistantsQueue": "Edit the queue",
   "assistantsQueueNote": "Play search results, insert tracks or replace the queue. Requires playback control.",
-  "assistantsSwitch": "Let AI assistants control Mixyun",
+  "assistantsSwitch": "Let AI assistants control MixYun",
   "assistantsTitle": "AI assistants",
   "audioAccount2Change": "You can change this in Settings › Playback › Sound.",
   "audioAccount2NotNow": "not now",
-  "audioAccount2Offer": "Your YouTube Music account has Premium, whose audio has a higher bitrate. Mixyun can ask for each track's audio as your account to play it. YouTube may flag an account used this way, and tracks may start more slowly. A track it can't get this way plays as before.",
+  "audioAccount2Offer": "Your YouTube Music account has Premium, whose audio has a higher bitrate. MixYun can ask for each track's audio as your account to play it. YouTube may flag an account used this way, and tracks may start more slowly. A track it can't get this way plays as before.",
   "audioAccount2Title": "play audio as your account",
   "audioAccount2TurnOn": "turn on",
   "audioAsAccountDesc": "Higher Premium bitrate. Tracks may start slower and YouTube may flag your account.",
@@ -525,13 +525,13 @@
   "backupExportAbout": "Saves your settings, library, history, queue, add-ons and playlist covers in one file. Sign-ins, caches and downloads stay out.",
   "backupExportButton": "export",
   "backupExportTitle": "Export backup",
-  "backupFilter": "Mixyun backup",
+  "backupFilter": "MixYun backup",
   "backupGroup": "Backup and restore",
-  "backupImportAbout": "Replaces them with those of a backup, as Mixyun starts again. What it replaces is kept in the data folder, in before-import.",
+  "backupImportAbout": "Replaces them with those of a backup, as MixYun starts again. What it replaces is kept in the data folder, in before-import.",
   "backupImportButton": "import",
-  "backupImportConfirm": "Replace your settings, library, history, queue, add-ons and playlist covers with those of this backup? Mixyun starts again to put it in place.",
+  "backupImportConfirm": "Replace your settings, library, history, queue, add-ons and playlist covers with those of this backup? MixYun starts again to put it in place.",
   "backupImportConfirmButton": "import and restart",
-  "backupImportPending": "Backup ready. Fully close Mixyun and reopen it to restore your data.",
+  "backupImportPending": "Backup ready. Fully close MixYun and reopen it to restore your data.",
   "backupImportPhoneConfirm": "Replace your settings, library, history, queue, add-ons and playlist covers on the next cold start? Changes made before restarting will be replaced too.",
   "backupImportTitle": "Import backup",
   "backupSaved": "Saved the backup as {file}",
@@ -569,7 +569,7 @@
       }
     }
   },
-  "cacheSettingsOff": "Off: Mixyun keeps no tracks.",
+  "cacheSettingsOff": "Off: MixYun keeps no tracks.",
   "cacheSettingsSize": "Size",
   "cacheSettingsSizeLabel": "Cache size",
   "cacheSettingsSizeOff": "Off",
@@ -913,7 +913,7 @@
   "@collectionDeleteYouTube": {
     "description": "Menu item that deletes a playlist on YouTube Music."
   },
-  "collectionDeleteYouTubeQuestion": "Delete {title} from YouTube Music? It goes from YouTube too, and you can't undo this. To keep its tracks in Mixyun, copy it into a mix first.",
+  "collectionDeleteYouTubeQuestion": "Delete {title} from YouTube Music? It goes from YouTube too, and you can't undo this. To keep its tracks in MixYun, copy it into a mix first.",
   "@collectionDeleteYouTubeQuestion": {
     "placeholders": {
       "title": {
@@ -1052,7 +1052,7 @@
   "colorFileFilterColours": "Colour files",
   "colorFileHelpLink": "how to set it up",
   "colorFileMissing": "It isn't there. The theme's colours show until it is.",
-  "colorFileMissingMatugen": "It isn't there yet: add Mixyun's template to matugen's config.toml, and run matugen.",
+  "colorFileMissingMatugen": "It isn't there yet: add MixYun's template to matugen's config.toml, and run matugen.",
   "colorFileMissingPywal": "It isn't there yet: pywal writes it when you run wal.",
   "colorFileNoPath": "Choose a file: pywal's colors.json, what matugen --json prints, or a theme.json.",
   "colorFilePathPlaceholder": "path to a colour file",
@@ -1079,7 +1079,7 @@
       }
     }
   },
-  "colorFileUnreadKept": "It can't be read: {error}. Mixyun keeps the colours it read at {time}.",
+  "colorFileUnreadKept": "It can't be read: {error}. MixYun keeps the colours it read at {time}.",
   "@colorFileUnreadKept": {
     "placeholders": {
       "error": {
@@ -1114,8 +1114,8 @@
       }
     }
   },
-  "computerCantPlayFile": "Mixyun can't play this file",
-  "computerCantPlayFiles": "Mixyun can't play these files",
+  "computerCantPlayFile": "MixYun can't play this file",
+  "computerCantPlayFiles": "MixYun can't play these files",
   "computerEmptyText": "Add a folder of music, or open files: they play from your computer, beside Spotify and YouTube Music, in your queue and your mixes. Nothing of them is uploaded.",
   "@computerEmptyText": {
     "description": "Empty state of Library › On this computer, before any music is found."
@@ -1150,7 +1150,7 @@
       }
     }
   },
-  "computerNoMusicText": "The folders hold no files Mixyun plays: MP3, FLAC, WAV, M4A, Opus or Vorbis.",
+  "computerNoMusicText": "The folders hold no files MixYun plays: MP3, FLAC, WAV, M4A, Opus or Vorbis.",
   "computerNoMusicTitle": "No music found",
   "computerOpenFiles": "open files",
   "@computerOpenFiles": {
@@ -1172,7 +1172,7 @@
       }
     }
   },
-  "computerPlayingFilesSkipped": "Playing {count, plural, one {# file} other {# files}} · {skipped} skipped, which Mixyun can't play",
+  "computerPlayingFilesSkipped": "Playing {count, plural, one {# file} other {# files}} · {skipped} skipped, which MixYun can't play",
   "@computerPlayingFilesSkipped": {
     "placeholders": {
       "count": {
@@ -1183,7 +1183,7 @@
       }
     }
   },
-  "computerPlayingSkipped": "Playing {title} · {skipped} skipped, which Mixyun can't play",
+  "computerPlayingSkipped": "Playing {title} · {skipped} skipped, which MixYun can't play",
   "@computerPlayingSkipped": {
     "placeholders": {
       "title": {
@@ -1263,7 +1263,7 @@
       }
     }
   },
-  "computerSettingsTracksSkipped": "{count, plural, one {# track} other {# tracks}} · {skipped} skipped, of kinds Mixyun can't play or broken",
+  "computerSettingsTracksSkipped": "{count, plural, one {# track} other {# tracks}} · {skipped} skipped, of kinds MixYun can't play or broken",
   "@computerSettingsTracksSkipped": {
     "placeholders": {
       "count": {
@@ -1306,7 +1306,7 @@
       }
     }
   },
-  "computerUnwatched": "Mixyun can't watch {folder} for changes: {reason}. Rescan to see what changed in it.",
+  "computerUnwatched": "MixYun can't watch {folder} for changes: {reason}. Rescan to see what changed in it.",
   "@computerUnwatched": {
     "placeholders": {
       "folder": {
@@ -1321,7 +1321,7 @@
   "@contentSkipGroup": {
     "description": "Settings › Content: the group of skipping songs made with AI and songs you dislike."
   },
-  "controlNotRunning": "Mixyun isn't running",
+  "controlNotRunning": "MixYun isn't running",
   "copiesAbout": "Copies of one song show once, and play the best: lossless before lossy, then the higher bitrate and sample rate. What you play, like and mix of them follows the song, and stays when a copy goes.",
   "copiesAboutBitrate": "about {bitrate, number, ::group-off} kbit/s",
   "@copiesAboutBitrate": {
@@ -1482,15 +1482,15 @@
   "desktopSettingsDiscordAbout": "While Discord runs, your profile says what you listen to: you choose its lines, cover, time and button.",
   "desktopSettingsDiscordAfter": " and paste its application ID.",
   "desktopSettingsDiscordAppID": "Discord application ID",
-  "desktopSettingsDiscordBefore": "Discord shows the name of Mixyun's application. To show another, create one in the ",
-  "desktopSettingsDiscordPlaceholder": "Mixyun's",
+  "desktopSettingsDiscordBefore": "Discord shows the name of MixYun's application. To show another, create one in the ",
+  "desktopSettingsDiscordPlaceholder": "MixYun's",
   "desktopSettingsDiscordPortal": "developer portal",
   "desktopSettingsDiscordTitle": "Show what plays on Discord",
   "desktopSettingsGroup": "On the desktop",
   "desktopSettingsLogin": "Start at login",
-  "desktopSettingsMediaKeysAbout": "The keyboard's play, next and previous keys control Mixyun. Keys of your own that work everywhere are in Settings › Shortcuts.",
+  "desktopSettingsMediaKeysAbout": "The keyboard's play, next and previous keys control MixYun. Keys of your own that work everywhere are in Settings › Shortcuts.",
   "desktopSettingsMediaKeysTitle": "Media keys",
-  "desktopSettingsNotificationsAbout": "Tell what starts playing while Mixyun is in the background.",
+  "desktopSettingsNotificationsAbout": "Tell what starts playing while MixYun is in the background.",
   "desktopSettingsNotificationsTitle": "Notifications",
   "desktopSettingsOpen": "open",
   "desktopSettingsReset": "Reset settings",
@@ -1499,7 +1499,7 @@
   "desktopSettingsResetConfirm": "Put back every setting as it was on a new install?",
   "desktopSettingsResetTitle": "reset settings",
   "desktopSettingsSettingsFile": "Settings file",
-  "desktopSettingsSettingsFileAbout": "Your settings, as settings.json in your data folder. Save it while Mixyun runs, and they apply at once.",
+  "desktopSettingsSettingsFileAbout": "Your settings, as settings.json in your data folder. Save it while MixYun runs, and they apply at once.",
   "desktopSettingsShowInFolder": "show in folder",
   "desktopSettingsTitleAbout": "The window's title names the track that plays, for the taskbar, the window switcher and screen readers.",
   "desktopSettingsTitleTitle": "Show what plays in the window title",
@@ -1578,8 +1578,8 @@
     }
   },
   "discordYourApplication": "your application",
-  "dislikeNote": "Signed in to YouTube Music, your dislikes of its songs go there too. Spotify takes no dislikes from apps: those of its tracks stay in Mixyun.",
-  "dislikeNoteSee": "Signed in to YouTube Music, your dislikes of its songs go there too. Spotify takes no dislikes from apps: those of its tracks stay in Mixyun. See the songs you dislike.",
+  "dislikeNote": "Signed in to YouTube Music, your dislikes of its songs go there too. Spotify takes no dislikes from apps: those of its tracks stay in MixYun.",
+  "dislikeNoteSee": "Signed in to YouTube Music, your dislikes of its songs go there too. Spotify takes no dislikes from apps: those of its tracks stay in MixYun. See the songs you dislike.",
   "dislikeSee": "See the songs you dislike",
   "dislikeSeeEnd": ".",
   "dislikeSkip": "Skip songs you dislike",
@@ -1730,7 +1730,7 @@
       }
     }
   },
-  "downloadsCollectionPartial": "Downloading {title}: the {kept} of its {total} tracks Mixyun reads",
+  "downloadsCollectionPartial": "Downloading {title}: the {kept} of its {total} tracks MixYun reads",
   "@downloadsCollectionPartial": {
     "placeholders": {
       "title": {
@@ -2124,7 +2124,7 @@
   "equalizerBands": "Bands",
   "equalizerBandsDesc": "The ten bands of the equalizer and its preamp, in dB: pre 32 64 125 250 500 1k 2k 4k 8k 16k Hz.",
   "equalizerCustom": "Custom",
-  "equalizerDesc": "Shape the sound of YouTube Music and the music Mixyun plays itself with ten bands and a preamp.",
+  "equalizerDesc": "Shape the sound of YouTube Music and the music MixYun plays itself with ten bands and a preamp.",
   "equalizerPreamp": "pre",
   "equalizerPreset": "Preset",
   "equalizerPresetAcoustic": "Acoustic",
@@ -2136,8 +2136,8 @@
   "equalizerPresetRock": "Rock",
   "equalizerPresetTreble": "Treble boost",
   "equalizerPresetVocal": "Vocal",
-  "equalizerSpotifyLead": "The equalizer works only on music Mixyun plays itself, YouTube Music and Spotify tracks played from it included. For Spotify, use a system-wide equalizer: ",
-  "equalizerSpotifyNote": "The equalizer works only on music Mixyun plays itself, YouTube Music and Spotify tracks played from it included. For Spotify, use a system-wide equalizer: Spotify notes that its audio settings can't change while another device plays it.",
+  "equalizerSpotifyLead": "The equalizer works only on music MixYun plays itself, YouTube Music and Spotify tracks played from it included. For Spotify, use a system-wide equalizer: ",
+  "equalizerSpotifyNote": "The equalizer works only on music MixYun plays itself, YouTube Music and Spotify tracks played from it included. For Spotify, use a system-wide equalizer: Spotify notes that its audio settings can't change while another device plays it.",
   "equalizerSpotifyNotes": "Spotify notes",
   "equalizerSpotifyTail": " that its audio settings can't change while another device plays it.",
   "equalizerTitle": "Equalizer",
@@ -2317,7 +2317,7 @@
       }
     }
   },
-  "failureReportHead": "Mixyun couldn't play a track\n\n",
+  "failureReportHead": "MixYun couldn't play a track\n\n",
   "failureReportPlayedAs": "Played as: {track}, from {from}",
   "@failureReportPlayedAs": {
     "placeholders": {
@@ -2329,7 +2329,7 @@
       }
     }
   },
-  "failureReportSystem": "Mixyun {version} on {platform} {arch}",
+  "failureReportSystem": "MixYun {version} on {platform} {arch}",
   "@failureReportSystem": {
     "placeholders": {
       "version": {
@@ -2393,7 +2393,7 @@
       }
     }
   },
-  "failureStopped": "Mixyun stopped playing after it, as the tracks just before it couldn't play either.",
+  "failureStopped": "MixYun stopped playing after it, as the tracks just before it couldn't play either.",
   "failureTimes": "{what}, {count, plural, one {# time} other {# times}}",
   "@failureTimes": {
     "placeholders": {
@@ -2444,13 +2444,13 @@
   },
   "failureTried": "What was tried",
   "firewallAllow": "allow",
-  "firewallAllowLabel": "Allow Mixyun in Windows Firewall",
-  "firewallAllowed": "Windows Firewall lets Mixyun in on private networks",
+  "firewallAllowLabel": "Allow MixYun in Windows Firewall",
+  "firewallAllowed": "Windows Firewall lets MixYun in on private networks",
   "firewallAllowing": "allowing…",
-  "firewallAsks": "Windows Firewall doesn't let other computers and cast devices reach Mixyun yet: it asks the first time remote control or casting starts. Allow lets them in on private networks now, with an administrator's approval.",
-  "firewallBlocked": "Windows Firewall keeps other computers and cast devices on this network from reaching Mixyun, as it does once its question about Mixyun is answered with Cancel. Allow lets them in on private networks, with an administrator's approval.",
-  "firewallDefault": "Windows Firewall keeps other computers and cast devices on this network from reaching Mixyun, and doesn't ask about apps. Allow lets them in on private networks, with an administrator's approval.",
-  "firewallError": "Mixyun couldn't read Windows Firewall: {detail}.",
+  "firewallAsks": "Windows Firewall doesn't let other computers and cast devices reach MixYun yet: it asks the first time remote control or casting starts. Allow lets them in on private networks now, with an administrator's approval.",
+  "firewallBlocked": "Windows Firewall keeps other computers and cast devices on this network from reaching MixYun, as it does once its question about MixYun is answered with Cancel. Allow lets them in on private networks, with an administrator's approval.",
+  "firewallDefault": "Windows Firewall keeps other computers and cast devices on this network from reaching MixYun, and doesn't ask about apps. Allow lets them in on private networks, with an administrator's approval.",
+  "firewallError": "MixYun couldn't read Windows Firewall: {detail}.",
   "@firewallError": {
     "placeholders": {
       "detail": {
@@ -2458,8 +2458,8 @@
       }
     }
   },
-  "firewallLetsIn": "Windows Firewall lets other computers and cast devices on this network reach Mixyun, for remote control and casting.",
-  "firewallManaged": "Windows Firewall keeps other computers and cast devices on this network from reaching Mixyun, and your organization's policy decides what it lets in. Its administrators can let Mixyun in.",
+  "firewallLetsIn": "Windows Firewall lets other computers and cast devices on this network reach MixYun, for remote control and casting.",
+  "firewallManaged": "Windows Firewall keeps other computers and cast devices on this network from reaching MixYun, and your organization's policy decides what it lets in. Its administrators can let MixYun in.",
   "firewallNetworkSettings": "network settings",
   "firewallNotChanged": "Windows Firewall wasn't changed: {reason}",
   "@firewallNotChanged": {
@@ -2469,26 +2469,26 @@
       }
     }
   },
-  "firewallOff": "Windows Firewall is off for this network, so other computers and cast devices on it reach Mixyun, for remote control and casting.",
-  "firewallPublic": "Windows counts this network as public, so Windows Firewall keeps other computers and cast devices on it from reaching Mixyun. If you trust the network, as the one at home, make it private in Windows' network settings.",
-  "firewallReading": "Reading whether Windows Firewall lets other computers and cast devices on this network reach Mixyun…",
+  "firewallOff": "Windows Firewall is off for this network, so other computers and cast devices on it reach MixYun, for remote control and casting.",
+  "firewallPublic": "Windows counts this network as public, so Windows Firewall keeps other computers and cast devices on it from reaching MixYun. If you trust the network, as the one at home, make it private in Windows' network settings.",
+  "firewallReading": "Reading whether Windows Firewall lets other computers and cast devices on this network reach MixYun…",
   "firewallRow": "Connections from your network",
-  "firewallShielded": "Windows Firewall blocks every incoming connection on this network, those of the apps it allows too, so other computers and cast devices can't reach Mixyun. Windows Security turns that off, in Firewall & network protection.",
+  "firewallShielded": "Windows Firewall blocks every incoming connection on this network, those of the apps it allows too, so other computers and cast devices can't reach MixYun. Windows Security turns that off, in Firewall & network protection.",
   "firewallTitle": "Windows Firewall",
   "floatClose": "Close the floating window",
   "floatLock": "Lock the floating window",
   "floatUnlock": "Unlock the floating window",
-  "floatWindowTitle": "Mixyun floating window",
+  "floatWindowTitle": "MixYun floating window",
   "followEmpty": "Follow an artist from their page or their menu, and they wait here.",
-  "followInMixMusic": "{name}: following in Mixyun",
-  "@followInMixMusic": {
+  "followInMixYun": "{name}: following in MixYun",
+  "@followInMixYun": {
     "placeholders": {
       "name": {
         "type": "String"
       }
     }
   },
-  "followIntro": "Follow an artist from their page or their menu, and they wait here, kept in Mixyun: their new albums and singles show here and on Home. Signed in to their service, you follow them there.",
+  "followIntro": "Follow an artist from their page or their menu, and they wait here, kept in MixYun: their new albums and singles show here and on Home. Signed in to their service, you follow them there.",
   "followLabel": "Follow",
   "followNoLonger": "{name}: no longer following",
   "@followNoLonger": {
@@ -2511,7 +2511,7 @@
     }
   },
   "followUnfollow": "Unfollow",
-  "followedInMixMusic": "Followed in Mixyun",
+  "followedInMixYun": "Followed in MixYun",
   "followedOnSpotify": "Followed on Spotify",
   "followedOnYouTube": "Followed on YouTube Music",
   "fontNoticeInterface": "Selawik, the interface's face",
@@ -2648,9 +2648,9 @@
     }
   },
   "globalKeysGroup": "From any app",
-  "globalKeysHint": "These keys control Mixyun whichever window is in front, and while it runs they do nothing else.",
-  "globalKeysHintLinux": "These keys control Mixyun whichever window is in front, and while it runs they do nothing else. On Wayland your desktop asks you to confirm them, and its keyboard settings can change them.",
-  "globalKeysHintMac": "These keys control Mixyun whichever window is in front, and while it runs they do nothing else. A letter is the key in its place on a US keyboard.",
+  "globalKeysHint": "These keys control MixYun whichever window is in front, and while it runs they do nothing else.",
+  "globalKeysHintLinux": "These keys control MixYun whichever window is in front, and while it runs they do nothing else. On Wayland your desktop asks you to confirm them, and its keyboard settings can change them.",
+  "globalKeysHintMac": "These keys control MixYun whichever window is in front, and while it runs they do nothing else. A letter is the key in its place on a US keyboard.",
   "globalKeysInUse": "If nothing happens, these keys are in use elsewhere.",
   "globalKeysNoGlobal": "{title} has no global shortcut now",
   "@globalKeysNoGlobal": {
@@ -2669,7 +2669,7 @@
       }
     }
   },
-  "globalKeysShowApp": "Show Mixyun",
+  "globalKeysShowApp": "Show MixYun",
   "handoverLeft": "Moved to {name}, and paused here, but for {count, plural, one {# track} other {# tracks}}, files of this computer it doesn't have{next, select, yes {: it plays from the next one} other {}}",
   "@handoverLeft": {
     "placeholders": {
@@ -2841,7 +2841,7 @@
   },
   "hiddenSpotifyPlaylist": "Spotify playlist",
   "@hiddenSpotifyPlaylist": {
-    "description": "Title of a Spotify playlist whose name Mixyun doesn't know."
+    "description": "Title of a Spotify playlist whose name MixYun doesn't know."
   },
   "hiddenWhyOthers": "Spotify shows apps the tracks of the playlists you own or collaborate on only: open this one on Spotify to play it.",
   "hiddenWhyOwn": "Spotify shows apps nothing of its own playlists, nor of those deleted or made private: open this one on Spotify to play it.",
@@ -2911,7 +2911,7 @@
   "homeEditSpotifyHidden": "Spotify shows apps the tracks of your own and shared playlists only",
   "homeEditSpotifyPlaylist": "A Spotify playlist",
   "homeEditYouTubePlaylist": "A YouTube Music playlist",
-  "homeFeaturedTracks": "Mixyun Picks",
+  "homeFeaturedTracks": "MixYun Picks",
   "homeFilterEverything": "Mixed",
   "homeFilterYours": "Yours",
   "homeJumpBack": "Jump back in",
@@ -2955,13 +2955,13 @@
       }
     }
   },
-  "keepOnTopDescription": "Mixyun's window stays above your other windows. The mini player stays on top either way.",
+  "keepOnTopDescription": "MixYun's window stays above your other windows. The mini player stays on top either way.",
   "keepOnTopMenu": "Keep on Top",
   "@keepOnTopMenu": {
     "description": "The item of the Window menu."
   },
   "keepOnTopTitle": "Keep on top",
-  "languageDescription": "The language Mixyun shows its words in. System takes the first of the computer's languages Mixyun has, else English.",
+  "languageDescription": "The language MixYun shows its words in. System takes the first of the computer's languages MixYun has, else English.",
   "languageSystem": "System",
   "languageTitle": "Language",
   "libraryAddToLibrary": "Add to library",
@@ -3245,7 +3245,7 @@
   "listenBrainzSettingsConnectAgain": "connect again",
   "listenBrainzSettingsConnectTitle": "Connect to ListenBrainz",
   "listenBrainzSettingsConnected": "Connected to ListenBrainz",
-  "listenBrainzSettingsDisconnectAskBody": "Mixyun forgets your token; your listens stay on {server}.{waiting, plural, =0 {} one { # listen not sent yet will be dropped.} other { # listens not sent yet will be dropped.}}",
+  "listenBrainzSettingsDisconnectAskBody": "MixYun forgets your token; your listens stay on {server}.{waiting, plural, =0 {} one { # listen not sent yet will be dropped.} other { # listens not sent yet will be dropped.}}",
   "@listenBrainzSettingsDisconnectAskBody": {
     "placeholders": {
       "server": {
@@ -3274,8 +3274,8 @@
       }
     }
   },
-  "listenBrainzSettingsForm": "Copy your user token from your ListenBrainz settings, or your own server's. Paste it here, and connect. User token. Server. Leave it empty for ListenBrainz itself. A ListenBrainz of your own takes its address, and Maloja its address followed by /apis/listenbrainz. Connect to ListenBrainz. Scrobble, scrobbling, listens. Self-hosted, Maloja. Sign in, log in. Mixyun keeps your token in your system's credential store, with the connection.",
-  "listenBrainzSettingsHint": "Mixyun keeps your token in your system's credential store, with the connection.",
+  "listenBrainzSettingsForm": "Copy your user token from your ListenBrainz settings, or your own server's. Paste it here, and connect. User token. Server. Leave it empty for ListenBrainz itself. A ListenBrainz of your own takes its address, and Maloja its address followed by /apis/listenbrainz. Connect to ListenBrainz. Scrobble, scrobbling, listens. Self-hosted, Maloja. Sign in, log in. MixYun keeps your token in your system's credential store, with the connection.",
+  "listenBrainzSettingsHint": "MixYun keeps your token in your system's credential store, with the connection.",
   "listenBrainzSettingsLoves": "A like loves the song on ListenBrainz, and an unlike takes the love back.",
   "listenBrainzSettingsLovesSwitch": "Send likes to ListenBrainz as loves",
   "listenBrainzSettingsLovesTitle": "Send likes as loves",
@@ -3323,7 +3323,7 @@
   "listenBrainzSettingsTokenPlaceholder": "36 letters, digits and dashes",
   "listenBrainzSettingsUserToken": "User token",
   "listenBrainzSettingsYourServer": "Your server",
-  "localTagsAboutAlbum": "What the {count, plural, one {# song} other {# songs}} of {name} share, which Mixyun writes into their files.",
+  "localTagsAboutAlbum": "What the {count, plural, one {# song} other {# songs}} of {name} share, which MixYun writes into their files.",
   "@localTagsAboutAlbum": {
     "placeholders": {
       "count": {
@@ -3334,7 +3334,7 @@
       }
     }
   },
-  "localTagsAboutSong": "The tags of {name}, which Mixyun writes into its file.",
+  "localTagsAboutSong": "The tags of {name}, which MixYun writes into its file.",
   "@localTagsAboutSong": {
     "placeholders": {
       "name": {
@@ -3403,7 +3403,7 @@
   "@localTagsMove": {
     "description": "Confirm button of Move to album. Lowercase."
   },
-  "localTagsMoveAbout": "Choose an album of this computer for {title}, or name a new one. Mixyun writes it into the song's file.",
+  "localTagsMoveAbout": "Choose an album of this computer for {title}, or name a new one. MixYun writes it into the song's file.",
   "@localTagsMoveAbout": {
     "placeholders": {
       "title": {
@@ -3895,8 +3895,8 @@
   },
   "lyricsSourceUnisonSent": "Gets the video ID, or the title, artists, album and length.",
   "lyricsSourceYouTubeMusicSent": "Gets the video ID of the track, or of its recording there.",
-  "lyricsSourcesAbout": "Mixyun asks the sources that are on, one at a time, from the top, until one has synced lyrics. Drag a source onto another to move it there, or press Alt+Up or Alt+Down on it.",
-  "lyricsSourcesAboutTouch": "Mixyun asks the sources that are on, one at a time, from the top, until one has synced lyrics. Drag a source onto another to move it there.",
+  "lyricsSourcesAbout": "MixYun asks the sources that are on, one at a time, from the top, until one has synced lyrics. Drag a source onto another to move it there, or press Alt+Up or Alt+Down on it.",
+  "lyricsSourcesAboutTouch": "MixYun asks the sources that are on, one at a time, from the top, until one has synced lyrics. Drag a source onto another to move it there.",
   "lyricsSourcesReset": "reset to default",
   "lyricsSourcesTitle": "Lyrics sources",
   "lyricsStageClose": "Close full-screen lyrics",
@@ -3922,11 +3922,11 @@
   "lyricsStyleGlow": "Glow",
   "lyricsStyleGlowAbout": "Round, bold letters with a soft glow on the words as they are sung. The other lines blur.",
   "lyricsStyleSimple": "Simple",
-  "lyricsStyleSimpleAbout": "Plain letters, as in the rest of Mixyun. No blur: the other lines only fade.",
+  "lyricsStyleSimpleAbout": "Plain letters, as in the rest of MixYun. No blur: the other lines only fade.",
   "lyricsStyleSpotlight": "Spotlight",
   "lyricsStyleSpotlightAbout": "Very big letters. Only the line sung is sharp: the others blur.",
   "lyricsSynced": "synced",
-  "lyricsTimeVideosDescription": "When a music video's lyrics are its song's, Mixyun finds where the song starts in the video, comparing the audio of the two from YouTube on this computer, and moves the lines there. Off, they keep the song's times, and show without them when the video is longer or shorter than the song.",
+  "lyricsTimeVideosDescription": "When a music video's lyrics are its song's, MixYun finds where the song starts in the video, comparing the audio of the two from YouTube on this computer, and moves the lines there. Off, they keep the song's times, and show without them when the video is longer or shorter than the song.",
   "lyricsTimeVideosTitle": "Time lyrics to music videos",
   "lyricsTimingDescription": "Moves the synced lyrics of every song earlier or later, for an output that sounds late, as Bluetooth headphones may. It adds to the timing above a song's lyrics.",
   "@lyricsTimingDescription": {
@@ -4058,7 +4058,7 @@
   },
   "marketplaceInstalling": "installing…",
   "marketplaceNothingHere": "Nothing here yet: be the first to share one.",
-  "marketplaceOlder": "made for an older Mixyun",
+  "marketplaceOlder": "made for an older MixYun",
   "marketplacePlugins": "plugins",
   "marketplaceRemove": "remove",
   "marketplaceRemoved": "Removed {name}",
@@ -4107,10 +4107,10 @@
       }
     }
   },
-  "memoryHeapAbout": "Saves where Mixyun's Go code holds memory now, as heap-<time>.pprof beside memory.log. The newest five are kept.",
+  "memoryHeapAbout": "Saves where MixYun's Go code holds memory now, as heap-<time>.pprof beside memory.log. The newest five are kept.",
   "memoryHeapTitle": "Heap profile",
   "memoryOpenLogs": "open logs folder",
-  "memoryRecordAbout": "Writes how Mixyun uses its memory to memory.log in the logs folder, once a minute, and saves a heap profile there once it passes 1 GB, for a report of a problem. They hold only how Mixyun uses its memory, nothing of your music or accounts. It's off again at the next start.",
+  "memoryRecordAbout": "Writes how MixYun uses its memory to memory.log in the logs folder, once a minute, and saves a heap profile there once it passes 1 GB, for a report of a problem. They hold only how MixYun uses its memory, nothing of your music or accounts. It's off again at the next start.",
   "memoryRecordTitle": "Record memory use",
   "memorySaveHeap": "save a heap profile",
   "memorySaved": "Saved {name} in the logs folder",
@@ -4194,7 +4194,7 @@
   "miniPanelLyricsEmpty": "Play a track to see its lyrics.",
   "miniPanelLyricsLooking": "Looking for the lyrics…",
   "miniPanelNoChapters": "No chapters.",
-  "miniPanelNoFailure": "No track failed to play since Mixyun started.",
+  "miniPanelNoFailure": "No track failed to play since MixYun started.",
   "miniPanelOnComputer": "On this computer",
   "miniPanelPlace": "{place} of {count}",
   "@miniPanelPlace": {
@@ -4223,12 +4223,12 @@
       }
     }
   },
-  "miniPanelSystemDevice": "Mixyun plays on the system's default device.",
+  "miniPanelSystemDevice": "MixYun plays on the system's default device.",
   "miniPanelWhy": "Why it couldn't play",
   "miniRowClose": "Close the mini player",
   "miniRowNothingPlaying": "Nothing playing",
-  "miniRowOpen": "Open Mixyun",
-  "miniRowPlaySomething": "play something in Mixyun",
+  "miniRowOpen": "Open MixYun",
+  "miniRowPlaySomething": "play something in MixYun",
   "miniSeekValue": "{at} of {total}",
   "@miniSeekValue": {
     "placeholders": {
@@ -4240,7 +4240,7 @@
       }
     }
   },
-  "miniWindowTitle": "Mixyun mini player",
+  "miniWindowTitle": "MixYun mini player",
   "mixCoverCancel": "cancel",
   "mixCoverChange": "Change cover…",
   "mixCoverChanged": "Changed the cover of {title}",
@@ -4338,7 +4338,7 @@
       }
     }
   },
-  "movingClipsOff": "Off: Mixyun keeps only the clip that plays.",
+  "movingClipsOff": "Off: MixYun keeps only the clip that plays.",
   "movingClipsSize": "Size of moving covers",
   "movingClipsTitle": "Moving covers kept",
   "movingClipsUnlimited": "Unlimited",
@@ -4355,18 +4355,18 @@
     }
   },
   "nativeCrashReport": "report it",
-  "nativeCrashTitle": "mixmusic quit unexpectedly",
+  "nativeCrashTitle": "mixyun quit unexpectedly",
   "notchDescription": "While a track is loaded, the black around the camera shows its cover, and bars that move with the music. Click it for the player and the lyrics, over any app and on every Space.",
   "notchPanelClosePlayer": "Close the player",
   "notchPanelInstrumental": "This track is instrumental.",
   "notchPanelLyricsLooking": "Looking for the lyrics…",
   "notchPanelNoTimed": "No timed lyrics.",
-  "notchPanelOpenMixMusic": "Open Mixyun",
+  "notchPanelOpenMixYun": "Open MixYun",
   "notchPanelOpenPlayer": "Open the player",
   "notchPanelPaused": "Paused",
   "notchPanelPlaying": "Playing",
-  "notchPanelShowPlays": "Show what plays in Mixyun",
-  "notchPanelWindowTitle": "Mixyun around the notch",
+  "notchPanelShowPlays": "Show what plays in MixYun",
+  "notchPanelWindowTitle": "MixYun around the notch",
   "notchTitle": "Player around the notch",
   "nowPlayingEmpty": "Play a track and it fills this page, with its lyrics.",
   "nowPlayingNothing": "Nothing playing",
@@ -4379,8 +4379,8 @@
   "nowPlayingVisualizerShow": "Show audio spectrum",
   "nowPlayingVisualizerWhere": "Cover positions appear on Now playing. The player bar works across pages.",
   "nowPlayingWaiting": "waiting for the network",
-  "onTopNoLonger": "Mixyun no longer stays on top",
-  "onTopStays": "Mixyun stays on top of other windows",
+  "onTopNoLonger": "MixYun no longer stays on top",
+  "onTopStays": "MixYun stays on top of other windows",
   "outputChoiceAsideCast": "Playing on {device}: the device is this computer's",
   "@outputChoiceAsideCast": {
     "description": "Why the output device can't play: a cast device is playing.",
@@ -4432,8 +4432,8 @@
   "@outputChoiceSystemDefault": {
     "description": "The choice of the system's default output device."
   },
-  "outputDescription": "The speakers or headphones Mixyun plays on. System default follows the device your system plays on; a device that's unplugged gives way to it until it's back.",
-  "outputDescriptionGone": "The speakers or headphones Mixyun plays on. System default follows the device your system plays on; a device that's unplugged gives way to it until it's back. {device} isn't connected now: the system's default plays.",
+  "outputDescription": "The speakers or headphones MixYun plays on. System default follows the device your system plays on; a device that's unplugged gives way to it until it's back.",
+  "outputDescriptionGone": "The speakers or headphones MixYun plays on. System default follows the device your system plays on; a device that's unplugged gives way to it until it's back. {device} isn't connected now: the system's default plays.",
   "@outputDescriptionGone": {
     "placeholders": {
       "device": {
@@ -4443,7 +4443,7 @@
   },
   "outputDevice": "Output device",
   "outputLookAgain": "Look for devices again",
-  "outputNativeRateDescription": "Switches the output device to the sample rate of the FLAC file that plays, where the device supports it, and back when Mixyun stops. Other apps on the device keep playing, converted by macOS. A change of rate between tracks leaves a short gap. The equalizer and the volume still change the sound: this isn't bit-perfect output.",
+  "outputNativeRateDescription": "Switches the output device to the sample rate of the FLAC file that plays, where the device supports it, and back when MixYun stops. Other apps on the device keep playing, converted by macOS. A change of rate between tracks leaves a short gap. The equalizer and the volume still change the sound: this isn't bit-perfect output.",
   "outputNativeRateTitle": "Play FLAC at its own sample rate",
   "overlayAbout": "Tells what plays, as a page for the browser source of OBS or another streaming program, and as data for an overlay of your own. It listens on this computer only, and takes no commands.",
   "overlayAddressProblem": "{error} Choose another port above.",
@@ -4589,17 +4589,17 @@
   "performanceLog": "Performance log",
   "performanceRecord": "Record slow frames",
   "performanceRecording": "Recording in this session.",
-  "performanceRestart": "Applies next time you open Mixyun.",
+  "performanceRestart": "Applies next time you open MixYun.",
   "performanceTitle": "Performance diagnostics",
   "phoneDrawerMarketplace": "Plugin marketplace",
   "phoneDrawerPlugins": "Sources and plugins",
   "phoneMusicAddSongs": "add songs",
   "@phoneMusicAddSongs": {
-    "description": "Button, lowercase as the other buttons, on iPhone and iPad: picks songs with the system's picker and copies them into Mixyun's folder."
+    "description": "Button, lowercase as the other buttons, on iPhone and iPad: picks songs with the system's picker and copies them into MixYun's folder."
   },
   "phoneMusicAdded": "{count, plural, one {Added # song} other {Added # songs}}",
   "@phoneMusicAdded": {
-    "description": "Notice once songs were copied into Mixyun's folder on an iPhone or iPad.",
+    "description": "Notice once songs were copied into MixYun's folder on an iPhone or iPad.",
     "placeholders": {
       "count": {
         "type": "int"
@@ -4608,17 +4608,17 @@
   },
   "phoneMusicAllow": "allow",
   "@phoneMusicAllow": {
-    "description": "Button, lowercase as the other buttons, on Android: shows Android's prompt to let Mixyun read the songs on the device."
+    "description": "Button, lowercase as the other buttons, on Android: shows Android's prompt to let MixYun read the songs on the device."
   },
-  "phoneMusicAllowText": "Let Mixyun read the songs in the Music folder of this device, and they play here, beside Spotify and YouTube Music. Nothing of them is uploaded.",
+  "phoneMusicAllowText": "Let MixYun read the songs in the Music folder of this device, and they play here, beside Spotify and YouTube Music. Nothing of them is uploaded.",
   "@phoneMusicAllowText": {
-    "description": "On Android, before the user let Mixyun read the songs on the device: under the title of Library › On this device, and in Settings › Storage."
+    "description": "On Android, before the user let MixYun read the songs on the device: under the title of Library › On this device, and in Settings › Storage."
   },
   "phoneMusicAndroidText": "The songs in the Music folder of this device play here: copy some there from a computer, or with another app. MP3, FLAC, WAV, M4A, Opus and Vorbis.",
   "@phoneMusicAndroidText": {
-    "description": "On Android, once Mixyun may read the songs: where they come from, under the title of an empty Library › On this device, and in Settings › Storage."
+    "description": "On Android, once MixYun may read the songs: where they come from, under the title of an empty Library › On this device, and in Settings › Storage."
   },
-  "phoneMusicDenied": "Android doesn't let Mixyun read the songs. Allow it in Android's Settings › Apps › Mixyun › Permissions.",
+  "phoneMusicDenied": "Android doesn't let MixYun read the songs. Allow it in Android's Settings › Apps › MixYun › Permissions.",
   "@phoneMusicDenied": {
     "description": "Notice on Android when the user turned down the permission to read the songs. The path is Android's own Settings app: use the names Android shows in the language."
   },
@@ -4626,7 +4626,7 @@
   "@phoneMusicEmptyTitle": {
     "description": "Title of Library › On this device on a phone or a tablet while it holds no song."
   },
-  "phoneMusicFilesText": "The songs in Mixyun's folder in the Files app play here: add some there, under On My iPhone or On My iPad, or here. MP3, FLAC, WAV, M4A, Opus and Vorbis.",
+  "phoneMusicFilesText": "The songs in MixYun's folder in the Files app play here: add some there, under On My iPhone or On My iPad, or here. MP3, FLAC, WAV, M4A, Opus and Vorbis.",
   "@phoneMusicFilesText": {
     "description": "On iPhone and iPad: where the songs come from, under the title of an empty Library › On this device, and in Settings › Storage. \"Files\", \"On My iPhone\" and \"On My iPad\" are the names Apple's Files app shows: use those it shows in the language."
   },
@@ -4660,11 +4660,11 @@
     }
   },
   "playbackErrorsGroup": "Recent playback errors",
-  "playbackErrorsNone": "No track failed to play since Mixyun started. The last few that do are listed here until Mixyun closes, with what was tried.",
+  "playbackErrorsNone": "No track failed to play since MixYun started. The last few that do are listed here until MixYun closes, with what was tried.",
   "playbackFinishSignIn": "Finish signing in in your browser",
-  "playbackFromSpotify": "In Mixyun, from Spotify",
-  "playbackFromYouTube": "In Mixyun, from YouTube Music",
-  "playbackFromYouTubeDesc": "Mixyun plays their recording on YouTube Music, with the equalizer, crossfade and visualizer. Works without Premium.",
+  "playbackFromSpotify": "In MixYun, from Spotify",
+  "playbackFromYouTube": "In MixYun, from YouTube Music",
+  "playbackFromYouTubeDesc": "MixYun plays their recording on YouTube Music, with the equalizer, crossfade and visualizer. Works without Premium.",
   "playbackHowSpotifyPlays": "How Spotify tracks play",
   "playbackLookAgain": "Look for devices again",
   "playbackLosslessConnect": "Lossless: the device plays it once it's on there, in up to 24-bit quality. It needs Spotify Premium, or Premium Platinum in the countries where Spotify sells Lite, Standard and Platinum plans. In the Spotify app, choose your profile picture › Settings and privacy › Media quality › Lossless (the desktop app 1.2.67 or later). For another Spotify device, in Spotify on your phone, tap the devices button while it plays, choose the device, then Change quality settings › Lossless.",
@@ -4684,15 +4684,15 @@
     "description": "Under the switch that streams at data saver's quality over mobile data."
   },
   "playbackSignInAgain": "sign in again",
-  "playbackSignInAgainBody": "You signed in before Mixyun played Spotify itself, which your sign-in doesn't allow yet. Until you sign in again, Spotify tracks play from YouTube Music.",
+  "playbackSignInAgainBody": "You signed in before MixYun played Spotify itself, which your sign-in doesn't allow yet. Until you sign in again, Spotify tracks play from YouTube Music.",
   "playbackSignInAgainTitle": "Sign in to Spotify again",
   "playbackSignInSpotify": "Sign in to Spotify in accounts to play your Spotify library.",
   "playbackSignInSpotifyLead": "Sign in to Spotify in ",
   "playbackSignInSpotifyTail": " to play your Spotify library.",
   "playbackSignedInSpotify": "Signed in to Spotify",
   "playbackSound": "Sound",
-  "playbackSpotifyHere": "Mixyun plays them itself, at Spotify's own quality, and shows among your Spotify devices. Needs Spotify Premium, and no Spotify app.",
-  "playbackSpotifyNoWebKit": "This computer's webview, WebKitGTK, can't play Spotify's protected audio, so Mixyun can't play Spotify itself.",
+  "playbackSpotifyHere": "MixYun plays them itself, at Spotify's own quality, and shows among your Spotify devices. Needs Spotify Premium, and no Spotify app.",
+  "playbackSpotifyNoWebKit": "This computer's webview, WebKitGTK, can't play Spotify's protected audio, so MixYun can't play Spotify itself.",
   "playbackSpotifyTracks": "Spotify tracks",
   "playbackWaitingBrowser": "waiting for the browser…",
   "playerDeviceActive": "{name} · active",
@@ -4853,7 +4853,7 @@
       }
     }
   },
-  "playlistReadCut": "Mixyun shows and plays the first {max} tracks of a {noun, select, mix {mix} playlist {playlist} other {list}}: this one has more.",
+  "playlistReadCut": "MixYun shows and plays the first {max} tracks of a {noun, select, mix {mix} playlist {playlist} other {list}}: this one has more.",
   "@playlistReadCut": {
     "placeholders": {
       "max": {
@@ -4864,7 +4864,7 @@
       }
     }
   },
-  "playlistReadCutOf": "This {noun, select, mix {mix} playlist {playlist} other {list}} has {count} tracks: Mixyun shows and plays its first {n}.",
+  "playlistReadCutOf": "This {noun, select, mix {mix} playlist {playlist} other {list}} has {count} tracks: MixYun shows and plays its first {n}.",
   "@playlistReadCutOf": {
     "placeholders": {
       "noun": {
@@ -4954,7 +4954,7 @@
       }
     }
   },
-  "playlistReadWaiting": "Spotify asked Mixyun to wait · {n}",
+  "playlistReadWaiting": "Spotify asked MixYun to wait · {n}",
   "@playlistReadWaiting": {
     "placeholders": {
       "n": {
@@ -4962,7 +4962,7 @@
       }
     }
   },
-  "playlistReadWaitingOf": "Spotify asked Mixyun to wait · {n} of {count}",
+  "playlistReadWaitingOf": "Spotify asked MixYun to wait · {n} of {count}",
   "@playlistReadWaitingOf": {
     "placeholders": {
       "n": {
@@ -4973,7 +4973,7 @@
       }
     }
   },
-  "playlistReadWaitingOfThen": "Spotify asked Mixyun to wait · {n} of {count} · {does, select, plays {plays} shuffles {shuffles} other {{does}}} once they're all here",
+  "playlistReadWaitingOfThen": "Spotify asked MixYun to wait · {n} of {count} · {does, select, plays {plays} shuffles {shuffles} other {{does}}} once they're all here",
   "@playlistReadWaitingOfThen": {
     "placeholders": {
       "n": {
@@ -4987,7 +4987,7 @@
       }
     }
   },
-  "playlistReadWaitingThen": "Spotify asked Mixyun to wait · {n} · {does, select, plays {plays} shuffles {shuffles} other {{does}}} once they're all here",
+  "playlistReadWaitingThen": "Spotify asked MixYun to wait · {n} · {does, select, plays {plays} shuffles {shuffles} other {{does}}} once they're all here",
   "@playlistReadWaitingThen": {
     "placeholders": {
       "n": {
@@ -5279,7 +5279,7 @@
   "@podcastsSettingsContent": {
     "description": "Split around the link to Settings › Content."
   },
-  "podcastsSpotifyOnlyLead": "Spotify's podcasts play only from Spotify: choose In Mixyun, from Spotify or On Spotify Connect in ",
+  "podcastsSpotifyOnlyLead": "Spotify's podcasts play only from Spotify: choose In MixYun, from Spotify or On Spotify Connect in ",
   "@podcastsSpotifyOnlyLead": {
     "description": "Split around the link to Settings › Content."
   },
@@ -5367,7 +5367,7 @@
       }
     }
   },
-  "recapFileName": "Mixyun {year, number, ::group-off}",
+  "recapFileName": "MixYun {year, number, ::group-off}",
   "@recapFileName": {
     "placeholders": {
       "year": {
@@ -5375,7 +5375,7 @@
       }
     }
   },
-  "recapFileNameStory": "Mixyun {year, number, ::group-off} story",
+  "recapFileNameStory": "MixYun {year, number, ::group-off} story",
   "@recapFileNameStory": {
     "placeholders": {
       "year": {
@@ -5479,7 +5479,7 @@
     }
   },
   "releasesNewFrom": "New from artists you follow",
-  "remoteAbout": "Other computers on this network with Mixyun can find this one, as “{name}”, pair with it by a code it shows, and control what it plays. What they send goes encrypted, between the two alone.",
+  "remoteAbout": "Other computers on this network with MixYun can find this one, as “{name}”, pair with it by a code it shows, and control what it plays. What they send goes encrypted, between the two alone.",
   "@remoteAbout": {
     "placeholders": {
       "name": {
@@ -5489,7 +5489,7 @@
   },
   "remoteBothWays": "Can control this computer; You control it from here",
   "remoteCanControl": "Can control this computer",
-  "remoteCodeAsks": "{name} asks to control Mixyun on this computer. To let it, type this code there:",
+  "remoteCodeAsks": "{name} asks to control MixYun on this computer. To let it, type this code there:",
   "@remoteCodeAsks": {
     "placeholders": {
       "name": {
@@ -5506,7 +5506,7 @@
       }
     }
   },
-  "remoteCodeMessage": "{name} asks to control Mixyun on this computer. To let it, type this code there: {code}",
+  "remoteCodeMessage": "{name} asks to control MixYun on this computer. To let it, type this code there: {code}",
   "@remoteCodeMessage": {
     "placeholders": {
       "name": {
@@ -5525,7 +5525,7 @@
       }
     }
   },
-  "remoteComputerItem": "{name} · Mixyun",
+  "remoteComputerItem": "{name} · MixYun",
   "@remoteComputerItem": {
     "placeholders": {
       "name": {
@@ -5552,7 +5552,7 @@
       }
     }
   },
-  "remotePageAway": "{name} isn't on the network now. It shows here while Mixyun runs there, with Settings › Desktop › Remote control on, on the same network as this computer.",
+  "remotePageAway": "{name} isn't on the network now. It shows here while MixYun runs there, with Settings › Desktop › Remote control on, on the same network as this computer.",
   "@remotePageAway": {
     "placeholders": {
       "name": {
@@ -5633,7 +5633,7 @@
       }
     }
   },
-  "remoteQueueOlder": "Mixyun on {name} is older: update it there to change its queue from here, and to move what plays here to it.",
+  "remoteQueueOlder": "MixYun on {name} is older: update it there to change its queue from here, and to move what plays here to it.",
   "@remoteQueueOlder": {
     "placeholders": {
       "name": {
@@ -6014,7 +6014,7 @@
   },
   "settingsFileApplied": "Applied settings.json",
   "settingsFileDidntRead": "settings.json didn't read",
-  "settingsFileGoesOn": "{problem} Mixyun goes on with the settings it had, and saves what you change here once the file reads again.",
+  "settingsFileGoesOn": "{problem} MixYun goes on with the settings it had, and saves what you change here once the file reads again.",
   "@settingsFileGoesOn": {
     "placeholders": {
       "problem": {
@@ -6022,7 +6022,7 @@
       }
     }
   },
-  "settingsFileKeeps": "{problem} Mixyun keeps the settings it had until you fix it.",
+  "settingsFileKeeps": "{problem} MixYun keeps the settings it had until you fix it.",
   "@settingsFileKeeps": {
     "placeholders": {
       "problem": {
@@ -6037,7 +6037,7 @@
   "settingsFileOpen": "open",
   "settingsFileOpenJSON": "open settings.json",
   "settingsFileShow": "show",
-  "settingsFileStarted": "{problem} Mixyun started with the settings of a new install, and kept your file as settings.json.broken.",
+  "settingsFileStarted": "{problem} MixYun started with the settings of a new install, and kept your file as settings.json.broken.",
   "@settingsFileStarted": {
     "placeholders": {
       "problem": {
@@ -6045,7 +6045,7 @@
       }
     }
   },
-  "settingsFileUnknown": "Mixyun doesn't know {names}: its next save drops {count, plural, one {it} other {them}}.",
+  "settingsFileUnknown": "MixYun doesn't know {names}: its next save drops {count, plural, one {it} other {them}}.",
   "@settingsFileUnknown": {
     "placeholders": {
       "names": {
@@ -6176,7 +6176,7 @@
   },
   "shellGoHome": "go home",
   "shellLost": "Lost",
-  "shellLostWhy": "This page isn't one of Mixyun's.",
+  "shellLostWhy": "This page isn't one of MixYun's.",
   "shellNothingHere": "Nothing lives here",
   "shellTitleHome": "Home",
   "shellTitleSearch": "Search",
@@ -6192,7 +6192,7 @@
   },
   "shelvesNewReleases": "New from artists you follow",
   "shelvesTopMonth": "Most played this month",
-  "shortListFirst": "Showing the first {got, number} {noun, select, albums {albums} artists {artists} playlists {playlists} podcasts {podcasts} songs {songs} other {items}}{cut, select, youtube {, as far as Mixyun reads a list} service {, the most {source} gives apps} other {}}",
+  "shortListFirst": "Showing the first {got, number} {noun, select, albums {albums} artists {artists} playlists {playlists} podcasts {podcasts} songs {songs} other {items}}{cut, select, youtube {, as far as MixYun reads a list} service {, the most {source} gives apps} other {}}",
   "@shortListFirst": {
     "placeholders": {
       "got": {
@@ -6217,7 +6217,7 @@
       }
     }
   },
-  "shortListShowing": "Showing {got, number} of {total, number} {noun, select, albums {albums} artists {artists} playlists {playlists} podcasts {podcasts} songs {songs} other {items}}{cut, select, youtube {, as far as Mixyun reads a list} service {, the most {source} gives apps} other {}}",
+  "shortListShowing": "Showing {got, number} of {total, number} {noun, select, albums {albums} artists {artists} playlists {playlists} podcasts {podcasts} songs {songs} other {items}}{cut, select, youtube {, as far as MixYun reads a list} service {, the most {source} gives apps} other {}}",
   "@shortListShowing": {
     "placeholders": {
       "got": {
@@ -6634,7 +6634,7 @@
   "syncPartPositions": "podcast progress",
   "syncPartQueue": "queue",
   "syncPartSettings": "settings",
-  "syncQueueAbout": "Carry on where you left off on another computer: the queue syncs as Mixyun quits and starts.",
+  "syncQueueAbout": "Carry on where you left off on another computer: the queue syncs as MixYun quits and starts.",
   "syncQueueTitle": "Sync the queue",
   "syncRepoLabel": "Repository",
   "syncRepoTitle": "Syncing with {repo}",
@@ -6737,7 +6737,7 @@
     }
   },
   "toolSettingsFindOne": "Find one",
-  "toolSettingsFound": "yt-dlp {version} at {path}{managed, select, yes {, Mixyun's own, which it keeps up to date} other {}}{bundled, select, yes {, which comes with Mixyun and updates with it} other {}}{outdated, select, yes {. {latest} is out.} other {}}",
+  "toolSettingsFound": "yt-dlp {version} at {path}{managed, select, yes {, MixYun's own, which it keeps up to date} other {}}{bundled, select, yes {, which comes with MixYun and updates with it} other {}}{outdated, select, yes {. {latest} is out.} other {}}",
   "@toolSettingsFound": {
     "placeholders": {
       "version": {
@@ -6782,14 +6782,14 @@
       }
     }
   },
-  "toolSettingsJSRuntimeNone": "yt-dlp needs Deno, Node.js, Bun or QuickJS to read most YouTube streams. Install one, and Mixyun finds it.",
+  "toolSettingsJSRuntimeNone": "yt-dlp needs Deno, Node.js, Bun or QuickJS to read most YouTube streams. Install one, and MixYun finds it.",
   "toolSettingsNotFound": "Not found. Some YouTube Music tracks play only with it.",
   "toolSettingsOwn": "Own yt-dlp",
-  "toolSettingsOwnFlatpak": "Use a yt-dlp of your own instead. The Flatpak sees only its own folders: put it in ~/.var/app/io.github.fzn0x.mixmusic.",
+  "toolSettingsOwnFlatpak": "Use a yt-dlp of your own instead. The Flatpak sees only its own folders: put it in ~/.var/app/io.github.mixyun.mixyun.",
   "toolSettingsOwnHelp": "Use a yt-dlp of your own, such as your package manager's, instead.",
   "toolSettingsOwnPath": "path to yt-dlp",
   "toolSettingsUpdate": "update yt-dlp",
-  "toolSettingsUseOurs": "use Mixyun's yt-dlp",
+  "toolSettingsUseOurs": "use MixYun's yt-dlp",
   "toolsHowInstalled": "the way you installed it",
   "@toolsHowInstalled": {
     "description": "How to update yt-dlp, when no command is known. Lowercase."
@@ -6819,7 +6819,7 @@
   "@toolsNotNow": {
     "description": "Button that dismisses the notice about an old yt-dlp. Lowercase."
   },
-  "toolsOutdatedMessage": "yt-dlp {version} finds the audio of the tracks YouTube won't give Mixyun itself, and {latest} is out. As YouTube changes, an old yt-dlp stops finding it. Update it {how}, or use Mixyun's own, which it keeps up to date.",
+  "toolsOutdatedMessage": "yt-dlp {version} finds the audio of the tracks YouTube won't give MixYun itself, and {latest} is out. As YouTube changes, an old yt-dlp stops finding it. Update it {how}, or use MixYun's own, which it keeps up to date.",
   "@toolsOutdatedMessage": {
     "placeholders": {
       "version": {
@@ -6972,7 +6972,7 @@
   },
   "trackInfoEngineDownload": "from its download",
   "trackInfoEngineFile": "from its file",
-  "trackInfoEngineLine": "In Mixyun's audio engine, {how}",
+  "trackInfoEngineLine": "In MixYun's audio engine, {how}",
   "@trackInfoEngineLine": {
     "placeholders": {
       "how": {
@@ -6992,7 +6992,7 @@
       }
     }
   },
-  "trackInfoEngineOpening": "Mixyun's audio engine is opening it…",
+  "trackInfoEngineOpening": "MixYun's audio engine is opening it…",
   "trackInfoEngineStreamed": "streamed",
   "trackInfoEngineSurround": "its 5.1 surround audio, {from}",
   "@trackInfoEngineSurround": {
@@ -7017,8 +7017,8 @@
   },
   "trackInfoFileSource": "A file on this computer",
   "trackInfoFormat": "Format",
-  "trackInfoFormatSpotify": "Play it to see its format, bitrate and the rest: Mixyun finds its recording on YouTube Music as it plays.",
-  "trackInfoFormatStream": "Play it to see its format, bitrate and the rest: Mixyun finds its stream as it plays.",
+  "trackInfoFormatSpotify": "Play it to see its format, bitrate and the rest: MixYun finds its recording on YouTube Music as it plays.",
+  "trackInfoFormatStream": "Play it to see its format, bitrate and the rest: MixYun finds its stream as it plays.",
   "trackInfoFound": "Found",
   "trackInfoHLSPacked": "HLS packed audio",
   "trackInfoLength": "Length",
@@ -7065,13 +7065,13 @@
   },
   "trackInfoMenuItem": "Track info",
   "trackInfoMono": "Mono",
-  "trackInfoNoMeasure": "Mixyun has no measure of it yet: it plays at its own level.",
+  "trackInfoNoMeasure": "MixYun has no measure of it yet: it plays at its own level.",
   "trackInfoOfflineCopy": "Offline copy",
   "trackInfoPlaying": "Playing",
   "trackInfoPlays": "Plays",
   "trackInfoPlaysAs": "Plays as",
   "trackInfoPlaysConnect": "On a Spotify Connect device",
-  "trackInfoPlaysSpotify": "In Spotify's own player, in Mixyun",
+  "trackInfoPlaysSpotify": "In Spotify's own player, in MixYun",
   "trackInfoProcessing": "Processing",
   "trackInfoProcessingDownmix": "mixed down to stereo",
   "trackInfoProcessingEqualizer": "the equalizer",
@@ -7086,7 +7086,7 @@
       }
     }
   },
-  "trackInfoProcessingLine": "In Mixyun: {list}",
+  "trackInfoProcessingLine": "In MixYun: {list}",
   "@trackInfoProcessingLine": {
     "placeholders": {
       "list": {
@@ -7120,7 +7120,7 @@
   "trackInfoQualityRegion": "Limited in your region",
   "trackInfoQualityReported": "Plugin quality",
   "trackInfoQualityRequested": "Requested quality",
-  "trackInfoQualitySpotify": "As your Spotify account and Spotify's settings choose: Spotify tells Mixyun nothing of its audio.",
+  "trackInfoQualitySpotify": "As your Spotify account and Spotify's settings choose: Spotify tells MixYun nothing of its audio.",
   "trackInfoQualityStandard": "Standard",
   "trackInfoQualityUnavailable": "Higher quality unavailable for this recording",
   "trackInfoReading": "Reading what it holds…",
@@ -7234,8 +7234,8 @@
   "trackSelectDownloadLabel": "Download the selected tracks",
   "trackSelectItem": "Select",
   "trackSelectLocal": "local likes",
-  "trackSelectLocalAdd": "Add to Mixyun likes",
-  "trackSelectLocalAddConfirm": "Save {count, plural, one {# selected track} other {# selected tracks}} in Mixyun? Existing likes keep their order. This clears dislikes for these tracks and leaves your music services unchanged.",
+  "trackSelectLocalAdd": "Add to MixYun likes",
+  "trackSelectLocalAddConfirm": "Save {count, plural, one {# selected track} other {# selected tracks}} in MixYun? Existing likes keep their order. This clears dislikes for these tracks and leaves your music services unchanged.",
   "@trackSelectLocalAddConfirm": {
     "placeholders": {
       "count": {
@@ -7243,7 +7243,7 @@
       }
     }
   },
-  "trackSelectLocalAdded": "Added {count, plural, one {# track} other {# tracks}} to Mixyun likes",
+  "trackSelectLocalAdded": "Added {count, plural, one {# track} other {# tracks}} to MixYun likes",
   "@trackSelectLocalAdded": {
     "placeholders": {
       "count": {
@@ -7252,8 +7252,8 @@
     }
   },
   "trackSelectLocalExpired": "The source or page changed. Select the tracks again.",
-  "trackSelectLocalRemove": "Remove from Mixyun likes",
-  "trackSelectLocalRemoveConfirm": "Remove {count, plural, one {# selected track} other {# selected tracks}} from Mixyun likes? Songs liked on other services will still appear in Library.",
+  "trackSelectLocalRemove": "Remove from MixYun likes",
+  "trackSelectLocalRemoveConfirm": "Remove {count, plural, one {# selected track} other {# selected tracks}} from MixYun likes? Songs liked on other services will still appear in Library.",
   "@trackSelectLocalRemoveConfirm": {
     "placeholders": {
       "count": {
@@ -7261,7 +7261,7 @@
       }
     }
   },
-  "trackSelectLocalRemoved": "Removed {count, plural, one {# track} other {# tracks}} from Mixyun likes",
+  "trackSelectLocalRemoved": "Removed {count, plural, one {# track} other {# tracks}} from MixYun likes",
   "@trackSelectLocalRemoved": {
     "placeholders": {
       "count": {
@@ -7380,7 +7380,7 @@
       }
     }
   },
-  "updateOfferInstalled": "Mixyun {version} is installed. It runs once Mixyun restarts.",
+  "updateOfferInstalled": "MixYun {version} is installed. It runs once MixYun restarts.",
   "@updateOfferInstalled": {
     "placeholders": {
       "version": {
@@ -7390,7 +7390,7 @@
   },
   "updateOfferLater": "later",
   "updateOfferSkip": "skip this version",
-  "updateOfferTitle": "mixmusic {version} is out",
+  "updateOfferTitle": "mixyun {version} is out",
   "@updateOfferTitle": {
     "placeholders": {
       "version": {
@@ -7462,7 +7462,7 @@
       }
     }
   },
-  "updatesInstalledTitle": "Mixyun {version} is installed",
+  "updatesInstalledTitle": "MixYun {version} is installed",
   "@updatesInstalledTitle": {
     "placeholders": {
       "version": {
@@ -7485,7 +7485,7 @@
     "description": "Shown when a copy that normally updates itself finds a newer release with no update manifest for this platform and no direct download file, or if installing it fails because the manifest is missing."
   },
   "updatesOffers": " A new version offers its download.",
-  "updatesOut": "Mixyun {version} is out",
+  "updatesOut": "MixYun {version} is out",
   "@updatesOut": {
     "placeholders": {
       "version": {
@@ -7556,7 +7556,7 @@
       }
     }
   },
-  "updatesReplaceOther": "Mixyun can't write where it is installed, so it can't replace itself: run {file}. Your library and settings stay.",
+  "updatesReplaceOther": "MixYun can't write where it is installed, so it can't replace itself: run {file}. Your library and settings stay.",
   "@updatesReplaceOther": {
     "placeholders": {
       "file": {
@@ -7573,7 +7573,7 @@
       }
     }
   },
-  "updatesRestartHint": "It runs once Mixyun restarts.",
+  "updatesRestartHint": "It runs once MixYun restarts.",
   "updatesRestartNow": "restart now",
   "updatesWhatsNew": "what's new",
   "versionsCount": "{count, plural, one {# version} other {# versions}}",
@@ -7628,15 +7628,15 @@
     }
   },
   "welcomeSync": "Connect the same GitHub repository or WebDAV folder to bring your library and settings from another computer. Choose Next to skip sync.",
-  "welcomeTitle": "Welcome to Mixyun",
+  "welcomeTitle": "Welcome to MixYun",
   "widgetsLoading": "Loading",
   "widgetsTryAgain": "try again",
-  "youtubeBrowserAbout": "Mixyun opens the browser with a new, empty profile of its own, at YouTube Music's sign-in. Sign in there as in any browser: Mixyun then takes the session, closes the browser and deletes the profile. Your own profiles stay as they are.",
+  "youtubeBrowserAbout": "MixYun opens the browser with a new, empty profile of its own, at YouTube Music's sign-in. Sign in there as in any browser: MixYun then takes the session, closes the browser and deletes the profile. Your own profiles stay as they are.",
   "youtubeBrowserChoose": "Browser to sign in with",
-  "youtubeBrowserDidntSignIn": "Mixyun didn't sign in to YouTube Music",
-  "youtubeBrowserForm": "Mixyun opens the browser with a new, empty profile of its own, at YouTube Music's sign-in. Sign in there as in any browser: Mixyun then takes the session, closes the browser and deletes the profile. Your own profiles stay as they are. Mixyun signs in through Firefox or Zen, and found neither. Google refuses a sign-in in Chrome, Edge and the others made from Chromium when Mixyun opens them. Closing the browser, or cancel, ends the sign-in, as do 10 minutes without one. Mixyun reads the new profile alone, never yours, and keeps the session encrypted on this computer. Sign in with. Log in. Temporary profile. Google refuses.",
-  "youtubeBrowserHint": "Closing the browser, or cancel, ends the sign-in, as do 10 minutes without one. Mixyun reads the new profile alone, never yours, and keeps the session encrypted on this computer.",
-  "youtubeBrowserNone": "Mixyun signs in through Firefox or Zen, and found neither. Google refuses a sign-in in Chrome, Edge and the others made from Chromium when Mixyun opens them.",
+  "youtubeBrowserDidntSignIn": "MixYun didn't sign in to YouTube Music",
+  "youtubeBrowserForm": "MixYun opens the browser with a new, empty profile of its own, at YouTube Music's sign-in. Sign in there as in any browser: MixYun then takes the session, closes the browser and deletes the profile. Your own profiles stay as they are. MixYun signs in through Firefox or Zen, and found neither. Google refuses a sign-in in Chrome, Edge and the others made from Chromium when MixYun opens them. Closing the browser, or cancel, ends the sign-in, as do 10 minutes without one. MixYun reads the new profile alone, never yours, and keeps the session encrypted on this computer. Sign in with. Log in. Temporary profile. Google refuses.",
+  "youtubeBrowserHint": "Closing the browser, or cancel, ends the sign-in, as do 10 minutes without one. MixYun reads the new profile alone, never yours, and keeps the session encrypted on this computer.",
+  "youtubeBrowserNone": "MixYun signs in through Firefox or Zen, and found neither. Google refuses a sign-in in Chrome, Edge and the others made from Chromium when MixYun opens them.",
   "youtubeBrowserSignInNotice": "Sign in to YouTube Music in {browser}",
   "@youtubeBrowserSignInNotice": {
     "placeholders": {

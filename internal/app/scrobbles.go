@@ -13,9 +13,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/fzn0x/mixmusic/internal/media"
-	"github.com/fzn0x/mixmusic/internal/scrobble"
-	"github.com/fzn0x/mixmusic/internal/store"
+	"github.com/mixyun/mixyun/internal/media"
+	"github.com/mixyun/mixyun/internal/scrobble"
+	"github.com/mixyun/mixyun/internal/store"
 )
 
 // scrobbling is a scrobbling service's connection: its scrobbler, the
@@ -108,7 +108,7 @@ func queueSaver(file string) func([]scrobble.Play) {
 			err = store.WriteFile(file, data)
 		}
 		if err != nil {
-			log.Printf("mixmusic: keeping the scrobbles to send: %v", err)
+			log.Printf("mixyun: keeping the scrobbles to send: %v", err)
 		}
 	}
 }
@@ -211,7 +211,7 @@ func (a *App) scrobblesSent(sc *scrobbling, err error) {
 			notify()
 		}
 	case scrobble.IsRejected(err):
-		log.Printf("mixmusic: %s refused a scrobble: %v", sc.service, err)
+		log.Printf("mixyun: %s refused a scrobble: %v", sc.service, err)
 	}
 	sc.waits.fail(refused || err != nil && !scrobble.IsRejected(err))
 	a.tellWaiting(sc)
@@ -225,10 +225,10 @@ func (a *App) tellWaiting(sc *scrobbling) {
 	}
 }
 
-// userAgent is how MixMusic introduces itself to the services it asks of
+// userAgent is how MixYun introduces itself to the services it asks of
 // lyrics, parts to skip or scrobbles: with its version and its address.
 func (a *App) userAgent() string {
-	return "Mixyun/" + a.opts.Version + " (https://github.com/fzn0x/mixmusic)"
+	return "MixYun/" + a.opts.Version + " (https://github.com/mixyun/mixyun)"
 }
 
 // stopScrobbling stops the scrobblers' sends, as the app closes.

@@ -106,7 +106,7 @@ func (k *keeper) serve(conn net.PacketConn) *served {
 	go func() {
 		defer close(s.ended)
 		if err := k.r.Serve(heard{conn, s.read}); err != nil {
-			log.Printf("mixmusic: answering mDNS: %v", err)
+			log.Printf("mixyun: answering mDNS: %v", err)
 		}
 	}()
 	return s
@@ -157,7 +157,7 @@ func (k *keeper) renew(failed int) int {
 		fresh.close()
 		return failed + 1
 	}
-	log.Printf("mixmusic: mDNS answers on a new socket: the last one stopped hearing the network")
+	log.Printf("mixyun: mDNS answers on a new socket: the last one stopped hearing the network")
 	k.cur.close()
 	k.cur = fresh
 	return 0

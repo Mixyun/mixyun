@@ -14,11 +14,11 @@ import (
 // TestStreamDevices lists the system's output devices, then plays half a
 // second of silence on the default one, by its ID, and on a device that
 // isn't there, which plays on the default device and says so. It opens the
-// device, so it runs only with MIXMUSIC_AUDIO=1, as CI's runners have one
+// device, so it runs only with MIXYUN_AUDIO=1, as CI's runners have one
 // each: a PulseAudio null sink, and BlackHole.
 func TestStreamDevices(t *testing.T) {
-	if os.Getenv("MIXMUSIC_AUDIO") != "1" {
-		t.Skip("MIXMUSIC_AUDIO=1 runs the tests that open the audio device")
+	if os.Getenv("MIXYUN_AUDIO") != "1" {
+		t.Skip("MIXYUN_AUDIO=1 runs the tests that open the audio device")
 	}
 	devices, err := Devices()
 	if errors.Is(err, ErrNoDevice) || errors.Is(err, ErrUnsupported) {
@@ -53,7 +53,7 @@ func TestStreamDevices(t *testing.T) {
 		}
 	}
 	t.Run("the default device", func(t *testing.T) { testStreamOn(t, chosen.ID, false) })
-	t.Run("a device that isn't there", func(t *testing.T) { testStreamOn(t, "mixmusic-test-no-such-device", true) })
+	t.Run("a device that isn't there", func(t *testing.T) { testStreamOn(t, "mixyun-test-no-such-device", true) })
 }
 
 // testStreamOn plays half a second of silence on the device id, which

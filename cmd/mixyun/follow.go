@@ -1,7 +1,7 @@
 package main
 
 // Following artists: on their service where the user signed in, else in
-// MixMusic's own library, from the artist's page, its More menu and the
+// MixYun's own library, from the artist's page, its More menu and the
 // menus of artists' tiles; and Library › Artists, which lists them.
 
 import (
@@ -12,8 +12,8 @@ import (
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
-	"github.com/fzn0x/mixmusic/internal/media"
-	"github.com/fzn0x/mixmusic/locales"
+	"github.com/mixyun/mixyun/internal/media"
+	"github.com/mixyun/mixyun/locales"
 )
 
 // followOnService follows an artist on their service, or stops; tests
@@ -23,14 +23,14 @@ var followOnService = func(s *shell, ctx context.Context, id string, on bool) er
 }
 
 // followsArtist reports whether the user follows the artist a: in
-// MixMusic, or on their service (followsOn).
+// MixYun, or on their service (followsOn).
 func (s *shell) followsArtist(a media.Artist) bool {
 	return s.svc.Collection.FollowsArtist(a.ID) || s.followsOn(a)
 }
 
-// sourceSyncsLibrary reports whether Mixyun follows artists (and saves albums
+// sourceSyncsLibrary reports whether MixYun follows artists (and saves albums
 // or playlists) on source itself when the user is signed in there. Other
-// services (such as Navidrome and plugins) follow artists in Mixyun's own
+// services (such as Navidrome and plugins) follow artists in MixYun's own
 // library.
 func sourceSyncsLibrary(source media.Source) bool {
 	return source == media.SourceYouTube || source == media.SourceSpotify
@@ -51,7 +51,7 @@ func (s *shell) followsOn(a media.Artist) bool {
 }
 
 // followArtist follows the artist a, or stops. Signed in to their service,
-// the user follows them there; signed out, in MixMusic, which never
+// the user follows them there; signed out, in MixYun, which never
 // follows them on the service on its own, even once the user signs in.
 // Stopping stops in both, where the user follows them. The page of a
 // says so at once, and goes back if the service refuses.
@@ -70,7 +70,7 @@ func (s *shell) followArtist(a media.Artist, on bool) {
 		s.releasesFollowed(a, on)
 		if !there {
 			if on {
-				s.pushNote(notice(locales.FollowInMixMusic(a.Name)))
+				s.pushNote(notice(locales.FollowInMixYun(a.Name)))
 			} else {
 				s.pushNote(notice(locales.FollowNoLonger(a.Name)))
 			}
@@ -154,8 +154,8 @@ func (s *shell) followItem(m *ui.Menu, a media.Artist) {
 }
 
 // artistLibrary is Library › Artists: the new releases of the artists the
-// user follows, then the artists they follow in MixMusic, then those they
-// follow on each service they signed in to, past those of MixMusic.
+// user follows, then the artists they follow in MixYun, then those they
+// follow on each service they signed in to, past those of MixYun.
 func (s *shell) artistLibrary() {
 	k := &s.lk
 	col := s.svc.Collection
@@ -176,7 +176,7 @@ func (s *shell) artistLibrary() {
 	}
 	s.releasesShelf("library-releases", "")
 	if len(here) > 0 {
-		s.sectionTitle(locales.FollowedInMixMusic())
+		s.sectionTitle(locales.FollowedInMixYun())
 		ui.Column().Style(style.Margin(0, 0, 48)).Children(func() {
 			s.tileWrap(func() {
 				for i, a := range here {
@@ -202,7 +202,7 @@ type serviceArtists struct {
 }
 
 // serviceArtistShelf is a shelf of the artists followed on a service,
-// past those followed in MixMusic, which show above. A list that came in
+// past those followed in MixYun, which show above. A list that came in
 // part shows what came, and says how much, with Try again. It returns how
 // many it shows.
 func (s *shell) serviceArtistShelf(sv serviceArtists) int {

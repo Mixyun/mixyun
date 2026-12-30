@@ -9,8 +9,8 @@ import (
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
-	"github.com/fzn0x/mixmusic/internal/app"
-	"github.com/fzn0x/mixmusic/locales"
+	"github.com/mixyun/mixyun/internal/app"
+	"github.com/mixyun/mixyun/locales"
 )
 
 func init() { addSettings("desktop", 10, (*shell).desktopSettings) }
@@ -52,7 +52,7 @@ func (s *shell) desktopSettings() {
 				})
 				in.Placeholder(locales.DesktopSettingsDiscordPlaceholder())
 				in.Element.Style(style.Width(260)).Label(locales.DesktopSettingsDiscordAppID())
-			}, "Discord shows the name of Mixyun's application. To show another, create one in the developer portal and paste its application ID.")
+			}, "Discord shows the name of MixYun's application. To show another, create one in the developer portal and paste its application ID.")
 		})
 		s.settingsOf(desktopRows)
 	})
@@ -60,7 +60,7 @@ func (s *shell) desktopSettings() {
 
 func init() { addSettings("general", 20, (*shell).startSettings) }
 
-// startSettings are how Mixyun starts and closes: at login, and to the
+// startSettings are how MixYun starts and closes: at login, and to the
 // tray.
 func (s *shell) startSettings() {
 	if onPhone {
@@ -426,7 +426,7 @@ func buildName(kind string) (name string, ok bool) {
 
 // releaseRow tells whether a newer version is out, and installs it, or
 // offers its download where this copy can't replace itself; once one is
-// installed, it restarts MixMusic.
+// installed, it restarts MixYun.
 func (s *shell) releaseRow(u app.UpdateStatus) {
 	// An iPhone's copy, built from the source, has no release (#906).
 	if u.Kind == "ios" {
@@ -580,7 +580,7 @@ func canInstallRelease(u app.UpdateStatus, rel app.Release) bool {
 	return u.Enabled && rel.Installable
 }
 
-// replaceHint tells how to install rel when Mixyun cannot update itself to
+// replaceHint tells how to install rel when MixYun cannot update itself to
 // it: either because this copy cannot replace itself, or because the
 // release has no update manifest for this platform.
 func replaceHint(u app.UpdateStatus, rel app.Release) string {

@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fzn0x/mixmusic/internal/media"
+	"github.com/mixyun/mixyun/internal/media"
 )
 
 // TestLongPlaylistSaysItWaits has the page say that the service asked for
@@ -28,7 +28,7 @@ func TestLongPlaylistSaysItWaits(t *testing.T) {
 	r, _ := s.loads[key+" read"].(*playlistRead)
 	waitFor(t, s, func() bool { return r.waiting })
 	tt.Frame()
-	if !tt.HasText("Spotify asked Mixyun to wait · 2 of 6") || tt.HasText("Loading tracks · 2 of 6") {
+	if !tt.HasText("Spotify asked MixYun to wait · 2 of 6") || tt.HasText("Loading tracks · 2 of 6") {
 		t.Fatalf("the page shows %q", tt.Texts())
 	}
 	delete(s.loads, key+" read")

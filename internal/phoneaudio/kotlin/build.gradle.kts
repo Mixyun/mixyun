@@ -8,7 +8,7 @@ plugins {
 }
 
 android {
-    namespace = "com.github.fzn0x.mixmusic.internal.phoneaudio"
+    namespace = "com.github.mixyun.mixyun.internal.phoneaudio"
 }
 
 dependencies {

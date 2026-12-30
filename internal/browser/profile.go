@@ -8,7 +8,7 @@ import (
 
 // profilePrefix begins the names of the folders of the profiles made for
 // a sign-in.
-const profilePrefix = "mixmusic-signin-"
+const profilePrefix = "mixyun-signin-"
 
 // home is the user's home folder. It is a variable for tests.
 var home = os.UserHomeDir
@@ -51,7 +51,7 @@ func removeProfile(dir string) {
 	}
 }
 
-// RemoveLeftovers deletes the profiles a MixMusic that stopped while the
+// RemoveLeftovers deletes the profiles a MixYun that stopped while the
 // user signed in left: in the temporary folder, and in the snaps' folders.
 func RemoveLeftovers() {
 	globs := []string{filepath.Join(os.TempDir(), profilePrefix+"*")}

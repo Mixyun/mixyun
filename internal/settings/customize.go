@@ -3,7 +3,7 @@ package settings
 import (
 	"slices"
 
-	"github.com/fzn0x/mixmusic/internal/media"
+	"github.com/mixyun/mixyun/internal/media"
 )
 
 // Native provider keys shared by plugin manifests and media IDs.

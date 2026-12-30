@@ -116,7 +116,7 @@ for name, anchor, stage in [
 patch(
     "cmd/mixyun/main.go",
     "if !mygo.App.RequestSingleInstanceLock() {",
-    'mygo.App.SetName("Mixyun A1 " + os.Getenv("A1_MODE"))\n\tif !mygo.App.RequestSingleInstanceLock() {',
+    'mygo.App.SetName("MixYun A1 " + os.Getenv("A1_MODE"))\n\tif !mygo.App.RequestSingleInstanceLock() {',
 )
 patch(
     "cmd/mixyun/native.go",
@@ -236,12 +236,12 @@ def launch(mode, profile):
     output = profile / (mode + ".log")
     env = dict(
         os.environ,
-        MIXMUSIC_DATA_DIR=str(profile),
+        MIXYUN_DATA_DIR=str(profile),
         A1_MODE=mode,
         A1_MUSIC=str(music),
         A1_LOG=str(output),
     )
-    env.pop("MIXMUSIC_SILENT", None)
+    env.pop("MIXYUN_SILENT", None)
     env["A1_START"] = str(time.time_ns())
     process = subprocess.Popen(
         [binary], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL

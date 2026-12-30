@@ -15,13 +15,13 @@ import (
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 
-	"github.com/fzn0x/mixmusic/internal/app"
-	"github.com/fzn0x/mixmusic/internal/media"
-	"github.com/fzn0x/mixmusic/internal/player"
-	"github.com/fzn0x/mixmusic/internal/settings"
-	"github.com/fzn0x/mixmusic/internal/tools"
-	"github.com/fzn0x/mixmusic/locales"
-	"github.com/fzn0x/mixmusic/lyrics"
+	"github.com/mixyun/mixyun/internal/app"
+	"github.com/mixyun/mixyun/internal/media"
+	"github.com/mixyun/mixyun/internal/player"
+	"github.com/mixyun/mixyun/internal/settings"
+	"github.com/mixyun/mixyun/internal/tools"
+	"github.com/mixyun/mixyun/locales"
+	"github.com/mixyun/mixyun/lyrics"
 )
 
 // tester is a window of the shell, without one.
@@ -280,16 +280,16 @@ func TestAlbumPlayPastAI(t *testing.T) {
 // it or download what replaces it, and what's new.
 func TestUpdateOffer(t *testing.T) {
 	s := newTestShell(t)
-	s.setOffer(&app.Release{Version: "9.9.9", Newer: true, Page: "https://github.com/fzn0x/mixmusic/releases/tag/v9.9.9",
-		Download: "https://github.com/fzn0x/mixmusic/releases/download/v9.9.9/mixmusic-9.9.9-linux-amd64.deb",
-		File:     "mixmusic-9.9.9-linux-amd64.deb"})
+	s.setOffer(&app.Release{Version: "9.9.9", Newer: true, Page: "https://github.com/mixyun/mixyun/releases/tag/v9.9.9",
+		Download: "https://github.com/mixyun/mixyun/releases/download/v9.9.9/mixyun-9.9.9-linux-amd64.deb",
+		File:     "mixyun-9.9.9-linux-amd64.deb"})
 	tt := tester(t, s)
 	u := s.svc.System.Updates()
 	act := downloadLabel(u.Kind)
 	if canInstallRelease(u, *s.offer) {
 		act = "install 9.9.9"
 	}
-	for _, text := range []string{"mixmusic 9.9.9 is out", "what's new", "later", "skip this version", act} {
+	for _, text := range []string{"mixyun 9.9.9 is out", "what's new", "later", "skip this version", act} {
 		if !tt.HasText(text) {
 			t.Errorf("the offer doesn't show %q: %q", text, tt.Texts())
 		}
@@ -343,7 +343,7 @@ func TestToolsInFlatpak(t *testing.T) {
 	if got := jsRuntimeHelp(node, true); !strings.HasPrefix(got, "node v24.22.2 · ") {
 		t.Errorf("in a Flatpak, with its Node.js: %q", got)
 	}
-	if got := ownYTDLPHelp(true); !strings.Contains(got, "~/.var/app/io.github.fzn0x.mixmusic") {
+	if got := ownYTDLPHelp(true); !strings.Contains(got, "~/.var/app/io.github.mixyun.mixyun") {
 		t.Errorf("in a Flatpak, Own yt-dlp says %q", got)
 	}
 	if got := ownYTDLPHelp(false); strings.Contains(got, "Flatpak") {
@@ -1397,7 +1397,7 @@ func TestSearchBox(t *testing.T) {
 }
 
 // TestSettingsKeep shows the settings without changing them: Spotify
-// tracks played inside MixMusic, which the native interface's choices
+// tracks played inside MixYun, which the native interface's choices
 // don't name, stay so.
 func TestSettingsKeep(t *testing.T) {
 	s := newTestShell(t)
@@ -1631,9 +1631,9 @@ func TestShortcutName(t *testing.T) {
 func TestAboutRelease(t *testing.T) {
 	s := newTestShell(t)
 	s.loads["release"] = &loaded[app.Release]{done: true, value: app.Release{Version: "9.9.9", Newer: true, Date: "2026-10-12T09:00:00Z",
-		Page:     "https://github.com/fzn0x/mixmusic/releases/tag/v9.9.9",
-		Download: "https://github.com/fzn0x/mixmusic/releases/download/v9.9.9/mixmusic-9.9.9-linux-amd64.deb",
-		File:     "mixmusic-9.9.9-linux-amd64.deb"}}
+		Page:     "https://github.com/mixyun/mixyun/releases/tag/v9.9.9",
+		Download: "https://github.com/mixyun/mixyun/releases/download/v9.9.9/mixyun-9.9.9-linux-amd64.deb",
+		File:     "mixyun-9.9.9-linux-amd64.deb"}}
 	tt := testerOf(t, s, 1280, 2400)
 	show(s, tt, "/settings/about")
 	u := s.svc.System.Updates()
@@ -1641,7 +1641,7 @@ func TestAboutRelease(t *testing.T) {
 	if canInstallRelease(u, s.loads["release"].(*loaded[app.Release]).value) {
 		act = "install 9.9.9"
 	}
-	for _, text := range []string{"Mixyun 9.9.9 is out", "Out since 12 Oct 2026.", "what's new", "check again", act, "contribute"} {
+	for _, text := range []string{"MixYun 9.9.9 is out", "Out since 12 Oct 2026.", "what's new", "check again", act, "contribute"} {
 		if !tt.HasText(text) {
 			t.Errorf("About doesn't show %q: %q", text, tt.Texts())
 		}

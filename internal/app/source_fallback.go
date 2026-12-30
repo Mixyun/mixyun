@@ -4,8 +4,8 @@ import (
 	"context"
 	"strings"
 
-	"github.com/fzn0x/mixmusic/internal/core/catalog"
-	"github.com/fzn0x/mixmusic/internal/media"
+	"github.com/mixyun/mixyun/internal/core/catalog"
+	"github.com/mixyun/mixyun/internal/media"
 )
 
 // FallbackTracks checks local indexes before querying online services. Private

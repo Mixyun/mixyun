@@ -1,14 +1,14 @@
 package main
 
 // Settings › Desktop › Remote control (#353): whether the other computers
-// with MixMusic on the network may find this one, pair with it and
+// with MixYun on the network may find this one, pair with it and
 // control it, and the computers paired, each with Remove.
 
 import (
 	"github.com/egoist/mygo/ui"
 
-	"github.com/fzn0x/mixmusic/internal/app"
-	"github.com/fzn0x/mixmusic/locales"
+	"github.com/mixyun/mixyun/internal/app"
+	"github.com/mixyun/mixyun/locales"
 )
 
 func init() { addSettings("desktop", 15, (*shell).remoteSettings) }
@@ -115,7 +115,7 @@ func (s *shell) setRemote(on bool) {
 		err := s.a.Remote().SetOn(on)
 		s.update(func() {
 			s.remote.turning = nil
-			// Listening, MixMusic may have been let in or kept out, by
+			// Listening, MixYun may have been let in or kept out, by
 			// Windows Firewall's question: it's read again.
 			s.firewall.reread()
 			if err != nil {

@@ -1,8 +1,8 @@
 # Data
 
-Everything lives in the user's data folder (`%AppData%\Mixyun` on
-Windows, `~/Library/Application Support/Mixyun` on macOS,
-`~/.config/Mixyun` on Linux — defined in `internal/core/paths`): `settings.json`, `library.json`,
+Everything lives in the user's data folder (`%AppData%\MixYun` on
+Windows, `~/Library/Application Support/MixYun` on macOS,
+`~/.config/MixYun` on Linux — defined in `internal/core/paths`): `settings.json`, `library.json`,
 `roam.json` (local Roam mode and taste profile, excluded from sync and backups),
 `plays.jsonl` (every play, for the stats, [library.md](library.md)),
 `mix-covers/` (the covers the user chose for mixes),
@@ -22,11 +22,11 @@ Linux without a Secret Service, the secrets and the session are in plain
 files only the user can read (`spotify-token.json`, `lastfm.json`,
 `youtube-session.json`). `secretStore` (`internal/app/secrets.go`) moves a
 secret found in a file into the credential store once it can keep it.
-`settings.json` may be edited while Mixyun runs: `App.watchSettings`
+`settings.json` may be edited while MixYun runs: `App.watchSettings`
 watches it (`mygo.WatchFiles`, or a look every two seconds where it can't),
 and `App.ReloadSettings` applies an edit as Settings applies a change, then
 tells the windows (`App.Watch`). A file with a mistake is told of after a
-second, and kept as `settings.json.broken` if Mixyun quits before it is
+second, and kept as `settings.json.broken` if MixYun quits before it is
 fixed; a `settings.json` that is a link stays one. The
 cache folder holds audio, the covers shown (`artwork/`), the clips of
 albums' moving covers and each album's match (`moving-covers/`,
@@ -42,12 +42,12 @@ the readings of kanji romaji downloads (`romaji/`), and yt-dlp's cache,
 and the logs folder the log and the crash reports. The downloads are in a
 folder of their own, which the user can move in Settings › Storage › Downloads
 (`downloadsFolder` in `settings.json`): by default
-`%LocalAppData%\Mixyun\downloads` on Windows,
-`~/Library/Application Support/Mixyun/downloads` on macOS, and
-`$XDG_DATA_HOME/Mixyun/downloads` (`~/.local/share/Mixyun/downloads`)
+`%LocalAppData%\MixYun\downloads` on Windows,
+`~/Library/Application Support/MixYun/downloads` on macOS, and
+`$XDG_DATA_HOME/MixYun/downloads` (`~/.local/share/MixYun/downloads`)
 on Linux: never a folder the system treats as a cache (`~/Library/Caches`,
 `~/.cache`), whose files cleaning tools delete, nor the Windows folder
-that roams. `MIXMUSIC_DATA_DIR` moves all four into one folder,
+that roams. `MIXYUN_DATA_DIR` moves all four into one folder,
 for a portable copy or a test run.
 Cloud sync ([sync.md](../sync.md)) lives in `internal/gitsync` (both GitHub
 private repositories via the Git Data API and HTTPS WebDAV snapshots in
@@ -60,7 +60,7 @@ once, sync only as it starts and quits. `roam.json` is intentionally kept
 local and excluded from sync and backup bundles. `sync.json` keeps the
 target and how the last sync went; tokens and server credentials (including
 Navidrome, Jellyfin, and WebDAV NAS) stay in the credential store.
-`MIXMUSIC_YTDLP_ONLY=1` has yt-dlp find every stream, as before Mixyun
+`MIXYUN_YTDLP_ONLY=1` has yt-dlp find every stream, as before MixYun
 asked YouTube's player API, to time one against the other or tell which
 fails: the log tells which streams took over a second to find, and which
 tracks over two to start.

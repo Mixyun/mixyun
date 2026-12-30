@@ -8,14 +8,14 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	"github.com/fzn0x/mixmusic/internal/app"
-	"github.com/fzn0x/mixmusic/internal/firewall"
-	"github.com/fzn0x/mixmusic/internal/remote/remotetest"
-	"github.com/fzn0x/mixmusic/locales"
+	"github.com/mixyun/mixyun/internal/app"
+	"github.com/mixyun/mixyun/internal/firewall"
+	"github.com/mixyun/mixyun/internal/remote/remotetest"
+	"github.com/mixyun/mixyun/locales"
 )
 
 // fakeFirewall is a firewall whose state a test sets, which Allow lets
-// MixMusic through, or fails with allowErr.
+// MixYun through, or fails with allowErr.
 type fakeFirewall struct {
 	mu       sync.Mutex
 	state    firewall.State
@@ -67,18 +67,18 @@ func firewallShows(t *testing.T, s *shell, tt *ui.Tester, about string) {
 // reread has the settings read the firewall again at the next frame.
 func reread(s *shell) { s.firewall.reread() }
 
-// TestFirewallAllow lets MixMusic in when Cancel kept it out: the row
+// TestFirewallAllow lets MixYun in when Cancel kept it out: the row
 // tells why, Allow asks the firewall to let it in, a toast says so, and
 // the row tells it's let in, without Allow then.
 func TestFirewallAllow(t *testing.T) {
 	f := &fakeFirewall{state: firewall.State{On: true, Blocked: true, Asks: true}}
 	s, tt := firewallShell(t, f)
-	firewallShows(t, s, tt, "as it does once its question about Mixyun is answered with Cancel")
-	click(t, s, tt, "Allow Mixyun in Windows Firewall")
-	until(t, s, tt, "Allow", func() bool { return tt.HasText("Windows Firewall lets Mixyun in on private networks") })
-	firewallShows(t, s, tt, "Windows Firewall lets other computers and cast devices on this network reach Mixyun")
-	if f.allows != 1 || tt.HasText("Allow Mixyun in Windows Firewall") {
-		t.Errorf("Allow ran %d times, and shows %v after", f.allows, tt.HasText("Allow Mixyun in Windows Firewall"))
+	firewallShows(t, s, tt, "as it does once its question about MixYun is answered with Cancel")
+	click(t, s, tt, "Allow MixYun in Windows Firewall")
+	until(t, s, tt, "Allow", func() bool { return tt.HasText("Windows Firewall lets MixYun in on private networks") })
+	firewallShows(t, s, tt, "Windows Firewall lets other computers and cast devices on this network reach MixYun")
+	if f.allows != 1 || tt.HasText("Allow MixYun in Windows Firewall") {
+		t.Errorf("Allow ran %d times, and shows %v after", f.allows, tt.HasText("Allow MixYun in Windows Firewall"))
 	}
 }
 
@@ -88,24 +88,24 @@ func TestFirewallAllowDeclined(t *testing.T) {
 	f := &fakeFirewall{state: firewall.State{On: true, Asks: true}, allowErr: firewall.ErrDeclined}
 	s, tt := firewallShell(t, f)
 	firewallShows(t, s, tt, "it asks the first time remote control or casting starts")
-	click(t, s, tt, "Allow Mixyun in Windows Firewall")
+	click(t, s, tt, "Allow MixYun in Windows Firewall")
 	until(t, s, tt, "Allow declined", func() bool {
 		return tt.HasText("Windows Firewall wasn't changed: the administrator's approval wasn't given")
 	})
 	f.allowErr = errors.New("Windows Firewall wasn't changed (code 1)")
-	until(t, s, tt, "Allow again", func() bool { return !s.firewall.allowing && tt.HasText("Allow Mixyun in Windows Firewall") })
-	click(t, s, tt, "Allow Mixyun in Windows Firewall")
+	until(t, s, tt, "Allow again", func() bool { return !s.firewall.allowing && tt.HasText("Allow MixYun in Windows Firewall") })
+	click(t, s, tt, "Allow MixYun in Windows Firewall")
 	until(t, s, tt, "Allow failed", func() bool { return tt.HasText("Windows Firewall wasn't changed (code 1)") })
 }
 
-// TestFirewallPublic tells that a public network keeps MixMusic out, and
+// TestFirewallPublic tells that a public network keeps MixYun out, and
 // links Windows' network settings, without Allow, which covers private
 // networks alone.
 func TestFirewallPublic(t *testing.T) {
 	f := &fakeFirewall{state: firewall.State{On: true, Public: true, Asks: true}}
 	s, tt := firewallShell(t, f)
 	firewallShows(t, s, tt, "Windows counts this network as public")
-	if tt.HasText("Allow Mixyun in Windows Firewall") {
+	if tt.HasText("Allow MixYun in Windows Firewall") {
 		t.Error("Allow shows on a public network")
 	}
 	click(t, s, tt, "network settings")
@@ -116,7 +116,7 @@ func TestFirewallPublic(t *testing.T) {
 }
 
 // TestFirewallStates tells each state of the firewall, with Allow only
-// where it would let MixMusic in.
+// where it would let MixYun in.
 func TestFirewallStates(t *testing.T) {
 	f := &fakeFirewall{}
 	s, tt := firewallShell(t, f)
@@ -126,7 +126,7 @@ func TestFirewallStates(t *testing.T) {
 		allow bool
 	}{
 		{firewall.State{Asks: true}, "Windows Firewall is off for this network", false},
-		{firewall.State{On: true, Allowed: true, Asks: true}, "Windows Firewall lets other computers and cast devices on this network reach Mixyun", false},
+		{firewall.State{On: true, Allowed: true, Asks: true}, "Windows Firewall lets other computers and cast devices on this network reach MixYun", false},
 		{firewall.State{On: true, Managed: true, Asks: true}, "your organization's policy decides what it lets in", false},
 		{firewall.State{On: true, Allowed: true, Shielded: true, Asks: true}, "Windows Firewall blocks every incoming connection on this network", false},
 		{firewall.State{On: true}, "and doesn't ask about apps", true},
@@ -135,7 +135,7 @@ func TestFirewallStates(t *testing.T) {
 		f.set(tc.state)
 		reread(s)
 		firewallShows(t, s, tt, tc.about)
-		if got := tt.HasText("Allow Mixyun in Windows Firewall"); got != tc.allow {
+		if got := tt.HasText("Allow MixYun in Windows Firewall"); got != tc.allow {
 			t.Errorf("%+v: Allow shows %v, want %v", tc.state, got, tc.allow)
 		}
 	}
@@ -144,7 +144,7 @@ func TestFirewallStates(t *testing.T) {
 	until(t, s, tt, "the search", func() bool { return tt.HasText(locales.FirewallRow()) })
 }
 
-// TestFirewallNone shows no Windows Firewall where MixMusic doesn't read
+// TestFirewallNone shows no Windows Firewall where MixYun doesn't read
 // the firewall.
 func TestFirewallNone(t *testing.T) {
 	s := newTestShell(t)
@@ -157,7 +157,7 @@ func TestFirewallNone(t *testing.T) {
 
 // TestRemoteFirewallHint says in remote control's group, while it's on,
 // that the firewall keeps the other computers out, and no longer once
-// MixMusic is let in.
+// MixYun is let in.
 func TestRemoteFirewallHint(t *testing.T) {
 	f := &fakeFirewall{state: firewall.State{On: true, Blocked: true, Asks: true}}
 	s := newRemoteShellOf(t, remotetest.New(), "Desktop", func(o *app.Options) { o.Firewall = f.app() })

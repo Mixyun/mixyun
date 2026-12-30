@@ -5,7 +5,7 @@ import (
 	"errors"
 	"net/url"
 
-	"github.com/fzn0x/mixmusic/internal/media"
+	"github.com/mixyun/mixyun/internal/media"
 )
 
 // errNotATrack: what Spotify answered of a track's ID is no track, as an

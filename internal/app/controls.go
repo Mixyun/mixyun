@@ -1,6 +1,6 @@
 package app
 
-// The system's media controls show what MixMusic's own audio engine plays,
+// The system's media controls show what MixYun's own audio engine plays,
 // which they control: a Spotify device shows there what it plays itself.
 
 import (
@@ -12,16 +12,16 @@ import (
 
 	"github.com/egoist/mygo"
 
-	"github.com/fzn0x/mixmusic/internal/nowplaying"
-	"github.com/fzn0x/mixmusic/internal/settings"
+	"github.com/mixyun/mixyun/internal/nowplaying"
+	"github.com/mixyun/mixyun/internal/settings"
 )
 
-// controls shows what MixMusic's own audio engine plays in the system's
+// controls shows what MixYun's own audio engine plays in the system's
 // media controls, and passes on what they ask, as the media keys do.
 type controls struct {
 	mu sync.Mutex
 	c  *nowplaying.Controls
-	// tried is set once MixMusic reached for the system's controls.
+	// tried is set once MixYun reached for the system's controls.
 	tried bool
 	// native is set while the engine has the player's track.
 	native bool
@@ -42,7 +42,7 @@ var controlCommands = map[nowplaying.Command]Command{
 	nowplaying.Previous: CommandPrevious,
 }
 
-// setNative tells whether MixMusic's own audio engine has the player's
+// setNative tells whether MixYun's own audio engine has the player's
 // track, from its load to its stop.
 func (a *App) setNative(on bool) {
 	a.controls.mu.Lock()
@@ -65,7 +65,7 @@ func (a *App) reportControls(np NowPlaying) {
 func (a *App) showControls() {
 	// A preview build keeps off the installed app's MPRIS name and media
 	// controls.
-	if os.Getenv("MIXMUSIC_PREVIEW") != "" {
+	if os.Getenv("MIXYUN_PREVIEW") != "" {
 		return
 	}
 	c := &a.controls
@@ -87,7 +87,7 @@ func (a *App) showControls() {
 			c.c = ctl
 			c.covers = a.newControlsCovers(a.showControls)
 		case !errors.Is(err, nowplaying.ErrUnsupported):
-			log.Printf("mixmusic: the system's media controls: %v", err)
+			log.Printf("mixyun: the system's media controls: %v", err)
 		}
 	}
 	if c.c == nil {
@@ -162,7 +162,7 @@ func (a *App) setSpeed(speed float64) {
 	}
 	*kept = speed
 	if _, err := (&Preferences{a}).Set(st); err != nil {
-		log.Printf("mixmusic: keeping the speed: %v", err)
+		log.Printf("mixyun: keeping the speed: %v", err)
 	}
 }
 

@@ -2,15 +2,14 @@ import { defineConfig } from "mygo-cli";
 import pkg from "./package.json" with { type: "json" };
 
 export default defineConfig({
-  name: "Mixyun",
+  name: "MixYun",
   // The slug names the update archives, the Windows installer and the disk
   // image, which release.yml and .github/scripts/package.sh look for by
-  // name. It was MyGo's default for "MixMusic", the name before Mixyun: pinned so
-  // the release files keep their names.
-  slug: "mixmusic",
-  identifier: "app.mixmusic.desktop",
+  // name.
+  slug: "mixyun",
+  identifier: "app.mixyun.desktop",
   version: pkg.version,
-  copyright: "© 2026 Mixyun and MixMusic contributors",
+  copyright: "© 2026 MixYun and MixMusic contributors",
   // The icon that `mygo build` makes each platform's icons of. It isn't
   // in resources/, MyGo's place for it by default: `mygo build` ships every
   // file there beside the app, which reads none as it runs (#303).
@@ -22,20 +21,20 @@ export default defineConfig({
   bindings: ".mygo/bindings.ts",
   i18n: { dir: "locales", source: "en" },
   out: "build",
-  urlSchemes: ["mixmusic"],
+  urlSchemes: ["mixyun"],
   // Apps update themselves from the releases of the repository, signed with
   // the key whose public half is here (the secret one is the
   // MYGO_UPDATER_PRIVATE_KEY secret of the release workflow).
   updates: {
     publicKey: "/RvgrC9+wFaQcdvUYTn2t8tvqG1By3RljBbJWIItThc=",
-    github: "Mixyun/mixyun",
+    github: "mixyun/mixyun",
   },
   // The release workflow signs with the certificate of its secrets, which
   // it puts in a keychain of its own: `mygo build` signs the app with the
   // hardened runtime and a timestamp, and, with a Developer ID and the App
   // Store Connect key, has Apple notarize the disk image and staples the
   // ticket to both. A certificate of our own, self-signed, only signs.
-  // MixMusic needs no entitlements: it isn't sandboxed, uses no microphone
+  // MixYun needs no entitlements: it isn't sandboxed, uses no microphone
   // or camera, sends no Apple events and loads only the system's
   // frameworks; its plugins run in sobek, which makes no machine code, and
   // its web pages in WebKit's own processes. Without the secrets, as on a
@@ -43,18 +42,18 @@ export default defineConfig({
   macos: {
     signingIdentity: process.env.MACOS_SIGNING_IDENTITY || undefined,
     notarize: process.env.NOTARY_KEYCHAIN
-      ? { keychainProfile: "mixmusic-notary", keychain: process.env.NOTARY_KEYCHAIN }
+      ? { keychainProfile: "mixyun-notary", keychain: process.env.NOTARY_KEYCHAIN }
       : undefined,
-    // macOS asks the user before MixMusic finds cast devices, or MixMusic
+    // macOS asks the user before MixYun finds cast devices, or MixYun
     // on other computers (remote control), on the network, and plays on
     // them or controls them, with this reason.
     infoPlist: {
-      NSLocalNetworkUsageDescription: "Mixyun finds the cast devices on your network, such as Chromecasts and Nest speakers, to play on them, and Mixyun on your other computers, to control it.",
-      // And before the visualizer first hears Spotify in MixMusic, which
+      NSLocalNetworkUsageDescription: "MixYun finds the cast devices on your network, such as Chromecasts and Nest speakers, to play on them, and MixYun on your other computers, to control it.",
+      // And before the visualizer first hears Spotify in MixYun, which
       // WebKit's own process plays: through a tap of that process, which
       // macOS counts as recording what other apps play.
-      NSAudioCaptureUsageDescription: "Mixyun hears the Spotify tracks it plays, for its visualizer and the plugins' analyser. It never records or sends them.",
-      NSBonjourServices: ["_googlecast._tcp", "_mixmusic._tcp"],
+      NSAudioCaptureUsageDescription: "MixYun hears the Spotify tracks it plays, for its visualizer and the plugins' analyser. It never records or sends them.",
+      NSBonjourServices: ["_googlecast._tcp", "_mixyun._tcp"],
     },
   },
   // The workflow's code signing certificate, whose password is
@@ -66,8 +65,8 @@ export default defineConfig({
   linux: {
     comment: "YouTube Music and Spotify in one customizable player",
     categories: ["AudioVideo", "Audio", "Player"],
-    command: "mixmusic",
-    // MixMusic plays through PulseAudio, which PipeWire serves too, or
+    command: "mixyun",
+    // MixYun plays through PulseAudio, which PipeWire serves too, or
     // ALSA, and keeps sign-ins in the keyring with libsecret. MyGo draws
     // with GTK 4 and shows Google's sign-in to YouTube Music in
     // WebKitGTK 6.0, which it declares. The tray icon serves
@@ -88,14 +87,14 @@ export default defineConfig({
     // The same mark and background as the Android launch screen.
     launchScreen: { background: "#10284D", image: "brand/launch.png" },
     infoPlist: {
-      // MixMusic on a phone controls MixMusic on a computer, which it finds
+      // MixYun on a phone controls MixYun on a computer, which it finds
       // on the network: iOS asks first, with this reason. It hides the
       // services NSBonjourServices doesn't name, as macOS does.
-      NSLocalNetworkUsageDescription: "MixMusic finds MixMusic on your computers on the network, to control it.",
-      NSBonjourServices: ["_googlecast._tcp", "_mixmusic._tcp", "_fcast._tcp"],
+      NSLocalNetworkUsageDescription: "MixYun finds MixYun on your computers on the network, to control it.",
+      NSBonjourServices: ["_googlecast._tcp", "_mixyun._tcp", "_fcast._tcp"],
       // The pages of web views reach those over plain HTTP.
       NSAppTransportSecurity: { NSAllowsLocalNetworking: true },
-      // MixMusic's folder in the Files app, where the songs it plays from
+      // MixYun's folder in the Files app, where the songs it plays from
       // the phone go, opened in place.
       UIFileSharingEnabled: true,
       LSSupportsOpeningDocumentsInPlace: true,
@@ -104,14 +103,15 @@ export default defineConfig({
   // Android phones and tablets. MyGo declares INTERNET, the network's
   // state and notifications (POST_NOTIFICATIONS) itself.
   android: {
-    // The package Android knows Mixyun by: an APK installs over one of
-    // the same package and key alone. Not MixMusic's app.mixmusic, so that
-    // both install side by side, and never as an update of the other.
+    // The package Android knows MixYun by: an APK installs over one of
+    // the same package and key alone. Not the old MixMusic app.mixmusic,
+    // so that both install side by side, and never as an update of the
+    // other.
     identifier: "app.mixyun",
     // The launcher masks the mark generated by tools/phoneicons.
     adaptiveIcon: { foreground: "brand/android-foreground.png", background: "#10284D" },
     splash: "#10284D",
-    // The release workflow signs the APK with MixMusic's upload key, the
+    // The release workflow signs the APK with MixYun's upload key, the
     // keystore of its ANDROID_KEYSTORE secret, whose passwords are
     // MYGO_ANDROID_KEYSTORE_PASSWORD and MYGO_ANDROID_KEY_PASSWORD
     // (CONTRIBUTING.md). Each release must: Android installs an update
@@ -124,7 +124,7 @@ export default defineConfig({
     // each, so it's a third of the size to download, and the installer
     // extracts its own chip's alone. Each chip's APK keeps its library
     // uncompressed, which Android loads straight from the APK.
-    extractNativeLibs: process.env.MIXMUSIC_ANDROID_COMPRESSED_LIBS === "1",
+    extractNativeLibs: process.env.MIXYUN_ANDROID_COMPRESSED_LIBS === "1",
     permissions: [
       // Music goes on in the background, in a media playback service.
       "FOREGROUND_SERVICE",
@@ -134,7 +134,7 @@ export default defineConfig({
       // READ_EXTERNAL_STORAGE on 8 to 12, which later ones ignore.
       "READ_MEDIA_AUDIO",
       "READ_EXTERNAL_STORAGE",
-      // Finding MixMusic on computers, and speakers, with multicast DNS.
+      // Finding MixYun on computers, and speakers, with multicast DNS.
       "CHANGE_WIFI_MULTICAST_STATE",
     ],
   },

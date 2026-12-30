@@ -17,7 +17,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/fzn0x/mixmusic/internal/audio"
+	"github.com/mixyun/mixyun/internal/audio"
 )
 
 // Surrounds are what the player asks of the app of the 5.1 surround audio
@@ -153,12 +153,12 @@ func (p *Player) readySurround() {
 		}
 		cur, _ := p.s.Current()
 		if err != nil {
-			log.Printf("mixmusic: the 5.1 surround audio of %s can't play: %s; it plays in stereo", cur.Track.ID, err)
+			log.Printf("mixyun: the 5.1 surround audio of %s can't play: %s; it plays in stereo", cur.Track.ID, err)
 			p.stereoFor(err.Error())
 			return
 		}
 		p.readyURL = this.url
-		log.Printf("mixmusic: the 5.1 surround audio of %s is ready, %.1fs after it was asked for; it plays from %s",
+		log.Printf("mixyun: the 5.1 surround audio of %s is ready, %.1fs after it was asked for; it plays from %s",
 			cur.Track.ID, time.Since(this.asked).Seconds(), p.s.Position.Round(100*time.Millisecond))
 		p.toSurround()
 	})

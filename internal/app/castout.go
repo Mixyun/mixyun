@@ -3,7 +3,7 @@ package app
 // A cast device as the player's output: the player's stream commands become
 // the session's, one after another beside the player's goroutine, and the
 // device's statuses the engine's events. The device fetches the audio from
-// MixMusic, through castServer.
+// MixYun, through castServer.
 
 import (
 	"context"
@@ -14,12 +14,12 @@ import (
 	"sync"
 	"time"
 
-	"github.com/fzn0x/mixmusic/internal/audio"
-	"github.com/fzn0x/mixmusic/internal/cast"
-	"github.com/fzn0x/mixmusic/internal/firewall"
-	"github.com/fzn0x/mixmusic/internal/media"
-	"github.com/fzn0x/mixmusic/internal/player"
-	"github.com/fzn0x/mixmusic/internal/stream"
+	"github.com/mixyun/mixyun/internal/audio"
+	"github.com/mixyun/mixyun/internal/cast"
+	"github.com/mixyun/mixyun/internal/firewall"
+	"github.com/mixyun/mixyun/internal/media"
+	"github.com/mixyun/mixyun/internal/player"
+	"github.com/mixyun/mixyun/internal/stream"
 )
 
 // These times are the cast output's; tests shorten them.
@@ -29,7 +29,7 @@ var (
 	castTick = 500 * time.Millisecond
 	// castAskEvery is how often the device is asked where it is.
 	castAskEvery = 5 * time.Second
-	// castEcho is how long after MixMusic set the device's volume the
+	// castEcho is how long after MixYun set the device's volume the
 	// device's word of its volume is taken as the echo of it.
 	castEcho = 1500 * time.Millisecond
 	// castCommandTimeout bounds a command of the device.
@@ -97,7 +97,7 @@ type castOut struct {
 	// wantPlay is set while the device was last asked to play, rather than
 	// to wait paused: only then does buffering tell it plays.
 	wantPlay bool
-	// volumeSet is when MixMusic last set the device's volume, and
+	// volumeSet is when MixYun last set the device's volume, and
 	// pendingVolume the volume to set once the command before is done;
 	// muted is whether the device is muted, as it last told.
 	volumeSet     time.Time
@@ -142,7 +142,7 @@ func (o *castOut) do(fn func(ctx context.Context)) {
 // errLive is why a live stream doesn't play on a cast device.
 var errLive = errors.New("live streams don't play on cast devices yet")
 
-// errLocalCast is why a track on this computer doesn't: MixMusic doesn't
+// errLocalCast is why a track on this computer doesn't: MixYun doesn't
 // hand a device its file.
 var errLocalCast = errors.New("tracks on this computer don't play on cast devices")
 
@@ -242,24 +242,24 @@ func (o *castOut) load(gen int, m cast.Media, speed float64) {
 		o.take(st)
 		if speed > 0 && speed != 1 {
 			if err := o.session.SetRate(ctx, speed); err != nil {
-				log.Printf("mixmusic: the cast device didn't take the speed %v: %v", speed, err)
+				log.Printf("mixyun: the cast device didn't take the speed %v: %v", speed, err)
 			}
 		}
 	})
 }
 
-// castUnreachable tells of a cast device that couldn't reach MixMusic, as
+// castUnreachable tells of a cast device that couldn't reach MixYun, as
 // a firewall keeps it out: on Windows, Settings › Desktop › Windows
 // Firewall tells why, and lets it in (#496).
 var castUnreachable = func() string {
 	if firewall.Supported {
-		return "The cast device couldn't reach Mixyun: Settings › Desktop › Windows Firewall tells why, and lets it in"
+		return "The cast device couldn't reach MixYun: Settings › Desktop › Windows Firewall tells why, and lets it in"
 	}
-	return "The cast device couldn't reach Mixyun: let Mixyun take connections from your network in the firewall"
+	return "The cast device couldn't reach MixYun: let MixYun take connections from your network in the firewall"
 }()
 
 // loadFailure tells why a load failed, in the interface's words: a device
-// that never fetched the audio can't reach MixMusic.
+// that never fetched the audio can't reach MixYun.
 func (o *castOut) loadFailure(err error, fetched bool) string {
 	var re *cast.RequestError
 	switch {
@@ -368,7 +368,7 @@ func (o *castOut) SetVolume(v float64) {
 		o.pendingVolume = nil
 		o.mu.Unlock()
 		if err := o.session.SetVolume(ctx, v); err != nil {
-			log.Printf("mixmusic: setting the cast device's volume: %v", err)
+			log.Printf("mixyun: setting the cast device's volume: %v", err)
 		}
 		o.mu.Lock()
 		o.volumeSet = time.Now()
@@ -389,7 +389,7 @@ func (o *castOut) SetMuted(muted bool) {
 	}
 	o.do(func(ctx context.Context) {
 		if err := o.session.SetMuted(ctx, muted); err != nil {
-			log.Printf("mixmusic: muting the cast device: %v", err)
+			log.Printf("mixyun: muting the cast device: %v", err)
 		}
 		o.mu.Lock()
 		o.volumeSet = time.Now()
@@ -403,7 +403,7 @@ func (o *castOut) SetSpeed(speed float64) {
 			speed = 1
 		}
 		if err := o.session.SetRate(ctx, speed); err != nil {
-			log.Printf("mixmusic: the cast device didn't take the speed %v: %v", speed, err)
+			log.Printf("mixyun: the cast device didn't take the speed %v: %v", speed, err)
 		}
 	})
 }
@@ -412,7 +412,7 @@ func (o *castOut) SetSpeed(speed float64) {
 // player, as it tells what the device does.
 func (o *castOut) command(err error) {
 	if err != nil {
-		log.Printf("mixmusic: the cast device turned down a command: %v", err)
+		log.Printf("mixyun: the cast device turned down a command: %v", err)
 	}
 }
 
@@ -480,7 +480,7 @@ func (o *castOut) take(st cast.MediaStatus) {
 }
 
 // onVolume takes in the device's volume, which the player shows: unless it
-// is the echo of the volume MixMusic just set.
+// is the echo of the volume MixYun just set.
 func (o *castOut) onVolume(v cast.Volume, show func(level float64, muted bool)) {
 	o.mu.Lock()
 	o.muted = v.Muted

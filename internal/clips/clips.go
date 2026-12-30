@@ -98,7 +98,7 @@ func (s *Store) load() {
 		err = json.Unmarshal(data, &s.index)
 	}
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
-		log.Printf("mixmusic: the index of moving covers doesn't read: %v", err)
+		log.Printf("mixyun: the index of moving covers doesn't read: %v", err)
 		s.index = map[string]Match{}
 	}
 	// What the index doesn't name, as a clip whose write a crash cut off,
@@ -135,7 +135,7 @@ func (s *Store) save() {
 		}
 	}
 	if err != nil {
-		log.Printf("mixmusic: the index of moving covers isn't saved: %v", err)
+		log.Printf("mixyun: the index of moving covers isn't saved: %v", err)
 	}
 }
 

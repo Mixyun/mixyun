@@ -9,11 +9,11 @@ import (
 
 	"github.com/egoist/mygo"
 
-	"github.com/fzn0x/mixmusic/internal/audio"
-	"github.com/fzn0x/mixmusic/internal/audio/output"
-	"github.com/fzn0x/mixmusic/internal/media"
-	"github.com/fzn0x/mixmusic/internal/player"
-	"github.com/fzn0x/mixmusic/internal/store"
+	"github.com/mixyun/mixyun/internal/audio"
+	"github.com/mixyun/mixyun/internal/audio/output"
+	"github.com/mixyun/mixyun/internal/media"
+	"github.com/mixyun/mixyun/internal/player"
+	"github.com/mixyun/mixyun/internal/store"
 )
 
 func TestPhoneOS(t *testing.T) {
@@ -63,7 +63,7 @@ func TestPhoneLeavesOutComputersParts(t *testing.T) {
 	a.opts.TrayIcon = []byte("png")
 	a.opts.Mini = func(*App) *mygo.Window { opened++; return nil }
 	a.opts.Notch = func(*App) *mygo.Window { opened++; return nil }
-	// Mixyun's own: the floating lyrics and the player above the taskbar's
+	// MixYun's own: the floating lyrics and the player above the taskbar's
 	// lyrics.
 	a.opts.Float = func(*App) *mygo.Window { opened++; return nil }
 	a.opts.TaskbarPlayer = func(*App) *mygo.Window { opened++; return nil }
@@ -103,7 +103,7 @@ func TestPhoneLeavesOutComputersParts(t *testing.T) {
 	}
 }
 
-// TestRegistersScheme registers mixmusic:// links as MixMusic starts only
+// TestRegistersScheme registers mixyun:// links as MixYun starts only
 // where nothing else does: a copy for Windows or Linux that isn't packaged,
 // as a portable one. macOS and phones know them from the app as it
 // installs.

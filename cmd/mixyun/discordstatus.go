@@ -7,11 +7,11 @@ import (
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
-	"github.com/fzn0x/mixmusic/internal/app"
-	"github.com/fzn0x/mixmusic/internal/discord"
-	"github.com/fzn0x/mixmusic/internal/media"
-	"github.com/fzn0x/mixmusic/internal/settings"
-	"github.com/fzn0x/mixmusic/locales"
+	"github.com/mixyun/mixyun/internal/app"
+	"github.com/mixyun/mixyun/internal/discord"
+	"github.com/mixyun/mixyun/internal/media"
+	"github.com/mixyun/mixyun/internal/settings"
+	"github.com/mixyun/mixyun/locales"
 )
 
 // What the Discord status shows is chosen under Show what plays on Discord
@@ -184,7 +184,7 @@ func (s *shell) discordPreview(d settings.Desktop) {
 	if a == nil {
 		return
 	}
-	name := "Mixyun"
+	name := "MixYun"
 	if d.DiscordAppID != "" {
 		name = locales.DiscordYourApplication()
 	}

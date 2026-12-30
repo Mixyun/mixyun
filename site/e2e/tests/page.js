@@ -5,7 +5,7 @@ import { expect, test as base } from "@playwright/test";
 const github = (route) => {
   const url = route.request().url();
   if (url.endsWith("/releases/latest")) {
-    return route.fulfill({ json: { tag_name: "v0.0.0", html_url: "https://github.com/fzn0x/mixmusic/releases/tag/v0.0.0", assets: [] } });
+    return route.fulfill({ json: { tag_name: "v0.0.0", html_url: "https://github.com/mixyun/mixyun/releases/tag/v0.0.0", assets: [] } });
   }
   return route.fulfill({ json: { stargazers_count: 1234 } });
 };

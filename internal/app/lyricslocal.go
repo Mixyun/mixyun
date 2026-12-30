@@ -4,9 +4,9 @@ import (
 	"context"
 	"slices"
 
-	"github.com/fzn0x/mixmusic/internal/core/lyricssources"
-	"github.com/fzn0x/mixmusic/internal/media"
-	"github.com/fzn0x/mixmusic/lyrics"
+	"github.com/mixyun/mixyun/internal/core/lyricssources"
+	"github.com/mixyun/mixyun/internal/media"
+	"github.com/mixyun/mixyun/lyrics"
 )
 
 // maxLRC bounds the bytes of a .lrc file that is read.

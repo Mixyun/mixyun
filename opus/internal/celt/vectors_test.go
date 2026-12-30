@@ -3,10 +3,10 @@ package celt_test
 import (
 	"testing"
 
-	"github.com/fzn0x/mixmusic/opus"
-	"github.com/fzn0x/mixmusic/opus/internal/celt"
-	"github.com/fzn0x/mixmusic/opus/internal/opustest"
-	"github.com/fzn0x/mixmusic/opus/internal/rangedec"
+	"github.com/mixyun/mixyun/opus"
+	"github.com/mixyun/mixyun/opus/internal/celt"
+	"github.com/mixyun/mixyun/opus/internal/opustest"
+	"github.com/mixyun/mixyun/opus/internal/rangedec"
 )
 
 // endBand is the last CELT band of a bandwidth.

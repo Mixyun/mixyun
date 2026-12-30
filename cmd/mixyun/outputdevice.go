@@ -1,6 +1,6 @@
 package main
 
-// The output device: which of this computer's audio devices MixMusic's own
+// The output device: which of this computer's audio devices MixYun's own
 // player plays on, as Settings › Playback chooses it, and the device
 // button beside the volume in the player bar. outputChoices and
 // outputMenu are what any place that offers the choice shows, as the mini
@@ -13,16 +13,16 @@ import (
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
-	"github.com/fzn0x/mixmusic/internal/app"
-	"github.com/fzn0x/mixmusic/internal/player"
-	"github.com/fzn0x/mixmusic/internal/settings"
-	"github.com/fzn0x/mixmusic/locales"
+	"github.com/mixyun/mixyun/internal/app"
+	"github.com/mixyun/mixyun/internal/player"
+	"github.com/mixyun/mixyun/internal/settings"
+	"github.com/mixyun/mixyun/locales"
 )
 
 // outputDevicesKey is the key the output devices load at.
 const outputDevicesKey = "output-devices"
 
-// outputChoice is one of the places MixMusic's own player can play: the
+// outputChoice is one of the places MixYun's own player can play: the
 // system's default device, a device of this computer, or the device
 // chosen, while it isn't there.
 type outputChoice struct {
@@ -45,7 +45,7 @@ func (o outputChoice) title() string {
 	return o.Label + " · " + o.Detail
 }
 
-// outputChoices lists where MixMusic's own player can play: the system's
+// outputChoices lists where MixYun's own player can play: the system's
 // default, then each output device by name, those of one name told apart
 // by a number, and the device chosen, while it isn't among them. Until
 // the devices are listed, the device chosen stands for itself.
@@ -89,7 +89,7 @@ func (s *shell) outputDevices() *loaded[[]app.OutputDevice] {
 	return fetch(s, outputDevicesKey, s.svc.Player.OutputDevices)
 }
 
-// chooseOutput has MixMusic's own player play on the device d, the system's
+// chooseOutput has MixYun's own player play on the device d, the system's
 // default for none, from where the track is.
 func (s *shell) chooseOutput(d settings.OutputDevice) {
 	if d.ID == s.set.OutputDevice.ID {
@@ -236,7 +236,7 @@ func (o *outputSlot) place(choice, lyrics bool) {
 }
 
 // outputChoice reports whether there is a choice of output device to make,
-// which the device button offers: while MixMusic's own player is there,
+// which the device button offers: while MixYun's own player is there,
 // more than one device, or a device chosen. It lists the devices whatever
 // the room, so that they're there once the room is. A phone has none to
 // make: its system routes its audio.

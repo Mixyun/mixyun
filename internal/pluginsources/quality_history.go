@@ -3,7 +3,7 @@ package pluginsources
 import (
 	"time"
 
-	"github.com/fzn0x/mixmusic/internal/media"
+	"github.com/mixyun/mixyun/internal/media"
 )
 
 // Retain only the reported tier of recent best-quality resolutions. Audio

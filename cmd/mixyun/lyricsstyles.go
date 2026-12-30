@@ -4,8 +4,8 @@ import (
 	"math"
 	"slices"
 
-	"github.com/fzn0x/mixmusic/internal/settings"
-	"github.com/fzn0x/mixmusic/locales"
+	"github.com/mixyun/mixyun/internal/settings"
+	"github.com/mixyun/mixyun/locales"
 )
 
 // lyricStyle is how the lyrics look in one style, on the lyrics page

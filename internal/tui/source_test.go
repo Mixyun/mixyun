@@ -3,7 +3,7 @@ package tui
 import (
 	"testing"
 
-	"github.com/fzn0x/mixmusic/internal/media"
+	"github.com/mixyun/mixyun/internal/media"
 )
 
 func TestSourceBadge(t *testing.T) {

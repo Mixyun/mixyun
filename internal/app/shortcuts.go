@@ -39,7 +39,7 @@ var GlobalCommands = []GlobalCommand{
 	{"player.mute", "Mute"},
 	{"player.like", "Like what plays"},
 	{"player.dislike", "Dislike what plays"},
-	{"app.show", "Show Mixyun"},
+	{"app.show", "Show MixYun"},
 }
 
 // globalVolumeStep is how much a press of Volume up or Volume down turns
@@ -193,7 +193,7 @@ func (a *App) globalPass(hk Hotkeys, retry bool) bool {
 			continue
 		}
 		if err := hk.Register(acc, func() { a.globalPressed(id) }); err != nil {
-			log.Printf("mixmusic: global shortcut %s: %v", acc, err)
+			log.Printf("mixyun: global shortcut %s: %v", acc, err)
 			problems[id] = globalShortcutError(err, runtime.GOOS)
 			continue
 		}
@@ -214,7 +214,7 @@ func globalShortcutError(err error, goos string) string {
 		return "Your desktop doesn't offer global shortcuts"
 	case goos == "linux" && strings.Contains(err.Error(), "desktop entry"):
 		// The portal answers NotAllowed to an app it can't name.
-		return "Global shortcuts need Mixyun installed with its desktop entry"
+		return "Global shortcuts need MixYun installed with its desktop entry"
 	}
 	// MyGo tells no more than that the system refused them.
 	return "These keys are already in use: pick others, or try again once they're free"
@@ -281,7 +281,7 @@ func (a *App) globalCommand(id string) {
 // OnGlobalShortcut has fn see each press of a global shortcut first, on
 // the main thread, until cancel: the command's ID and its keys, as the
 // settings write them. A press fn takes, returning true, runs no command:
-// so the window that records the keys of shortcuts takes MixMusic's own
+// so the window that records the keys of shortcuts takes MixYun's own
 // global keys, which never reach it.
 func (a *App) OnGlobalShortcut(fn func(id, keys string) bool) (cancel func()) {
 	f := &fn

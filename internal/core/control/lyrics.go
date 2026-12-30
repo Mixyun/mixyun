@@ -6,8 +6,8 @@ import (
 	"sort"
 	"time"
 
-	"github.com/fzn0x/mixmusic/internal/player"
-	"github.com/fzn0x/mixmusic/lyrics"
+	"github.com/mixyun/mixyun/internal/player"
+	"github.com/mixyun/mixyun/lyrics"
 )
 
 // LyricsView reports the line of the current track's lyrics at the player's

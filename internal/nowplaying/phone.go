@@ -5,7 +5,7 @@ import (
 	"log"
 	"time"
 
-	"github.com/fzn0x/mixmusic/internal/phoneaudio"
+	"github.com/mixyun/mixyun/internal/phoneaudio"
 )
 
 // The media controls of phones and tablets (nowplaying_phone.go), apart
@@ -94,7 +94,7 @@ func (c *phoneControls) show(info *Info) {
 		Interrupted: info.Interrupted,
 	})
 	if err != nil {
-		log.Printf("mixmusic: the phone's media controls: %v", err)
+		log.Printf("mixyun: the phone's media controls: %v", err)
 	}
 }
 
@@ -102,6 +102,6 @@ func (c *phoneControls) close() {
 	c.sub.Close()
 	c.s.Clear()
 	if err := c.s.Close(); err != nil {
-		log.Printf("mixmusic: closing the phone's media controls: %v", err)
+		log.Printf("mixyun: closing the phone's media controls: %v", err)
 	}
 }

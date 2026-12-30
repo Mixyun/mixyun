@@ -8,8 +8,8 @@ import (
 
 	"github.com/grafana/sobek"
 
-	"github.com/fzn0x/mixmusic/internal/media"
-	"github.com/fzn0x/mixmusic/internal/volume"
+	"github.com/mixyun/mixyun/internal/media"
+	"github.com/mixyun/mixyun/internal/volume"
 )
 
 // nameRe matches the names of pages, which are parts of their paths, and
@@ -141,7 +141,7 @@ func (pl *plugin) natives() *sobek.Object {
 		t := track(v)
 		if h.ownsLyricsProvider(pl.id) || pl.inSourceCallback() {
 			// A provider asking catalog.lyrics for its fallback gets only
-			// Mixyun's own sources. No plugin is re-entered, directly or
+			// MixYun's own sources. No plugin is re-entered, directly or
 			// through another plugin, and no in-flight state is shared.
 			return pl.network(func(ctx context.Context) (any, error) {
 				return env.Lyrics(ctx, t, true)
@@ -328,7 +328,7 @@ func themeJSON(t Theme) map[string]any {
 	}
 }
 
-// analyserObject is the analyser of MixMusic's own player, for
+// analyserObject is the analyser of MixYun's own player, for
 // visualizers: an object with the reading methods and properties of Web
 // Audio's AnalyserNode, of fftSize 256.
 func (pl *plugin) analyserObject() sobek.Value {

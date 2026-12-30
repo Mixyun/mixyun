@@ -8,11 +8,11 @@ import (
 	"path/filepath"
 	"time"
 
-	"github.com/fzn0x/mixmusic/internal/media"
-	"github.com/fzn0x/mixmusic/internal/store"
+	"github.com/mixyun/mixyun/internal/media"
+	"github.com/mixyun/mixyun/internal/store"
 )
 
-// indexVersion is the version of index.json this MixMusic writes.
+// indexVersion is the version of index.json this MixYun writes.
 const indexVersion = 1
 
 // index is what the folder's index.json keeps: the tracks downloaded or
@@ -105,7 +105,7 @@ type Collection struct {
 	// Tracks are its tracks' IDs, in its order, as it was downloaded.
 	Tracks []string `json:"tracks"`
 	// Total is how many tracks its service counts, when it gave fewer:
-	// MixMusic reads about a thousand tracks of a playlist at most.
+	// MixYun reads about a thousand tracks of a playlist at most.
 	Total int       `json:"total,omitempty"`
 	Added time.Time `json:"added"`
 	// Art is the cover kept, relative to the folder.
@@ -119,7 +119,7 @@ func newIndex() *index {
 
 // readIndex reads the index of the folder dir: an empty one when it has
 // none, and when it doesn't decode, which goes aside to index.json.broken,
-// so that a corrupt index never keeps MixMusic from starting. It tells
+// so that a corrupt index never keeps MixYun from starting. It tells
 // whether the folder held one.
 func readIndex(dir string) (*index, bool, error) {
 	path := filepath.Join(dir, "index.json")
@@ -133,8 +133,8 @@ func readIndex(dir string) (*index, bool, error) {
 	idx := newIndex()
 	if err := json.Unmarshal(data, idx); err != nil || idx.Version > indexVersion {
 		if err == nil {
-			// A later MixMusic's: kept as it is, and not read.
-			return nil, true, errors.New("the downloads were kept by a later version of Mixyun")
+			// A later MixYun's: kept as it is, and not read.
+			return nil, true, errors.New("the downloads were kept by a later version of MixYun")
 		}
 		if err := os.Rename(path, path+".broken"); err != nil {
 			return nil, true, err

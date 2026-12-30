@@ -12,18 +12,18 @@ import (
 	"time"
 )
 
-// liveBrowser is the browser MIXMUSIC_SIGNIN_BROWSER names, by its
+// liveBrowser is the browser MIXYUN_SIGNIN_BROWSER names, by its
 // program, for the tests that run one; its window shows only while
-// MIXMUSIC_SIGNIN_HEADLESS isn't set: Firefox, Zen, or another made from
+// MIXYUN_SIGNIN_HEADLESS isn't set: Firefox, Zen, or another made from
 // Firefox.
 func liveBrowser(t *testing.T) Browser {
 	t.Helper()
-	program := os.Getenv("MIXMUSIC_SIGNIN_BROWSER")
+	program := os.Getenv("MIXYUN_SIGNIN_BROWSER")
 	if program == "" {
-		t.Skip("MIXMUSIC_SIGNIN_BROWSER names no browser to run")
+		t.Skip("MIXYUN_SIGNIN_BROWSER names no browser to run")
 	}
 	b := Browser{ID: "live", Name: "the browser", Engine: Firefox, Path: program}
-	if os.Getenv("MIXMUSIC_SIGNIN_HEADLESS") != "" {
+	if os.Getenv("MIXYUN_SIGNIN_HEADLESS") != "" {
 		saved := extraArgs
 		extraArgs = []string{"--headless"}
 		t.Cleanup(func() { extraArgs = saved })

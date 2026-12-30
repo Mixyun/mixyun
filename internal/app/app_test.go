@@ -7,7 +7,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"github.com/fzn0x/mixmusic/internal/media"
+	"github.com/mixyun/mixyun/internal/media"
 )
 
 func TestMemoForgetsOldest(t *testing.T) {
@@ -35,7 +35,7 @@ func TestTrayTip(t *testing.T) {
 	if got := trayTip(NowPlaying{Track: track}); !strings.HasPrefix(got, "Paused: ") {
 		t.Errorf("paused tip = %q", got)
 	}
-	if got := trayTip(NowPlaying{}); got != "Mixyun" {
+	if got := trayTip(NowPlaying{}); got != "MixYun" {
 		t.Errorf("idle tip = %q", got)
 	}
 	long := &media.Track{Title: strings.Repeat("a", 200), Artists: []media.Ref{{Name: "b"}}}
@@ -64,11 +64,11 @@ func TestWindowTitle(t *testing.T) {
 		{"paused", NowPlaying{Track: track}, false, "Paused: One More Time - Daft Punk"},
 		// As one track ends, the next loads with the player paused.
 		{"loading", NowPlaying{Track: track, Loading: true}, false, "One More Time - Daft Punk"},
-		{"nothing to play", NowPlaying{}, false, "Mixyun"},
-		{"turned off", NowPlaying{Track: track, Playing: true}, true, "Mixyun"},
+		{"nothing to play", NowPlaying{}, false, "MixYun"},
+		{"turned off", NowPlaying{Track: track, Playing: true}, true, "MixYun"},
 		{"two artists", NowPlaying{Track: &media.Track{Title: "Song", Artists: []media.Ref{{Name: "Ann"}, {Name: "Bo"}}}, Playing: true}, false, "Song - Ann, Bo"},
 		{"no artists", NowPlaying{Track: &media.Track{Title: "Song"}, Playing: true}, false, "Song"},
-		{"no title", NowPlaying{Track: &media.Track{Artists: []media.Ref{{Name: "Ann"}}}, Playing: true}, false, "Mixyun"},
+		{"no title", NowPlaying{Track: &media.Track{Artists: []media.Ref{{Name: "Ann"}}}, Playing: true}, false, "MixYun"},
 		{"lines and bytes", NowPlaying{Track: &media.Track{Title: "One\nMore\x00Time\xff"}, Playing: true}, false, "One More Time�"},
 		{"spaces", NowPlaying{Track: &media.Track{Title: "  One \t More ", Artists: []media.Ref{{Name: "\r\n"}}}, Playing: true}, false, "One More"},
 		// An override left open would turn " - Daft Punk" around.

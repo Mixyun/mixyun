@@ -4,12 +4,12 @@
 # the doc that tells more, as @/docs/<name>/index.md.
 
 [[questions]]
-question = "Is Mixyun free?"
+question = "Is MixYun free?"
 answer = '''
-Yes, for any purpose. Mixyun is free and open source, under the MIT
+Yes, for any purpose. MixYun is free and open source, under the MIT
 license or the GNU GPL, version 3, whichever you choose.
 [License](@/docs/license/index.md) tells what each allows, and what else
-Mixyun includes.
+MixYun includes.
 '''
 
 [[questions]]
@@ -28,16 +28,16 @@ answer = '''
 Only for Spotify. Spotify lets an app serve up to five accounts, and only
 while its owner has Premium, so you sign in with a Spotify app of your
 own, made with an account that has Premium. Spotify tracks then play in
-Mixyun itself, on Windows and macOS, or on Spotify Connect, both with
+MixYun itself, on Windows and macOS, or on Spotify Connect, both with
 Premium, or from their recording on YouTube Music, which needs no
 Premium.
 [Spotify](@/docs/spotify/index.md) walks through it.
 '''
 
 [[questions]]
-question = "What does Mixyun collect?"
+question = "What does MixYun collect?"
 answer = '''
-Nothing for itself: Mixyun has no account, server, analytics or
+Nothing for itself: MixYun has no account, server, analytics or
 telemetry of its own. It talks to the services you use: YouTube Music,
 Spotify and Last.fm, Better Lyrics, Unison and LRCLIB for the lyrics of the track that
 plays, and GitHub for updates, yt-dlp and the marketplace. Your library,
@@ -47,27 +47,27 @@ lists what each feature sends, and where.
 '''
 
 [[questions]]
-question = "Where does Mixyun keep my data?"
+question = "Where does MixYun keep my data?"
 answer = '''
 In a data folder on your computer, which Settings › About names:
-`%AppData%\Mixyun` on Windows, `~/Library/Application Support/Mixyun`
-on macOS and `~/.config/Mixyun` on Linux. Your sign-ins stay in your
+`%AppData%\MixYun` on Windows, `~/Library/Application Support/MixYun`
+on macOS and `~/.config/MixYun` on Linux. Your sign-ins stay in your
 system's credential store.
 [Your data and privacy](@/docs/data-and-privacy/index.md#where-mixyun-keeps-its-data)
 tells what each file holds, and how to move or clear it.
 '''
 
 [[questions]]
-question = "How does Mixyun update?"
+question = "How does MixYun update?"
 answer = '''
 The installers, the portable zip, the macOS app and the Linux archive
-update themselves: Mixyun looks for a new version when it starts and
+update themselves: MixYun looks for a new version when it starts and
 every 6 hours, and asks before it installs one, unless you turn on
 Install updates without asking in Settings › About. Each update is
 signed, and one whose signature doesn't match is never installed. The
 `.deb`, the `.rpm`, the AppImage and the Flatpak can't replace their own
-files, so Mixyun tells you of a new version and downloads its file for
-you. [How Mixyun works](@/docs/how-it-works/index.md#mixyun-itself)
+files, so MixYun tells you of a new version and downloads its file for
+you. [How MixYun works](@/docs/how-it-works/index.md#mixyun-itself)
 tells more.
 '''
 
@@ -76,8 +76,8 @@ question = "Which Linux packages are there?"
 answer = '''
 A `.deb` for Debian, Ubuntu and their derivatives, an `.rpm` for Fedora
 and openSUSE, and for any Linux an AppImage, a Flatpak and a `.tar.gz`
-archive whose `install.sh` installs Mixyun in your home folder, each
-for x64 and Arm64. The `.deb` and the `.rpm` install what Mixyun needs,
+archive whose `install.sh` installs MixYun in your home folder, each
+for x64 and Arm64. The `.deb` and the `.rpm` install what MixYun needs,
 and the Flatpak brings it along.
 [Getting started](@/docs/getting-started/index.md#install) tells what
 the others need.
@@ -89,7 +89,7 @@ answer = '''
 The macOS app isn't notarized by Apple yet, and the Windows installer
 isn't signed yet. On macOS, open it once from System Settings › Privacy &
 Security › Open Anyway; on Windows, if SmartScreen warns, choose More
-info, then Run anyway. Mixyun's code is open on GitHub, and each
+info, then Run anyway. MixYun's code is open on GitHub, and each
 release lists `SHA256SUMS` to check the downloads with.
 [Getting started](@/docs/getting-started/index.md#the-first-launch) has
 the rest.
@@ -98,11 +98,11 @@ the rest.
 [[questions]]
 question = "How do I report a problem?"
 answer = '''
-In Mixyun, Settings › About › Report a problem opens a new issue on
+In MixYun, Settings › About › Report a problem opens a new issue on
 GitHub in your browser, with your version, system, tools, theme and
 plugins filled in; nothing goes until you send it. Open logs folder,
 beside it, shows the log to attach, once you've read it. Or open an
-[issue](https://github.com/Mixyun/mixyun/issues) yourself.
+[issue](https://github.com/mixyun/mixyun/issues) yourself.
 [Troubleshooting](@/docs/troubleshooting/index.md) covers the common
 problems first.
 '''

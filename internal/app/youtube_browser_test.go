@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fzn0x/mixmusic/internal/browser"
+	"github.com/mixyun/mixyun/internal/browser"
 )
 
 // fakeBrowsers has a find the browsers found, and sign in with one as
@@ -35,7 +35,7 @@ func TestYouTubeSignInBrowsers(t *testing.T) {
 
 // TestBrowserLogin signs in with the session of the browser's profile, at
 // YouTube Music's sign-in, once it holds YouTube's signing cookies, of
-// which MixMusic keeps those YouTube Music sends: not Google's, those that
+// which MixYun keeps those YouTube Music sends: not Google's, those that
 // expired, or of another path.
 func TestBrowserLogin(t *testing.T) {
 	a, _ := cookieApp(t, signedIn(true))
@@ -92,8 +92,8 @@ func TestBrowserLoginEnds(t *testing.T) {
 	}{
 		{name: "closed", id: "firefox", err: browser.ErrClosed, want: "Firefox closed before you signed in to YouTube Music"},
 		{name: "time is up", id: "firefox", err: context.DeadlineExceeded, want: "signing in to YouTube Music took too long; try again"},
-		{name: "doesn't open", id: "zen", err: errors.New("exec: no such file"), want: "Mixyun couldn't open Zen: exec: no such file"},
-		{name: "not found", id: "brave", want: `Mixyun no longer finds "brave" on this computer`},
+		{name: "doesn't open", id: "zen", err: errors.New("exec: no such file"), want: "MixYun couldn't open Zen: exec: no such file"},
+		{name: "not found", id: "brave", want: `MixYun no longer finds "brave" on this computer`},
 		{name: "cancelled", id: "firefox", cancel: true, want: context.Canceled.Error()},
 	} {
 		t.Run(c.name, func(t *testing.T) {

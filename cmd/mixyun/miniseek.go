@@ -6,8 +6,8 @@ import (
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
-	"github.com/fzn0x/mixmusic/cmd/mixyun/internal/playbackui"
-	"github.com/fzn0x/mixmusic/locales"
+	"github.com/mixyun/mixyun/cmd/mixyun/internal/playbackui"
+	"github.com/mixyun/mixyun/locales"
 )
 
 // The mini player's progress (#371): a line of the accent along the foot

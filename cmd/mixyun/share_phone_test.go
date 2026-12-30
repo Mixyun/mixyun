@@ -10,11 +10,11 @@ import (
 
 	"github.com/egoist/mygo"
 
-	"github.com/fzn0x/mixmusic/internal/media"
-	"github.com/fzn0x/mixmusic/internal/player"
-	"github.com/fzn0x/mixmusic/internal/sharecard"
-	"github.com/fzn0x/mixmusic/locales"
-	"github.com/fzn0x/mixmusic/lyrics"
+	"github.com/mixyun/mixyun/internal/media"
+	"github.com/mixyun/mixyun/internal/player"
+	"github.com/mixyun/mixyun/internal/sharecard"
+	"github.com/mixyun/mixyun/locales"
+	"github.com/mixyun/mixyun/lyrics"
 )
 
 // sheets records what the share sheet is opened with, as a phone opens it.
@@ -101,7 +101,7 @@ func TestPhoneShare(t *testing.T) {
 	if b := img.Bounds(); b.Dx() != sharecard.Story.W || b.Dy() != sharecard.Story.H {
 		t.Errorf("the story's image is %v", b)
 	}
-	if dir := filepath.Dir(o.Files[0]); filepath.Base(dir) != "mixmusic-share" {
+	if dir := filepath.Dir(o.Files[0]); filepath.Base(dir) != "mixyun-share" {
 		t.Errorf("the image is in %s", dir)
 	}
 	_ = os.Remove(o.Files[0])

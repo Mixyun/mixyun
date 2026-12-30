@@ -14,7 +14,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/fzn0x/mixmusic/internal/store"
+	"github.com/mixyun/mixyun/internal/store"
 )
 
 // The folders a sync keeps in the data folder, which neither sync nor go

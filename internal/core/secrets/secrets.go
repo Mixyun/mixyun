@@ -1,5 +1,5 @@
 // Package secrets provides MyGo-free access to the same OS credential store
-// entries and file fallbacks that Mixyun's desktop app uses via mygo.Secrets.
+// entries and file fallbacks that MixYun's desktop app uses via mygo.Secrets.
 package secrets
 
 import (
@@ -11,12 +11,12 @@ import (
 	"path/filepath"
 	"sync"
 
-	"github.com/fzn0x/mixmusic/internal/core/paths"
-	"github.com/fzn0x/mixmusic/internal/store"
+	"github.com/mixyun/mixyun/internal/core/paths"
+	"github.com/mixyun/mixyun/internal/store"
 )
 
-// DefaultService is the service name under which Mixyun stores credentials,
-// matching mygo.config.ts's identifier ("app.mixmusic.desktop").
+// DefaultService is the service name under which MixYun stores credentials,
+// matching mygo.config.ts's identifier ("app.mixyun.desktop").
 const DefaultService = paths.AppIdentifier
 
 // Secret keys and fallback filenames matching internal/app.
@@ -86,7 +86,7 @@ func NewStoreWithKeeper(dir, key, plain, sealed string, keep Keeper) *Store {
 	return NewStoreWith(dir, key, plain, sealed, keep, userSealer)
 }
 
-func (s *Store) purpose() []byte { return []byte("MixMusic " + s.key) }
+func (s *Store) purpose() []byte { return []byte("MixYun " + s.key) }
 
 // Load returns the secret or ErrNotFound.
 func (s *Store) Load() ([]byte, error) {

@@ -10,8 +10,8 @@ import (
 
 	"github.com/egoist/mygo"
 
-	"github.com/fzn0x/mixmusic/builtin"
-	"github.com/fzn0x/mixmusic/internal/settings"
+	"github.com/mixyun/mixyun/builtin"
+	"github.com/mixyun/mixyun/internal/settings"
 )
 
 // fakeAccess is Android's permission to read the songs, which Ask gives
@@ -86,7 +86,7 @@ func untilTitles(t *testing.T, l *LocalFiles, want ...string) {
 }
 
 // TestPhoneMusicAllowed reads the phone's own folder alone (#902), and on
-// Android only once the user let MixMusic read it: before, the index holds
+// Android only once the user let MixYun read it: before, the index holds
 // nothing, and Allow asks, then reads the folder.
 func TestPhoneMusicAllowed(t *testing.T) {
 	acc := &fakeAccess{answer: true}
@@ -98,7 +98,7 @@ func TestPhoneMusicAllowed(t *testing.T) {
 	a.startLocalFiles()
 	time.Sleep(100 * time.Millisecond)
 	if got := titles(l); len(got) != 0 {
-		t.Fatalf("before the user let MixMusic read the songs, the index holds %q", got)
+		t.Fatalf("before the user let MixYun read the songs, the index holds %q", got)
 	}
 	ok, err := l.AllowPhone(context.Background())
 	if !ok || err != nil || acc.asked != 1 || !l.PhoneAllowed() {

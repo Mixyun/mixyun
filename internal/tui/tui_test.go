@@ -11,11 +11,11 @@ import (
 	"github.com/gdamore/tcell/v2"
 	"github.com/mattn/go-runewidth"
 
-	"github.com/fzn0x/mixmusic/internal/core/catalog"
-	"github.com/fzn0x/mixmusic/internal/media"
-	"github.com/fzn0x/mixmusic/internal/player"
-	"github.com/fzn0x/mixmusic/internal/settings"
-	"github.com/fzn0x/mixmusic/lyrics"
+	"github.com/mixyun/mixyun/internal/core/catalog"
+	"github.com/mixyun/mixyun/internal/media"
+	"github.com/mixyun/mixyun/internal/player"
+	"github.com/mixyun/mixyun/internal/settings"
+	"github.com/mixyun/mixyun/lyrics"
 )
 
 // --- Fake Clock ---
@@ -355,7 +355,7 @@ func (f *fakeBackend) ToggleLike(_ context.Context, t media.Track) (bool, error)
 	return f.liked[t.ID], nil
 }
 func (f *fakeBackend) LikedTracks() []media.Track        { return f.history }
-func (f *fakeBackend) MixyunPlaylists() []media.Playlist { return f.playlists }
+func (f *fakeBackend) MixYunPlaylists() []media.Playlist { return f.playlists }
 func (f *fakeBackend) ServicePlaylists(context.Context) ([]ServicePlaylistGroup, error) {
 	return []ServicePlaylistGroup{{Service: "Spotify", Playlists: f.playlists}}, nil
 }

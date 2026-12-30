@@ -13,11 +13,11 @@ import (
 	"path/filepath"
 	"strconv"
 
-	"github.com/fzn0x/mixmusic/internal/audio"
-	"github.com/fzn0x/mixmusic/internal/localfiles"
-	"github.com/fzn0x/mixmusic/internal/media"
-	"github.com/fzn0x/mixmusic/internal/tags"
-	"github.com/fzn0x/mixmusic/internal/tagwrite"
+	"github.com/mixyun/mixyun/internal/audio"
+	"github.com/mixyun/mixyun/internal/localfiles"
+	"github.com/mixyun/mixyun/internal/media"
+	"github.com/mixyun/mixyun/internal/tags"
+	"github.com/mixyun/mixyun/internal/tagwrite"
 )
 
 // FileTags are the tags of a file on this computer, as the dialog that
@@ -39,12 +39,12 @@ func pathOf(id string) (string, error) {
 
 // cantEdit words why the tags of the file at path can't be changed.
 func cantEdit(path string, err error) error {
-	return fmt.Errorf("Mixyun can't change %s: %w", filepath.Base(path), err)
+	return fmt.Errorf("MixYun can't change %s: %w", filepath.Base(path), err)
 }
 
 // EditableTags reads the tags of the file of a local track, for the dialog
 // that edits them, once it tells why they can't be written: a file
-// read-only, a folder MixMusic can't write in, or a kind of file whose
+// read-only, a folder MixYun can't write in, or a kind of file whose
 // tags it doesn't write, as WAV.
 func (l *LocalFiles) EditableTags(id string) (FileTags, error) {
 	path, err := pathOf(l.a.fileID(id))
@@ -138,7 +138,7 @@ func (l *LocalFiles) CoverOf(path string) (tagwrite.Picture, string, error) {
 	return tagwrite.Picture{MIME: mime, Data: data}, url, nil
 }
 
-// writeOptions are how MixMusic writes tags: the new file must play as
+// writeOptions are how MixYun writes tags: the new file must play as
 // the engine reads files before it takes the old one's place.
 var writeOptions = tagwrite.Options{Check: func(r io.ReadSeeker) error {
 	_, err := audio.Probe(r)

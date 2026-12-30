@@ -11,7 +11,7 @@ import (
 
 	"github.com/egoist/mygo"
 
-	"github.com/fzn0x/mixmusic/internal/store"
+	"github.com/mixyun/mixyun/internal/store"
 )
 
 // keeper is the system's credential store, mygo.Secrets: tests fake it.
@@ -84,7 +84,7 @@ func (a *App) secretStore(dir, key, plain, sealed string) *secretStore {
 }
 
 // purpose is the sealer's purpose for the secret.
-func (s *secretStore) purpose() []byte { return []byte("MixMusic " + s.key) }
+func (s *secretStore) purpose() []byte { return []byte("MixYun " + s.key) }
 
 // Load returns the secret, or mygo.ErrSecretNotFound. One found in a file
 // moves into the credential store when the store answers that it has
@@ -122,9 +122,9 @@ func (s *secretStore) Load() ([]byte, error) {
 		case rerr == nil:
 			if s.seal != nil || notFound {
 				if serr := s.save(data); serr != nil {
-					log.Printf("mixmusic: moving %s: %v", filepath.Base(s.plain), serr)
+					log.Printf("mixyun: moving %s: %v", filepath.Base(s.plain), serr)
 				} else {
-					log.Printf("mixmusic: moved %s out of %s, in plain text", s.key, filepath.Base(s.plain))
+					log.Printf("mixyun: moved %s out of %s, in plain text", s.key, filepath.Base(s.plain))
 				}
 			}
 			return data, nil
@@ -159,11 +159,11 @@ func (s *secretStore) save(data []byte) error {
 		return err
 	case s.seal != nil:
 		if serr := s.writeSealed(data); serr != nil {
-			log.Printf("mixmusic: the Credential Manager can't keep %s: %v", s.key, err)
-			return fmt.Errorf("Windows did not let Mixyun keep your sign-in: %w", serr)
+			log.Printf("mixyun: the Credential Manager can't keep %s: %v", s.key, err)
+			return fmt.Errorf("Windows did not let MixYun keep your sign-in: %w", serr)
 		}
 		removeFile(s.plain)
-		s.tell("store", "mixmusic: the Credential Manager can't keep %s (%v): keeping it encrypted for the Windows user in %s", s.key, err, filepath.Base(s.sealed))
+		s.tell("store", "mixyun: the Credential Manager can't keep %s (%v): keeping it encrypted for the Windows user in %s", s.key, err, filepath.Base(s.sealed))
 		return nil
 	case s.plain != "":
 		// os.CreateTemp makes it readable by the user alone.
@@ -201,13 +201,13 @@ func (s *secretStore) readSealed() ([]byte, bool) {
 	sealed, err := os.ReadFile(s.sealed)
 	if err != nil {
 		if !errors.Is(err, os.ErrNotExist) {
-			s.tell("read", "mixmusic: reading %s: %v", filepath.Base(s.sealed), err)
+			s.tell("read", "mixyun: reading %s: %v", filepath.Base(s.sealed), err)
 		}
 		return nil, false
 	}
 	data, err := s.seal.unprotect(sealed, s.purpose())
 	if err != nil {
-		s.tell("open", "mixmusic: %s doesn't open, as if signed out: %v", filepath.Base(s.sealed), err)
+		s.tell("open", "mixyun: %s doesn't open, as if signed out: %v", filepath.Base(s.sealed), err)
 		return nil, false
 	}
 	return data, true
@@ -227,7 +227,7 @@ func removeFile(f string) {
 		return
 	}
 	if err := os.Remove(f); err != nil && !errors.Is(err, os.ErrNotExist) {
-		log.Printf("mixmusic: removing %s: %v", filepath.Base(f), err)
+		log.Printf("mixyun: removing %s: %v", filepath.Base(f), err)
 	}
 }
 

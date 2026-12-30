@@ -3,7 +3,7 @@ package youtube
 import (
 	"context"
 
-	"github.com/fzn0x/mixmusic/internal/media"
+	"github.com/mixyun/mixyun/internal/media"
 )
 
 // Song returns the song or video of videoID as YouTube Music tells it: its

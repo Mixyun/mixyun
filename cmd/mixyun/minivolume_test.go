@@ -6,8 +6,8 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	"github.com/fzn0x/mixmusic/internal/player"
-	"github.com/fzn0x/mixmusic/internal/settings"
+	"github.com/mixyun/mixyun/internal/player"
+	"github.com/mixyun/mixyun/internal/settings"
 )
 
 // TestMiniVolume mutes and unmutes from the mini player's volume button,
@@ -162,7 +162,7 @@ func TestMiniVolumeFits(t *testing.T) {
 				}
 				return top, bottom
 			}
-			_, windowFoot := row("Open Mixyun", "Close the mini player")
+			_, windowFoot := row("Open MixYun", "Close the mini player")
 			panelsTop, panelsFoot := row("Queue", "Lyrics", "Output device")
 			transportTop, _ := row("Previous", "Pause", "Next", "Repeat: off", "Like", "Dislike", "Mute")
 			if panelsTop < windowFoot-0.01 || transportTop < panelsFoot-0.01 {

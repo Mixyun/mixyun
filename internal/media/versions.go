@@ -235,7 +235,7 @@ func foldTitle(s string) string {
 // one album, as this file's comment tells, the album as first put out
 // first, then its editions, in the order of the list, each edition's
 // explicit version first (explicitFirst). The groups come in the order of
-// their first albums in the list. Albums of this computer and of MixMusic
+// their first albums in the list. Albums of this computer and of MixYun
 // itself are each a group of their own.
 func GroupVersions(albums []Album) [][]Album {
 	type entry struct {

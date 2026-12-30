@@ -8,7 +8,7 @@ import (
 	"context"
 	"errors"
 
-	"github.com/fzn0x/mixmusic/internal/media"
+	"github.com/mixyun/mixyun/internal/media"
 )
 
 // ErrAlreadyInPlaylist is an add of tracks a playlist or a mix holds

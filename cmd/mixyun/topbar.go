@@ -8,9 +8,9 @@ import (
 
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
-	"github.com/fzn0x/mixmusic/internal/media"
-	"github.com/fzn0x/mixmusic/internal/settings"
-	"github.com/fzn0x/mixmusic/locales"
+	"github.com/mixyun/mixyun/internal/media"
+	"github.com/mixyun/mixyun/internal/settings"
+	"github.com/mixyun/mixyun/locales"
 )
 
 // topBar holds the history arrows and the refresh button,
@@ -474,7 +474,7 @@ func (s *shell) chooseSuggested(kind string) {
 			return
 		}
 	}
-	log.Printf("mixmusic: capture: no %s among the suggestions", kind)
+	log.Printf("mixyun: capture: no %s among the suggestions", kind)
 }
 
 // openSuggested plays a song the box suggested at once, with its radio

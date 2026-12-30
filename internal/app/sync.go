@@ -2,7 +2,7 @@ package app
 
 // Sync through a private GitHub repository (#62): internal/gitsync merges
 // and pushes, and this file runs it as the app needs. A sync runs as
-// Mixyun starts, before anything opens the files, for a few seconds at
+// MixYun starts, before anything opens the files, for a few seconds at
 // most; a few seconds after the library, the settings or the covers
 // change, and every quarter of an hour, while it runs; and as it quits,
 // once what waits to be saved is. While it runs, the queue and the
@@ -26,8 +26,8 @@ import (
 
 	"github.com/egoist/mygo/netproxy"
 
-	"github.com/fzn0x/mixmusic/internal/gitsync"
-	"github.com/fzn0x/mixmusic/internal/store"
+	"github.com/mixyun/mixyun/internal/gitsync"
+	"github.com/mixyun/mixyun/internal/store"
 )
 
 const (
@@ -40,11 +40,11 @@ const (
 
 // When syncs run.
 var (
-	// syncStartWait is how long Mixyun waits for the sync as it starts,
+	// syncStartWait is how long MixYun waits for the sync as it starts,
 	// and syncQuitWait as it quits: a slow network doesn't hold it longer.
 	syncStartWait = 4 * time.Second
 	syncQuitWait  = 5 * time.Second
-	// syncLook is how often the files are looked at while Mixyun runs: a
+	// syncLook is how often the files are looked at while MixYun runs: a
 	// change syncs once they rested that long. syncEvery is how often a
 	// sync runs anyway, for what the other computers pushed.
 	syncLook  = 5 * time.Second
@@ -223,10 +223,10 @@ func (a *App) syncOnce(ctx context.Context, when syncWhen) (gitsync.Result, erro
 		}
 		return nil
 	}); err != nil {
-		log.Printf("mixmusic: keeping how the sync went: %v", err)
+		log.Printf("mixyun: keeping how the sync went: %v", err)
 	}
 	if len(res.Conflicts) > 0 {
-		log.Printf("mixmusic: the sync couldn't merge %d files, and kept the copies that lost in %s", len(res.Conflicts), gitsync.ConflictsDir)
+		log.Printf("mixyun: the sync couldn't merge %d files, and kept the copies that lost in %s", len(res.Conflicts), gitsync.ConflictsDir)
 	}
 	sy.mu.Lock()
 	sy.synced = a.syncPrint(syncTriggers)
@@ -247,7 +247,7 @@ func (a *App) syncFailed(err error) error {
 		c.Failure, c.Failed = f, time.Now()
 		return nil
 	}); uerr != nil {
-		log.Printf("mixmusic: keeping how the sync went: %v", uerr)
+		log.Printf("mixyun: keeping how the sync went: %v", uerr)
 	}
 	a.sync.mu.Lock()
 	a.sync.last = time.Now().Add(syncRetry - syncEvery)
@@ -341,7 +341,7 @@ func (a *App) syncWrite(s *gitsync.Syncer, p string, was, data []byte) error {
 }
 
 // The parts of the data folder: those whose change starts a sync while
-// Mixyun runs (the play log and the places of episodes, which change as
+// MixYun runs (the play log and the places of episodes, which change as
 // it plays, go with the next), those such a sync holds, and the others.
 var (
 	syncTriggers = []string{gitsync.LibraryFile, gitsync.SettingsFile, gitsync.CoversDir}
@@ -367,7 +367,7 @@ func (a *App) syncPrint(parts []string) string {
 	return b.String()
 }
 
-// watchSync syncs while Mixyun runs: a change once the files rested
+// watchSync syncs while MixYun runs: a change once the files rested
 // syncLook, and every syncEvery.
 func (a *App) watchSync() {
 	ctx, stop := context.WithCancel(context.Background())
@@ -404,7 +404,7 @@ func (a *App) watchSync() {
 	}()
 }
 
-// stopSync stops the syncs while Mixyun runs, and waits for the one that
+// stopSync stops the syncs while MixYun runs, and waits for the one that
 // runs, if one does.
 func (a *App) stopSync() {
 	sy := a.sync
@@ -417,7 +417,7 @@ func (a *App) stopSync() {
 	sy.run.Unlock()
 }
 
-// syncOnQuit syncs as Mixyun quits, once what waits to be saved is, when
+// syncOnQuit syncs as MixYun quits, once what waits to be saved is, when
 // anything changed since the last sync: for syncQuitWait at most.
 func (a *App) syncOnQuit() {
 	a.sync.quit.Do(func() {

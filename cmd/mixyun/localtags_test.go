@@ -10,10 +10,10 @@ import (
 
 	"github.com/egoist/mygo"
 
-	"github.com/fzn0x/mixmusic/internal/media"
-	"github.com/fzn0x/mixmusic/internal/settings"
-	"github.com/fzn0x/mixmusic/internal/tags"
-	"github.com/fzn0x/mixmusic/internal/tagwrite"
+	"github.com/mixyun/mixyun/internal/media"
+	"github.com/mixyun/mixyun/internal/settings"
+	"github.com/mixyun/mixyun/internal/tags"
+	"github.com/mixyun/mixyun/internal/tagwrite"
 )
 
 // The songs of these tests are made up; their files are FLAC of the flac
@@ -157,7 +157,7 @@ func TestEditInfoProblems(t *testing.T) {
 	showComputer(t, s, tt)
 	choose(t, s, tt, "Voice memo", "Edit info…")
 	until(t, s, tt, "the notice", func() bool {
-		return tt.HasText("Mixyun can't change Voice memo.wav: Mixyun doesn't change the tags of this kind of file")
+		return tt.HasText("MixYun can't change Voice memo.wav: MixYun doesn't change the tags of this kind of file")
 	})
 	if s.tagDialogs.edit.open.Peek() {
 		t.Error("a dialog opened of a WAV file")

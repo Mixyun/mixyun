@@ -1,5 +1,5 @@
-// Adapted from fzn0x/mixmusic at c2fcd83c19a5.
-// Copyright (c) 2026 MixMusic contributors. See LICENSE-MIT.
+// Adapted from mixyun/mixyun at c2fcd83c19a5.
+// Copyright (c) 2026 MixYun contributors. See LICENSE-MIT.
 
 package main
 
@@ -13,11 +13,11 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	"github.com/fzn0x/mixmusic/internal/app"
-	"github.com/fzn0x/mixmusic/internal/library"
-	"github.com/fzn0x/mixmusic/internal/media"
-	"github.com/fzn0x/mixmusic/internal/taste"
-	"github.com/fzn0x/mixmusic/locales"
+	"github.com/mixyun/mixyun/internal/app"
+	"github.com/mixyun/mixyun/internal/library"
+	"github.com/mixyun/mixyun/internal/media"
+	"github.com/mixyun/mixyun/internal/taste"
+	"github.com/mixyun/mixyun/locales"
 )
 
 func tastePoint(x, y float32) ui.Point { return ui.Point{X: x, Y: y} }
@@ -364,7 +364,7 @@ func TestTasteLinkDetails(t *testing.T) {
 		if !ok || plot.W <= 0 || plot.X < 0 || plot.X+plot.W > float32(width)+1 {
 			t.Fatalf("%d: plot %v", width, plot)
 		}
-		dir := os.Getenv("MIXMUSIC_RENDER")
+		dir := os.Getenv("MIXYUN_RENDER")
 		if dir != "" {
 			saveRenderFrame(t, tt, dir, "taste-"+count(width))
 		}

@@ -118,7 +118,7 @@ func (g pipeGraph) update(batch []pipeObject) bool {
 }
 
 func ownStream(pid, name string) bool {
-	return pid == strconv.Itoa(os.Getpid()) || name == "Mixyun"
+	return pid == strconv.Itoa(os.Getpid()) || name == "MixYun"
 }
 
 func silentChannels[T float64 | uint32](volumes []T) bool {

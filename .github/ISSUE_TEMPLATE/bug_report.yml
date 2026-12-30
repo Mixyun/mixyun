@@ -1,5 +1,5 @@
 name: Something does not work
-description: Tell us what went wrong in Mixyun.
+description: Tell us what went wrong in MixYun.
 labels: [bug]
 body:
   - type: textarea
@@ -19,7 +19,7 @@ body:
   - type: input
     id: version
     attributes:
-      label: Mixyun version
+      label: MixYun version
       description: Settings › About shows it (or `mixyun --version` for the terminal client).
     validations:
       required: true

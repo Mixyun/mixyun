@@ -7,15 +7,15 @@ import (
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
-	"github.com/fzn0x/mixmusic/internal/app"
-	"github.com/fzn0x/mixmusic/internal/settings"
-	"github.com/fzn0x/mixmusic/locales"
+	"github.com/mixyun/mixyun/internal/app"
+	"github.com/mixyun/mixyun/internal/settings"
+	"github.com/mixyun/mixyun/locales"
 )
 
 // The groups of Settings › Playback: the Spotify tracks and the sound
 // here, the others in their features' files.
 
-// spotifyPlaysHere tells whether MixMusic plays Spotify itself: on Windows
+// spotifyPlaysHere tells whether MixYun plays Spotify itself: on Windows
 // and macOS, whose webviews decrypt Spotify's audio.
 var spotifyPlaysHere = app.SpotifyPlaysHere()
 

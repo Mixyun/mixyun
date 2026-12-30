@@ -14,10 +14,10 @@ import (
 
 	"github.com/egoist/mygo/i18n"
 
-	"github.com/fzn0x/mixmusic/internal/app"
-	"github.com/fzn0x/mixmusic/internal/library"
-	"github.com/fzn0x/mixmusic/internal/media"
-	"github.com/fzn0x/mixmusic/internal/sharecard"
+	"github.com/mixyun/mixyun/internal/app"
+	"github.com/mixyun/mixyun/internal/library"
+	"github.com/mixyun/mixyun/internal/media"
+	"github.com/mixyun/mixyun/internal/sharecard"
 )
 
 // recapPlays makes the history of a user who played made-up songs in 2025
@@ -173,7 +173,7 @@ func TestRecapSave(t *testing.T) {
 		button string
 		size   sharecard.Size
 		name   string
-	}{{"save image", sharecard.Square, "Mixyun 2026.png"}, {"save image for a story", sharecard.Story, "Mixyun 2026 story.png"}} {
+	}{{"save image", sharecard.Square, "MixYun 2026.png"}, {"save image for a story", sharecard.Story, "MixYun 2026 story.png"}} {
 		path := filepath.Join(dir, sizeName(tc.size)+".png")
 		asked := savesTo(t, path)
 		click(t, s, tt, tc.button)

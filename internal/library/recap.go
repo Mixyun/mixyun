@@ -5,7 +5,7 @@ import (
 	"slices"
 	"time"
 
-	"github.com/fzn0x/mixmusic/internal/media"
+	"github.com/mixyun/mixyun/internal/media"
 )
 
 // recapTop is how many songs, artists and albums a recap ranks.

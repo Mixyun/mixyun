@@ -11,7 +11,7 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/fzn0x/mixmusic/internal/stream"
+	"github.com/mixyun/mixyun/internal/stream"
 )
 
 // validID tells whether id names an item alone: Jellyfin's IDs are hex or

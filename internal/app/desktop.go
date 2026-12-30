@@ -12,12 +12,12 @@ import (
 
 	"github.com/egoist/mygo"
 
-	"github.com/fzn0x/mixmusic/internal/settings"
+	"github.com/mixyun/mixyun/internal/settings"
 )
 
-// URLScheme is the scheme of MixMusic's deep links, such as
-// mixmusic://search?q=daft+punk.
-const URLScheme = "mixmusic"
+// URLScheme is the scheme of MixYun's deep links, such as
+// mixyun://search?q=daft+punk.
+const URLScheme = "mixyun"
 
 // mediaKeys are the global shortcuts of the keyboard's media keys.
 var mediaKeys = map[string]Command{
@@ -27,7 +27,7 @@ var mediaKeys = map[string]Command{
 	"MediaStop":          CommandPause,
 }
 
-// Start opens the main window and puts MixMusic on the desktop: the tray
+// Start opens the main window and puts MixYun on the desktop: the tray
 // icon, the media keys and the user's global shortcuts, the deep links of
 // portable copies. It runs once the app is ready. Phones have none of
 // these: what belongs to computers stays out there (#885).
@@ -35,7 +35,7 @@ func (a *App) Start() {
 	// Quitting closes every window; the main window must close then, not
 	// hide in the tray, or the quit stops there.
 	mygo.App.OnBeforeQuit(func(*mygo.QuitEvent) { a.quitting.Store(true) })
-	// What waits a moment to be saved is saved as MixMusic quits: once its
+	// What waits a moment to be saved is saved as MixYun quits: once its
 	// windows closed, before the single instance lock is released and an
 	// update's restart starts the new copy, and again once the loop
 	// stopped, which is all that runs when Windows ends the session. The
@@ -46,22 +46,22 @@ func (a *App) Start() {
 	mygo.App.OnQuit(a.flush)
 	// Then what changed goes to the repository the sync goes through.
 	mygo.App.OnWillQuit(func(*mygo.QuitEvent) { a.syncOnQuit() })
-	// The listener stops hearing Spotify as MixMusic quits: on macOS, its
+	// The listener stops hearing Spotify as MixYun quits: on macOS, its
 	// tap and the device that reads it go.
 	mygo.App.OnWillQuit(func(*mygo.QuitEvent) {
 		if l := a.listen.Load(); l != nil {
 			l.close()
 		}
 	})
-	if registersScheme(runtime.GOOS, mygo.App.IsPackaged()) && os.Getenv("MIXMUSIC_PREVIEW") == "" {
+	if registersScheme(runtime.GOOS, mygo.App.IsPackaged()) && os.Getenv("MIXYUN_PREVIEW") == "" {
 		if err := mygo.App.RegisterURLScheme(URLScheme); err != nil {
-			log.Printf("mixmusic: registering %s links: %v", URLScheme, err)
+			log.Printf("mixyun: registering %s links: %v", URLScheme, err)
 		}
 	}
 	if a.openMain(mygo.App.WasOpenedAtLogin()) == nil {
 		return
 	}
-	// Edits of settings.json apply while MixMusic runs. The watch starts
+	// Edits of settings.json apply while MixYun runs. The watch starts
 	// beside the main thread, as WatchFiles waits for it to enroll.
 	ctx, stop := context.WithCancel(context.Background())
 	a.mu.Lock()
@@ -92,7 +92,7 @@ func (a *App) Start() {
 	go a.keepYTDLPCurrent()
 }
 
-// keepYTDLPCurrent updates the yt-dlp MixMusic installed a minute after
+// keepYTDLPCurrent updates the yt-dlp MixYun installed a minute after
 // start, then once a day: YouTube changes often, and an old yt-dlp stops
 // finding its streams. Phones run no yt-dlp: it returns at once there.
 func (a *App) keepYTDLPCurrent() {
@@ -108,22 +108,22 @@ func (a *App) keepYTDLPCurrent() {
 		cancel()
 		switch {
 		case err != nil:
-			log.Printf("mixmusic: updating yt-dlp: %v", err)
+			log.Printf("mixyun: updating yt-dlp: %v", err)
 		case updated:
-			log.Printf("mixmusic: updated yt-dlp")
+			log.Printf("mixyun: updated yt-dlp")
 		}
 	}
 }
 
-// openMain opens the main window, with its player, hidden when MixMusic
-// starts at login. Where MixMusic can't play, it says why and quits, and
+// openMain opens the main window, with its player, hidden when MixYun
+// starts at login. Where MixYun can't play, it says why and quits, and
 // returns nil. With close to the tray on, closing it hides it, on macOS
 // out of full screen first.
 func (a *App) openMain(hidden bool) *mygo.Window {
 	if _, err := a.startGoPlayer(); err != nil {
-		log.Printf("mixmusic: can't play: %v", err)
-		_, _ = mygo.Dialog.Message(mygo.MessageOptions{Type: mygo.MessageError, Title: "Mixyun",
-			Message: "Mixyun can't play on this computer", Detail: err.Error()})
+		log.Printf("mixyun: can't play: %v", err)
+		_, _ = mygo.Dialog.Message(mygo.MessageOptions{Type: mygo.MessageError, Title: "MixYun",
+			Message: "MixYun can't play on this computer", Detail: err.Error()})
 		mygo.App.Quit()
 		return nil
 	}
@@ -160,7 +160,7 @@ func (a *App) openMain(hidden bool) *mygo.Window {
 		a.closeNotch()
 		a.placeStatusLyrics()
 		// Spotify's hidden page goes with the main window: open, it would
-		// keep MixMusic running, and playing, with no window to show it.
+		// keep MixYun running, and playing, with no window to show it.
 		a.here.close()
 	})
 	a.mu.Lock()
@@ -304,7 +304,7 @@ func (a *App) setupTray() {
 	lock := &mygo.MenuItem{Label: "Lock floating window", Type: mygo.MenuItemCheckbox, Click: func(it *mygo.MenuItem, _ *mygo.Window) {
 		on := it.IsChecked()
 		if _, err := (&Preferences{a}).Update(func(s *settings.Settings) { s.FloatLocked = on }); err != nil {
-			log.Printf("mixmusic: locking the floating window: %v", err)
+			log.Printf("mixyun: locking the floating window: %v", err)
 		}
 	}}
 	lock.Checked = a.settings.Get().FloatLocked
@@ -313,20 +313,20 @@ func (a *App) setupTray() {
 		{Label: "Next", Click: cmd(CommandNext)},
 		{Label: "Previous", Click: cmd(CommandPrevious)},
 		mygo.Separator(),
-		{Label: "Show Mixyun", Click: func(*mygo.MenuItem, *mygo.Window) { a.showMain() }},
+		{Label: "Show MixYun", Click: func(*mygo.MenuItem, *mygo.Window) { a.showMain() }},
 		{Label: "Mini player", Click: func(*mygo.MenuItem, *mygo.Window) { a.showMini() }},
 	}
 	if runtime.GOOS != "linux" { // which has no floating lyrics (toggleFloat)
 		items = append(items, &mygo.MenuItem{Label: "Floating window", Click: func(*mygo.MenuItem, *mygo.Window) { a.toggleFloat() }}, lock)
 	}
 	menu := mygo.NewMenu(append(items, mygo.Separator(), &mygo.MenuItem{Role: mygo.RoleQuit}))
-	opts := mygo.TrayOptions{Icon: a.opts.TrayIcon, ToolTip: "Mixyun"}
+	opts := mygo.TrayOptions{Icon: a.opts.TrayIcon, ToolTip: "MixYun"}
 	if runtime.GOOS == "linux" {
 		opts.Menu = menu // AppIndicator reports no clicks: it shows the menu
 	}
 	tray, err := mygo.NewTray(opts)
 	if err != nil {
-		log.Printf("mixmusic: tray: %v", err)
+		log.Printf("mixyun: tray: %v", err)
 		return
 	}
 	if runtime.GOOS != "linux" {
@@ -344,7 +344,7 @@ func (a *App) setupTray() {
 	a.mu.Unlock()
 }
 
-// registersScheme tells whether MixMusic registers its links with the
+// registersScheme tells whether MixYun registers its links with the
 // system as it starts on goos: a copy that isn't packaged does, as a
 // portable one, on Windows and Linux. Packages register them as they
 // install, and macOS and phones know them from the bundle and the
@@ -358,7 +358,7 @@ func registersScheme(goos string, packaged bool) bool {
 // headphones control the player there.
 func (a *App) applyMediaKeys(on bool) {
 	// A preview build never takes the installed app's media keys.
-	if os.Getenv("MIXMUSIC_PREVIEW") != "" {
+	if os.Getenv("MIXYUN_PREVIEW") != "" {
 		on = false
 	}
 	// macOS delivers media keys through Now Playing. Registering them as
@@ -379,7 +379,7 @@ func (a *App) applyMediaKeys(on bool) {
 			continue
 		}
 		if err := mygo.GlobalShortcut.Register(key, func() { a.command(PlayerCommand{Command: c}) }); err != nil {
-			log.Printf("mixmusic: media key %s: %v", key, err)
+			log.Printf("mixyun: media key %s: %v", key, err)
 		}
 	}
 }
@@ -387,8 +387,8 @@ func (a *App) applyMediaKeys(on bool) {
 // deepLinkPathRe matches the paths deep links may open.
 var deepLinkPathRe = regexp.MustCompile(`^/(search|album|artist|playlist|library|settings|marketplace|lyrics|stats|explore|mood)(/[A-Za-z0-9:_%=-]*)?$`)
 
-// HandleURL opens a deep link: mixmusic://search?q=…, mixmusic://album/<id>,
-// mixmusic://play/<track id> and the like. Register it with
+// HandleURL opens a deep link: mixyun://search?q=…, mixyun://album/<id>,
+// mixyun://play/<track id> and the like. Register it with
 // mygo.App.OnOpenURL before the app runs.
 func (a *App) HandleURL(raw string) {
 	u, err := url.Parse(raw)
@@ -397,7 +397,7 @@ func (a *App) HandleURL(raw string) {
 	}
 	path := "/" + u.Host + strings.TrimSuffix(u.Path, "/")
 	mygo.App.WhenReady(func() {
-		// mixmusic://next and the like control the player, and show
+		// mixyun://next and the like control the player, and show
 		// nothing.
 		if a.followControl(u) {
 			return
@@ -444,9 +444,9 @@ func (a *App) OnNavigate(fn func(target string)) (cancel func()) {
 	}
 }
 
-// SecondInstance shows the main window when the user starts MixMusic again,
+// SecondInstance shows the main window when the user starts MixYun again,
 // unless the start asks for commands of the player, as --next or
-// mixmusic://next do: they run with no window coming forward (#590).
+// mixyun://next do: they run with no window coming forward (#590).
 func (a *App) SecondInstance(args []string, _ string) {
 	whenReady(func() {
 		if !a.controlled(args) {
@@ -471,7 +471,7 @@ func (a *App) Activate(bool) {
 
 // whenReady runs fn now once MyGo is ready, and before then once it is,
 // after Start opened the main window: no window can open earlier, and a
-// second start of MixMusic, or a click on its Dock icon, can come while it
+// second start of MixYun, or a click on its Dock icon, can come while it
 // is still starting (#305).
 func whenReady(fn func()) {
 	if mygo.App.IsReady() {

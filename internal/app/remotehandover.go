@@ -21,10 +21,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/fzn0x/mixmusic/internal/media"
-	"github.com/fzn0x/mixmusic/internal/player"
-	"github.com/fzn0x/mixmusic/internal/remote"
-	"github.com/fzn0x/mixmusic/internal/stream"
+	"github.com/mixyun/mixyun/internal/media"
+	"github.com/mixyun/mixyun/internal/player"
+	"github.com/mixyun/mixyun/internal/remote"
+	"github.com/mixyun/mixyun/internal/stream"
 )
 
 // handOverFor bounds a hand-over, from sending it to the other computer's
@@ -83,7 +83,7 @@ func (rc *Remote) HandOver(id string) (HandedOver, error) {
 	defer cancel()
 	taken, err := s.HandOver(ctx, h)
 	if err != nil {
-		log.Printf("mixmusic: remote control: handing over to %s: %v", s.Name(), err)
+		log.Printf("mixyun: remote control: handing over to %s: %v", s.Name(), err)
 		if errors.Is(err, context.DeadlineExceeded) {
 			return HandedOver{}, errors.New(s.Name() + " didn't answer in time: what plays here plays on")
 		}
@@ -92,7 +92,7 @@ func (rc *Remote) HandOver(id string) (HandedOver, error) {
 	if taken.Kept > 0 {
 		p.Pause()
 	}
-	log.Printf("mixmusic: remote control: handed %d tracks over to %s, which left out %d", taken.Kept, s.Name(), taken.Left)
+	log.Printf("mixyun: remote control: handed %d tracks over to %s, which left out %d", taken.Kept, s.Name(), taken.Left)
 	return HandedOver{Kept: taken.Kept, Left: taken.Left, CurrentLeft: taken.CurrentLeft}, nil
 }
 
@@ -208,7 +208,7 @@ func (h remoteHost) TakeOver(fp remote.Fingerprint, ho remote.HandOver) remote.T
 	p.TakeOver(tracks, at, pos, ho.Playing, ho.Shuffle, repeat)
 	taken.Kept, taken.Left = len(tracks), len(ho.Queue)-len(tracks)
 	name := a.pairedName(fp)
-	log.Printf("mixmusic: remote control: %s handed %d tracks over, of which %d were left out", name, len(ho.Queue), taken.Left)
+	log.Printf("mixyun: remote control: %s handed %d tracks over, of which %d were left out", name, len(ho.Queue), taken.Left)
 	a.notifyRemote(name + " moved what it played to this computer")
 	return taken
 }

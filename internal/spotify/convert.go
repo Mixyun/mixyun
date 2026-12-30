@@ -5,10 +5,10 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/fzn0x/mixmusic/internal/media"
+	"github.com/mixyun/mixyun/internal/media"
 )
 
-// The objects of the Web API, as far as MixMusic reads them.
+// The objects of the Web API, as far as MixYun reads them.
 
 type image struct {
 	URL    string `json:"url"`

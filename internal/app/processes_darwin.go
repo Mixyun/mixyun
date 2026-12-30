@@ -8,7 +8,7 @@ import (
 
 	"github.com/ebitengine/purego"
 
-	"github.com/fzn0x/mixmusic/internal/audio/output"
+	"github.com/mixyun/mixyun/internal/audio/output"
 )
 
 // WebKit runs under launchd. The responsible PID ties its audio session
@@ -30,9 +30,9 @@ func processes() []proc {
 	return procs
 }
 
-// webViewAudio returns the process that plays what MixMusic's web views
-// play, or 0 for none: WebKit's GPU process of MixMusic's, which macOS
-// holds MixMusic responsible for, as MixMusic itself, a new one at each
+// webViewAudio returns the process that plays what MixYun's web views
+// play, or 0 for none: WebKit's GPU process of MixYun's, which macOS
+// holds MixYun responsible for, as MixYun itself, a new one at each
 // start.
 func webViewAudio(procs []proc) uint32 {
 	self := responsible(uint32(os.Getpid()))

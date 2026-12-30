@@ -1,7 +1,7 @@
 package main
 
 // Settings › AI assistants (#477): whether external MCP assistants may
-// query or control MixMusic, their permissions, how to connect one, and
+// query or control MixYun, their permissions, how to connect one, and
 // those connected. It is off at first; internal/app's assistant*.go serves
 // them, through internal/mcp.
 
@@ -12,18 +12,18 @@ import (
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
-	"github.com/fzn0x/mixmusic/locales"
+	"github.com/mixyun/mixyun/locales"
 )
 
 func init() { addSettings("assistants", 10, (*shell).assistantSettings) }
 
 // The words of the settings' search, and where the docs tell how to add
-// MixMusic to an assistant.
+// MixYun to an assistant.
 const (
 	assistantWords = "ai assistant assistants mcp model context protocol agent llm chat chatbot claude control command server"
 	// assistantHelp is where docs/ai-assistants.md tells how to add
-	// MixMusic to an assistant.
-	assistantHelp = "https://fzn0x.github.io/mixmusic/docs/ai-assistants/"
+	// MixYun to an assistant.
+	assistantHelp = "https://mixyun.github.io/mixyun/docs/ai-assistants/"
 )
 
 //go:embed skills/mixyun/SKILL.md

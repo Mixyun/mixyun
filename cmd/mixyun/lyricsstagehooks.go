@@ -7,8 +7,8 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	"github.com/fzn0x/mixmusic/internal/romaji"
-	"github.com/fzn0x/mixmusic/lyrics"
+	"github.com/mixyun/mixyun/internal/romaji"
+	"github.com/mixyun/mixyun/lyrics"
 )
 
 // hookFrame installs this window's root frame hook and long-lived wave value.

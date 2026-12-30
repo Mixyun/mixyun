@@ -7,10 +7,10 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	"github.com/fzn0x/mixmusic/internal/media"
-	"github.com/fzn0x/mixmusic/internal/pluginsources"
-	"github.com/fzn0x/mixmusic/internal/settings"
-	"github.com/fzn0x/mixmusic/locales"
+	"github.com/mixyun/mixyun/internal/media"
+	"github.com/mixyun/mixyun/internal/pluginsources"
+	"github.com/mixyun/mixyun/internal/settings"
+	"github.com/mixyun/mixyun/locales"
 )
 
 func TestPhoneLibraryOpensSections(t *testing.T) {
@@ -29,7 +29,7 @@ func TestPhoneLibraryOpensSections(t *testing.T) {
 	if !tt.HasText(track.Title) || !tt.HasText(locales.SourcesFiles()) || tt.HasText("Spotify") {
 		t.Fatalf("library index shows %q", tt.Texts())
 	}
-	if dir := os.Getenv("MIXMUSIC_RENDER"); dir != "" {
+	if dir := os.Getenv("MIXYUN_RENDER"); dir != "" {
 		renderTo(t, s, tt, dir, "phone-library-320")
 	}
 	tapOn(t, s, tt, s.lk.words(locales.LibraryLiked()))

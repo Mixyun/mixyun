@@ -10,9 +10,9 @@ import (
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
-	"github.com/fzn0x/mixmusic/internal/app"
-	"github.com/fzn0x/mixmusic/internal/gitsync"
-	"github.com/fzn0x/mixmusic/locales"
+	"github.com/mixyun/mixyun/internal/app"
+	"github.com/mixyun/mixyun/internal/gitsync"
+	"github.com/mixyun/mixyun/locales"
 )
 
 func init() { addSettings("sync", 10, (*shell).syncSettings) }
@@ -53,7 +53,7 @@ func (s *shell) syncChanged() {
 // syncTokenPage is GitHub's page for a new fine-grained token, filled in
 // for the sync: Contents read and write, for the longest GitHub allows,
 // 366 days, rather than its 30.
-const syncTokenPage = "https://github.com/settings/personal-access-tokens/new?name=Mixyun+sync&description=Syncs+Mixyun+between+computers&expires_in=366&contents=write"
+const syncTokenPage = "https://github.com/settings/personal-access-tokens/new?name=MixYun+sync&description=Syncs+MixYun+between+computers&expires_in=366&contents=write"
 
 // syncSettings sync the library, the settings and the history through a
 // private GitHub repository of the user's (#62): set up, while nothing

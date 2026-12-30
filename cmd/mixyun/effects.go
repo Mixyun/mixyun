@@ -13,7 +13,7 @@ import (
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
-	"github.com/fzn0x/mixmusic/internal/addons"
+	"github.com/mixyun/mixyun/internal/addons"
 )
 
 // effects are what the built-in themes' stylesheets add to their tokens in

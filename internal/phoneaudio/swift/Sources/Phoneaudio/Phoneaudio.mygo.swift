@@ -36,7 +36,7 @@ public protocol Output: AnyObject, Closer {
     func delay() -> Int
 }
 
-/// Session is the phone's media session, for MixMusic's own audio engine,
+/// Session is the phone's media session, for MixYun's own audio engine,
 /// which plays through Output: the system shows what plays in its media
 /// controls, and passes on what they ask. On Android it keeps a service of
 /// media playback in the foreground while music plays, with its

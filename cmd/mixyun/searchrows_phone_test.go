@@ -8,11 +8,11 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	"github.com/fzn0x/mixmusic/internal/app"
-	"github.com/fzn0x/mixmusic/internal/media"
-	"github.com/fzn0x/mixmusic/internal/player"
-	"github.com/fzn0x/mixmusic/internal/settings"
-	"github.com/fzn0x/mixmusic/locales"
+	"github.com/mixyun/mixyun/internal/app"
+	"github.com/mixyun/mixyun/internal/media"
+	"github.com/mixyun/mixyun/internal/player"
+	"github.com/mixyun/mixyun/internal/settings"
+	"github.com/mixyun/mixyun/locales"
 )
 
 func TestPhoneSearchBarFollowsScroll(t *testing.T) {
@@ -127,7 +127,7 @@ func TestPhoneSearchFilters(t *testing.T) {
 	if width := 2*s.lk.tileWidth() + s.lk.gap + 2*s.lk.gutter; width > 320 {
 		t.Errorf("two album cards need %v DIPs on a 320-DIP screen", width)
 	}
-	if dir := os.Getenv("MIXMUSIC_RENDER"); dir != "" {
+	if dir := os.Getenv("MIXYUN_RENDER"); dir != "" {
 		renderTo(t, s, tt, dir, "phone-search-320")
 	}
 	choose := func(button, option string) {

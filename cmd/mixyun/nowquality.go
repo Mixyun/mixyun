@@ -12,9 +12,9 @@ import (
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
-	"github.com/fzn0x/mixmusic/internal/app"
-	"github.com/fzn0x/mixmusic/internal/media"
-	"github.com/fzn0x/mixmusic/locales"
+	"github.com/mixyun/mixyun/internal/app"
+	"github.com/mixyun/mixyun/internal/media"
+	"github.com/mixyun/mixyun/locales"
 )
 
 // nowQualityView is the track the line tells of, when it started telling,
@@ -93,7 +93,7 @@ func (s *shell) currentQuality(t media.Track) string {
 
 // qualityLine is info's codec, bit depth, sample rate and bitrate, those
 // it knows, joined by " · ": "" for a track Spotify plays, whose audio
-// MixMusic doesn't see.
+// MixYun doesn't see.
 func qualityLine(info app.TrackInfo) string {
 	if info.Plays == app.PlaysSpotify || info.Plays == app.PlaysConnect {
 		return ""

@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fzn0x/mixmusic/internal/localfiles/localfilestest"
+	"github.com/mixyun/mixyun/internal/localfiles/localfilestest"
 )
 
 // unreadIndex is a test index of two folders of music in its folder,
@@ -37,7 +37,7 @@ func sortedTitles(ti *testIndex) []string {
 }
 
 // TestUnreadFolder keeps the songs of a folder in a folder of music that
-// can't be read, as one MixMusic isn't allowed to, and tells of it, until
+// can't be read, as one MixYun isn't allowed to, and tells of it, until
 // a scan reads it: then a song whose file is gone goes.
 func TestUnreadFolder(t *testing.T) {
 	ti, _, shore := unreadIndex(t)
@@ -81,7 +81,7 @@ func TestUnreadMusicFolder(t *testing.T) {
 	allow := localfilestest.DenyRead(t, ti.dir)
 	ti.scan(t)
 	f := ti.Status().Folders[0]
-	if f.Problem != "Mixyun isn't allowed to read it" || f.Tracks != 3 || len(ti.Tracks()) != 3 {
+	if f.Problem != "MixYun isn't allowed to read it" || f.Tracks != 3 || len(ti.Tracks()) != 3 {
 		t.Errorf("the folder: %+v, %d tracks", f, len(ti.Tracks()))
 	}
 	if !ti.Missing(ti.Tracks()[0].ID) {

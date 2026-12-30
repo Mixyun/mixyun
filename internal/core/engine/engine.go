@@ -1,16 +1,16 @@
 // Package engine holds MyGo-free audio engine configuration and stream key
-// helpers shared between Mixyun's desktop app and mixyun-tui.
+// helpers shared between MixYun's desktop app and mixyun-tui.
 package engine
 
 import (
 	"context"
 	"time"
 
-	"github.com/fzn0x/mixmusic/internal/audio"
-	"github.com/fzn0x/mixmusic/internal/media"
-	"github.com/fzn0x/mixmusic/internal/settings"
-	"github.com/fzn0x/mixmusic/internal/stream"
-	"github.com/fzn0x/mixmusic/internal/subsonic"
+	"github.com/mixyun/mixyun/internal/audio"
+	"github.com/mixyun/mixyun/internal/media"
+	"github.com/mixyun/mixyun/internal/settings"
+	"github.com/mixyun/mixyun/internal/stream"
+	"github.com/mixyun/mixyun/internal/subsonic"
 )
 
 // ApplySettings configures volume curve, 10-band EQ, headphone PEQ,

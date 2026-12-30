@@ -9,7 +9,7 @@ import "github.com/egoist/mygo"
 // app a few seconds there.
 
 // saveAsSuspended saves at once what waits a moment to be saved as
-// the system suspends MixMusic: as a phone's app goes to the background,
+// the system suspends MixYun: as a phone's app goes to the background,
 // and as a computer goes to sleep, which it may not wake from, as a
 // battery runs out. What only a quit does, as the sync of each quit,
 // waits for one.

@@ -76,7 +76,7 @@ func startFirefox(ctx context.Context, b Browser, dir, url string) (session, err
 	p, err := startProcess(b.Path, firefoxArgs(runtime.GOOS, dir, url), func(cmd *exec.Cmd) {
 		// An update of Firefox the user's Firefox downloaded waits for
 		// their Firefox to apply it, rather than this one, which would
-		// start again once updated, apart from MixMusic. Nor does a crash
+		// start again once updated, apart from MixYun. Nor does a crash
 		// of this one, which only signs in, ask to be reported.
 		setEnv(cmd, "MOZ_DISABLE_UPDATE_PROCESSING=1", "MOZ_CRASHREPORTER_DISABLE=1")
 	})

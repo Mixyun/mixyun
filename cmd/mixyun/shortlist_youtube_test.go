@@ -5,7 +5,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/fzn0x/mixmusic/internal/media"
+	"github.com/mixyun/mixyun/internal/media"
 )
 
 // firstOf is the error of a list of YouTube Music's that came in part:
@@ -35,7 +35,7 @@ func youtubeLibraryShell(t *testing.T, playlists *loaded[[]media.Playlist], song
 // TestYouTubeLibraryInPart shows in Library › YouTube Music the playlists
 // and songs of lists that came in part, says how many came, and asks for a
 // list again on its Try again; the new playlist link stays. A list cut at
-// the most MixMusic reads says so, with no Try again.
+// the most MixYun reads says so, with no Try again.
 func TestYouTubeLibraryInPart(t *testing.T) {
 	listFor(t, func() ([]media.Playlist, error) { return []media.Playlist{lateNight}, firstOf(1) })
 	playlists := &loaded[[]media.Playlist]{done: true, value: []media.Playlist{lateNight}, err: firstOf(1)}
@@ -65,10 +65,10 @@ func TestYouTubeLibraryInPart(t *testing.T) {
 	}
 
 	s.loads[youtubeSongsKey] = &loaded[[]media.Track]{done: true, value: []media.Track{testTracks[2]},
-		err: &media.ShortList{Got: 24013, Cut: true, Err: errors.New("youtube music: Mixyun reads no more pages of a list")}}
+		err: &media.ShortList{Got: 24013, Cut: true, Err: errors.New("youtube music: MixYun reads no more pages of a list")}}
 	s.refreshPageView()
 	tt.Frame()
-	if !tt.HasText("Showing the first 24,013 songs, as far as Mixyun reads a list") || tt.HasText("try again") {
+	if !tt.HasText("Showing the first 24,013 songs, as far as MixYun reads a list") || tt.HasText("try again") {
 		t.Errorf("a list cut shows %q", tt.Texts())
 	}
 }

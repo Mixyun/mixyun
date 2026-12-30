@@ -6,12 +6,12 @@ import (
 	"net/http"
 	"testing"
 
-	"github.com/fzn0x/mixmusic/internal/media"
-	"github.com/fzn0x/mixmusic/internal/youtube"
+	"github.com/mixyun/mixyun/internal/media"
+	"github.com/mixyun/mixyun/internal/youtube"
 )
 
 // TestSongSaved asks YouTube Music whether a song is in the library, by
-// its MixMusic ID, from its menu, and nothing of another service, an
+// its MixYun ID, from its menu, and nothing of another service, an
 // episode, or signed out.
 func TestSongSaved(t *testing.T) {
 	ctx := context.Background()

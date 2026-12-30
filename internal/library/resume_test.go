@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fzn0x/mixmusic/internal/media"
+	"github.com/mixyun/mixyun/internal/media"
 )
 
 // told is the episode of an hour id as read when YouTube Music told,
@@ -18,16 +18,16 @@ func told(id string, when time.Time, min float64, played bool) media.Track {
 }
 
 // TestToldPlace starts an episode where YouTube Music last saw the user
-// when that is newer than MixMusic's own place: it changed since MixMusic
-// kept its own. When MixMusic never saw it, the place further along wins.
-// A place near MixMusic's own keeps MixMusic's, and a played one starts
+// when that is newer than MixYun's own place: it changed since MixYun
+// kept its own. When MixYun never saw it, the place further along wins.
+// A place near MixYun's own keeps MixYun's, and a played one starts
 // from the start.
 func TestToldPlace(t *testing.T) {
 	monday := time.Date(2026, 11, 2, 9, 0, 0, 0, time.UTC)
 	tuesday := monday.AddDate(0, 0, 1)
 	for _, c := range []struct {
 		name string
-		// keep is the place MixMusic keeps: the track it played, and the
+		// keep is the place MixYun keeps: the track it played, and the
 		// minute it left it at, or -1 for none, or 60 for played.
 		keep    media.Track
 		keptMin float64

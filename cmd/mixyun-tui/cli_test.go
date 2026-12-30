@@ -11,14 +11,14 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fzn0x/mixmusic/internal/core/control"
-	"github.com/fzn0x/mixmusic/internal/core/paths"
-	"github.com/fzn0x/mixmusic/internal/media"
-	"github.com/fzn0x/mixmusic/internal/player"
-	"github.com/fzn0x/mixmusic/internal/player/playertest"
-	"github.com/fzn0x/mixmusic/internal/settings"
-	"github.com/fzn0x/mixmusic/internal/stream"
-	"github.com/fzn0x/mixmusic/lyrics"
+	"github.com/mixyun/mixyun/internal/core/control"
+	"github.com/mixyun/mixyun/internal/core/paths"
+	"github.com/mixyun/mixyun/internal/media"
+	"github.com/mixyun/mixyun/internal/player"
+	"github.com/mixyun/mixyun/internal/player/playertest"
+	"github.com/mixyun/mixyun/internal/settings"
+	"github.com/mixyun/mixyun/internal/stream"
+	"github.com/mixyun/mixyun/lyrics"
 )
 
 func installTestFiles(t *testing.T, b *StandaloneBackend) {
@@ -38,7 +38,7 @@ func installTestFiles(t *testing.T, b *StandaloneBackend) {
 
 func TestCLICommands(t *testing.T) {
 	dir := t.TempDir()
-	t.Setenv("MIXMUSIC_DATA_DIR", dir)
+	t.Setenv("MIXYUN_DATA_DIR", dir)
 	dirs, err := paths.Resolve()
 	if err != nil {
 		t.Fatal(err)
@@ -85,8 +85,8 @@ func TestCLICommands(t *testing.T) {
 }
 
 func TestCLILocalPlayback(t *testing.T) {
-	t.Setenv("MIXMUSIC_DATA_DIR", t.TempDir())
-	t.Setenv("MIXMUSIC_SILENT", "1")
+	t.Setenv("MIXYUN_DATA_DIR", t.TempDir())
+	t.Setenv("MIXYUN_SILENT", "1")
 	dirs, err := paths.Resolve()
 	if err != nil {
 		t.Fatal(err)
@@ -229,7 +229,7 @@ func TestCLILyrics(t *testing.T) {
 	for _, kind := range []string{"tui", "daemon"} {
 		t.Run(kind, func(t *testing.T) {
 			dir := t.TempDir()
-			t.Setenv("MIXMUSIC_DATA_DIR", dir)
+			t.Setenv("MIXYUN_DATA_DIR", dir)
 			dirs, err := paths.Resolve()
 			if err != nil {
 				t.Fatal(err)
@@ -268,7 +268,7 @@ func TestCLILyrics(t *testing.T) {
 	// No current track is a state of its own, not an error.
 	t.Run("no track", func(t *testing.T) {
 		dir := t.TempDir()
-		t.Setenv("MIXMUSIC_DATA_DIR", dir)
+		t.Setenv("MIXYUN_DATA_DIR", dir)
 		dirs, err := paths.Resolve()
 		if err != nil {
 			t.Fatal(err)
@@ -328,7 +328,7 @@ func TestParseQueueCommand(t *testing.T) {
 
 func TestCLIPlaylists(t *testing.T) {
 	dir := t.TempDir()
-	t.Setenv("MIXMUSIC_DATA_DIR", dir)
+	t.Setenv("MIXYUN_DATA_DIR", dir)
 	dirs, err := paths.Resolve()
 	if err != nil {
 		t.Fatal(err)
@@ -395,8 +395,8 @@ func TestCLIPlaylists(t *testing.T) {
 }
 
 func TestCLIQualityChangesPlayingStream(t *testing.T) {
-	t.Setenv("MIXMUSIC_DATA_DIR", t.TempDir())
-	t.Setenv("MIXMUSIC_SILENT", "1")
+	t.Setenv("MIXYUN_DATA_DIR", t.TempDir())
+	t.Setenv("MIXYUN_SILENT", "1")
 	dirs, err := paths.Resolve()
 	if err != nil {
 		t.Fatal(err)

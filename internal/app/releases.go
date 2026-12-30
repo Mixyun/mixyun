@@ -1,7 +1,7 @@
 package app
 
 // New releases: what the artists the user follows put out lately, in
-// MixMusic or on their services, for Home and Library › Artists. Each
+// MixYun or on their services, for Home and Library › Artists. Each
 // artist's releases are asked of their service at most every
 // releasesFresh, a few artists at once and a bounded number in a look, and
 // kept between runs in releases.json in the cache folder.
@@ -17,8 +17,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/fzn0x/mixmusic/internal/media"
-	"github.com/fzn0x/mixmusic/internal/store"
+	"github.com/mixyun/mixyun/internal/media"
+	"github.com/mixyun/mixyun/internal/store"
 )
 
 // These are how long what was read of an artist's releases holds, and how
@@ -85,7 +85,7 @@ func (b *releaseBook) open(a *App) *store.File[map[string]artistReleases] {
 		}
 		f, err := store.Open(filepath.Join(a.opts.CacheDir, "releases.json"), map[string]artistReleases{})
 		if err != nil {
-			log.Printf("mixmusic: opening the releases of the artists followed: %v", err)
+			log.Printf("mixyun: opening the releases of the artists followed: %v", err)
 			return
 		}
 		b.file = f
@@ -100,7 +100,7 @@ func (b *releaseBook) open(a *App) *store.File[map[string]artistReleases] {
 }
 
 // NewReleases returns what the artists the user follows put out lately,
-// the newest first: those they follow in MixMusic, and on Spotify and
+// the newest first: those they follow in MixYun, and on Spotify and
 // YouTube Music where they signed in. It asks the services for the
 // releases of the artists not asked for a while (look); the others, and
 // those that fail, show as last read.
@@ -130,7 +130,7 @@ func (b *releaseBook) forget(a *App, artistID string) {
 		return
 	}
 	if err := f.Update(func(m *map[string]artistReleases) error { delete(*m, artistID); return nil }); err != nil {
-		log.Printf("mixmusic: forgetting an artist's releases: %v", err)
+		log.Printf("mixyun: forgetting an artist's releases: %v", err)
 	}
 }
 
@@ -180,7 +180,7 @@ func (b *releaseBook) look(ctx context.Context, a *App, followed []media.Artist,
 			e := entries[ar.ID]
 			e.Artist, e.Asked = media.Ref{ID: ar.ID, Name: ar.Name}, now
 			if err != nil {
-				log.Printf("mixmusic: reading the releases of %s: %v", ar.ID, err)
+				log.Printf("mixyun: reading the releases of %s: %v", ar.ID, err)
 			} else {
 				e.Read, e.Releases = now, recent(releases, now)
 			}
@@ -223,7 +223,7 @@ func (b *releaseBook) look(ctx context.Context, a *App, followed []media.Artist,
 			return nil
 		})
 		if err != nil {
-			log.Printf("mixmusic: keeping the releases of the artists followed: %v", err)
+			log.Printf("mixyun: keeping the releases of the artists followed: %v", err)
 		}
 	}
 	return newReleases(f.Get(), ids, now)
@@ -293,7 +293,7 @@ func newReleases(entries map[string]artistReleases, ids []string, now time.Time)
 }
 
 // followedArtists returns the artists the user follows, each once: in
-// MixMusic, then on Spotify and on YouTube Music, where they signed in.
+// MixYun, then on Spotify and on YouTube Music, where they signed in.
 // lost holds the services whose lists failed.
 func (a *App) followedArtists(ctx context.Context) (followed []media.Artist, lost map[media.Source]bool) {
 	lists := []struct {
@@ -316,7 +316,7 @@ func (a *App) followedArtists(ctx context.Context) (followed []media.Artist, los
 	followed, lost = a.library.Artists(), map[media.Source]bool{}
 	for _, l := range lists {
 		if l.err != nil {
-			log.Printf("mixmusic: reading the artists followed on %s: %v", l.source, l.err)
+			log.Printf("mixyun: reading the artists followed on %s: %v", l.source, l.err)
 			lost[l.source] = true
 		}
 		followed = append(followed, l.got...)

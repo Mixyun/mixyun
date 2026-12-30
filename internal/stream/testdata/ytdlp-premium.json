@@ -1,5 +1,5 @@
 {
- "_fixture": "Written by hand from the shape of ytdlp-omv.json, yt-dlp's -J output, not recorded: a song as yt-dlp lists it for a YouTube Music Premium account, with Premium's Opus of format 774 and AAC-LC of format 141 beside the formats everyone gets, and 774 picked. MIXMUSIC_LIVE=1 MIXMUSIC_YT_COOKIES='LOGIN_INFO=…; SAPISID=…; …' MIXMUSIC_YT_RECORD=dir go test ./internal/stream -run LiveAccountStream -v records it as ytdlp-premium.json, without its URLs, to replace this one.",
+ "_fixture": "Written by hand from the shape of ytdlp-omv.json, yt-dlp's -J output, not recorded: a song as yt-dlp lists it for a YouTube Music Premium account, with Premium's Opus of format 774 and AAC-LC of format 141 beside the formats everyone gets, and 774 picked. MIXYUN_LIVE=1 MIXYUN_YT_COOKIES='LOGIN_INFO=…; SAPISID=…; …' MIXYUN_YT_RECORD=dir go test ./internal/stream -run LiveAccountStream -v records it as ytdlp-premium.json, without its URLs, to replace this one.",
  "id": "BH-SnQ8J1VU",
  "format_id": "774",
  "url": "https://rr1---sn-test.googlevideo.com/videoplayback?expire=1793591621&itag=774",

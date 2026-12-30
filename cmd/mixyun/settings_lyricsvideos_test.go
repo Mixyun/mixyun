@@ -3,7 +3,7 @@ package main
 import (
 	"testing"
 
-	"github.com/fzn0x/mixmusic/lyrics"
+	"github.com/mixyun/mixyun/lyrics"
 )
 
 // TestTimeVideosRow times music videos' lyrics to them at first, turns it

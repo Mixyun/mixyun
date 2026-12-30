@@ -1,5 +1,5 @@
 // Package phoneaudio is the audio of phones and tablets, a native module of
-// MixMusic's own: an AVAudioEngine on iOS and iPadOS, in swift/, and an
+// MixYun's own: an AVAudioEngine on iOS and iPadOS, in swift/, and an
 // AudioTrack on Android, in kotlin/, which internal/audio/output plays the
 // engine's audio through (docs/architecture/audio.md); and the phone's media
 // session, which internal/nowplaying shows what plays in, on the lock
@@ -93,7 +93,7 @@ type NowPlaying struct {
 	Interrupted bool
 }
 
-// Session is the phone's media session, for MixMusic's own audio engine,
+// Session is the phone's media session, for MixYun's own audio engine,
 // which plays through Output: the system shows what plays in its media
 // controls, and passes on what they ask. On Android it keeps a service of
 // media playback in the foreground while music plays, with its

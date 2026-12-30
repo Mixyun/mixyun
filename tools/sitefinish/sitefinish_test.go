@@ -15,7 +15,7 @@ const testPage = `<!doctype html>
 <html lang="en" class="no-js">
 <head>
 <meta charset="utf-8" />
-<title>MixMusic: one player</title>
+<title>MixYun: one player</title>
 <meta name="description" content="A free desktop player." />
 <meta property="og:locale" content="en_US" />
 <meta property="og:url" content="https://example.test/" />
@@ -24,8 +24,8 @@ const testPage = `<!doctype html>
 <link rel="stylesheet" href="styles.css" />
 <script type="application/json" id="site-text">{"download_for": "Download for {os}", "light": "light"}</script>
 <script type="application/ld+json">{"@context": "https://schema.org", "@graph": [
- {"@type": "SoftwareApplication", "name": "MixMusic", "description": "A free player."},
- {"@type": "WebSite", "name": "MixMusic", "url": "https://example.test/", "inLanguage": "en"}]}</script>
+ {"@type": "SoftwareApplication", "name": "MixYun", "description": "A free player."},
+ {"@type": "WebSite", "name": "MixYun", "url": "https://example.test/", "inLanguage": "en"}]}</script>
 <script type="application/ld+json">{"@type": "FAQPage", "url": "https://example.test/", "inLanguage": "en", "mainEntity": [
  {"@type": "Question", "name": "Is it free?", "acceptedAnswer": {"@type": "Answer", "text": "Yes, <code>always</code>."}}]}</script>
 <script>const notWords = "Not a unit";</script>
@@ -63,7 +63,7 @@ func TestExtract(t *testing.T) {
 		got[u.Text] = u.Kind
 	}
 	want := map[string]string{
-		"MixMusic: one player":                  "text",
+		"MixYun: one player":                    "text",
 		"A free desktop player.":                "text",
 		"Download for {os}":                     "text",
 		"light":                                 "text",
@@ -99,7 +99,7 @@ func TestExtract(t *testing.T) {
 
 // testTable translates testPage into a made-up language, all but "Docs".
 var testTable = map[string]string{
-	"MixMusic: one player":                  "MixMusic: ein Spieler",
+	"MixYun: one player":                    "MixYun: ein Spieler",
 	"A free desktop player.":                "Ein freier Spieler.",
 	"Download for {os}":                     "Laden für {os}",
 	"light":                                 "hell",
@@ -134,7 +134,7 @@ func TestPage(t *testing.T) {
 	s := string(out)
 	for _, want := range []string{
 		`<html lang="ur" class="no-js" dir="rtl" data-root="../">`,
-		`<title>MixMusic: ein Spieler</title>`,
+		`<title>MixYun: ein Spieler</title>`,
 		`content="Ein freier Spieler."`,
 		`<link rel="canonical" href="https://example.test/ur/"/>`,
 		`<meta property="og:url" content="https://example.test/ur/"/>`,
@@ -220,9 +220,9 @@ func TestEnglishPage(t *testing.T) {
 // copy's, and no page keeps the address it was built for.
 func TestOtherCopy(t *testing.T) {
 	const src = `<!doctype html>
-<html lang="en" data-base="https://copy.test/mixmusic"><head><title>T</title></head><body>
-<p>Read <a href="https://copy.test/mixmusic/docs/license/">License</a>.</p>
-<p>See <a href="https://copy.test/mixmusic/docs/">the docs</a>.</p>
+<html lang="en" data-base="https://copy.test/mixyun"><head><title>T</title></head><body>
+<p>Read <a href="https://copy.test/mixyun/docs/license/">License</a>.</p>
+<p>See <a href="https://copy.test/mixyun/docs/">the docs</a>.</p>
 </body></html>`
 	table := map[string]string{
 		"T": "T",
@@ -232,7 +232,7 @@ func TestOtherCopy(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := builtFor(doc); got != "https://copy.test/mixmusic/" {
+	if got := builtFor(doc); got != "https://copy.test/mixyun/" {
 		t.Errorf("built for %q", got)
 	}
 	ur := language{Dir: "ur", Tag: "ur", Name: "اردو", Locale: "ur_PK", RTL: true}
@@ -241,7 +241,7 @@ func TestOtherCopy(t *testing.T) {
 		t.Fatal(err)
 	}
 	s := string(out)
-	if want := `<p>Lies <a href="https://copy.test/mixmusic/docs/license/">Lizenz</a>.</p>`; !strings.Contains(s, want) {
+	if want := `<p>Lies <a href="https://copy.test/mixyun/docs/license/">Lizenz</a>.</p>`; !strings.Contains(s, want) {
 		t.Errorf("the page lacks %s:\n%s", want, s)
 	}
 	if want := []string{`See <a href="https://example.test/docs/">the docs</a>.`}; !slices.Equal(missing, want) {
@@ -310,8 +310,8 @@ func TestLLMS(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	write("install", "title = \"Install\"\ndescription = \"Get MixMusic.\"\nweight = 10\n\n[extra]\ngroup_title = \"Getting started\"\n", "Download it.")
-	write("lyrics", "title = \"Lyrics\"\ndescription = \"Synced \\\"lyrics\\\".\"\nweight = 200\n\n[extra]\ngroup_title = \"Using MixMusic\"\n", "Lyrics follow the song.")
+	write("install", "title = \"Install\"\ndescription = \"Get MixYun.\"\nweight = 10\n\n[extra]\ngroup_title = \"Getting started\"\n", "Download it.")
+	write("lyrics", "title = \"Lyrics\"\ndescription = \"Synced \\\"lyrics\\\".\"\nweight = 200\n\n[extra]\ngroup_title = \"Using MixYun\"\n", "Lyrics follow the song.")
 	write("accounts", "title = \"Accounts\"\nweight = 20\n\n[extra]\ngroup_title = \"Getting started\"\n", "Sign in.")
 	pages, err := readDocs(dir)
 	if err != nil {
@@ -319,8 +319,8 @@ func TestLLMS(t *testing.T) {
 	}
 	index, full := llms(pages, "https://example.test", "One player.")
 	for _, want := range []string{
-		"# Mixyun\n\n> One player.\n",
-		"## Getting started\n\n- [Install](https://example.test/docs/install/): Get MixMusic.\n- [Accounts](https://example.test/docs/accounts/)\n\n## Using MixMusic\n\n- [Lyrics](https://example.test/docs/lyrics/): Synced \"lyrics\".\n\n## Languages",
+		"# MixYun\n\n> One player.\n",
+		"## Getting started\n\n- [Install](https://example.test/docs/install/): Get MixYun.\n- [Accounts](https://example.test/docs/accounts/)\n\n## Using MixYun\n\n- [Lyrics](https://example.test/docs/lyrics/): Synced \"lyrics\".\n\n## Languages",
 		"- [Русский](https://example.test/ru/)",
 		"- [All the docs in one file](https://example.test/llms-full.txt)",
 	} {

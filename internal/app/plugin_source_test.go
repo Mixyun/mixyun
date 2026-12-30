@@ -10,8 +10,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/fzn0x/mixmusic/internal/media"
-	"github.com/fzn0x/mixmusic/internal/pluginsources"
+	"github.com/mixyun/mixyun/internal/media"
+	"github.com/mixyun/mixyun/internal/pluginsources"
 )
 
 type pluginRangeTransport struct {
@@ -221,7 +221,7 @@ func TestOpenPluginAudioForwardsValidatedHeaders(t *testing.T) {
 		return pluginsources.Audio{
 			URL:      "https://audio.kugou.com/a.mp3",
 			MimeType: "audio/mpeg",
-			Headers:  map[string]string{"Referer": "https://www.kugou.com/", "User-Agent": "MixyunTest/1.0"},
+			Headers:  map[string]string{"Referer": "https://www.kugou.com/", "User-Agent": "MixYunTest/1.0"},
 		}, nil
 	})
 	defer remove()
@@ -235,7 +235,7 @@ func TestOpenPluginAudioForwardsValidatedHeaders(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer source.Close()
-	if gotReferer != "https://www.kugou.com/" || gotUA != "MixyunTest/1.0" {
+	if gotReferer != "https://www.kugou.com/" || gotUA != "MixYunTest/1.0" {
 		t.Fatalf("headers = Referer:%q UA:%q", gotReferer, gotUA)
 	}
 }

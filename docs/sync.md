@@ -1,9 +1,9 @@
 # Sync between computers
 <!-- docs: group=using order=78 -->
 
-Mixyun can keep the library, the settings and the history of your
+MixYun can keep the library, the settings and the history of your
 computers in step through a private GitHub repository or a WebDAV folder. There is
-no server of Mixyun's and no new account: the repository is yours, a
+no server of MixYun's and no new account: the repository is yours, a
 private one costs nothing, and its history is a backup you can go back
 in.
 
@@ -13,7 +13,7 @@ In **Settings › Cloud sync**, choose **GitHub**:
 
 1. Create a [private repository](https://github.com/new?visibility=private&name=mixyun-sync)
    on GitHub. It can stay empty.
-2. Create a [fine-grained token](https://github.com/settings/personal-access-tokens/new?name=Mixyun+sync&description=Syncs+Mixyun+between+computers&expires_in=366&contents=write)
+2. Create a [fine-grained token](https://github.com/settings/personal-access-tokens/new?name=MixYun+sync&description=Syncs+MixYun+between+computers&expires_in=366&contents=write)
    for that repository alone, with **Contents** set to **Read and write**.
    The link fills it in for a year, the longest GitHub allows; choose the
    repository under **Repository access**.
@@ -23,12 +23,12 @@ In **Settings › Cloud sync**, choose **GitHub**:
 Do the same on each computer, with the same repository. A token for each
 computer is best: one you revoke then stops one computer alone.
 
-- Mixyun refuses a **public** repository, which would publish your
+- MixYun refuses a **public** repository, which would publish your
   library and history.
 - The token is kept in the system's credential store, as the other
   sign-ins are, never in the repository or in `settings.json`.
 - An empty repository is filled from the first computer. When the
-  repository already holds another computer's data, Mixyun tells what each
+  repository already holds another computer's data, MixYun tells what each
   side gives the other, and asks before merging. On that first merge,
   where a setting differs, the repository's is kept, so a computer just set
   up doesn't put its defaults over your settings.
@@ -42,7 +42,7 @@ containing credentials or query parameters are not accepted. The password
 is kept separately in the system credential store, bound to that folder and
 user. Stop syncing before switching services.
 
-Mixyun uses Basic authentication over TLS. The server must enforce
+MixYun uses Basic authentication over TLS. The server must enforce
 `If-None-Match` and `If-Match` and return strong ETags on GET. A conflicting
 write is retried after merging the latest data. Each change transfers one
 complete `mixyun-sync-v1.json` snapshot (64 MiB encoded limit). A first
@@ -69,17 +69,17 @@ repository as plain files, so its history shows what changed. Files over
 
 ## When it syncs
 
-- As Mixyun **starts**, before it opens your library, for 4 seconds at
+- As MixYun **starts**, before it opens your library, for 4 seconds at
   most: a slow network doesn't hold it longer.
 - A few seconds after your **library, settings or a mix's cover change**,
-  and every quarter of an hour, while Mixyun runs. New plays and podcast
+  and every quarter of an hour, while MixYun runs. New plays and podcast
   places go with the next sync.
-- As Mixyun **quits**, once it saved everything, for 5 seconds at most,
+- As MixYun **quits**, once it saved everything, for 5 seconds at most,
   when anything changed.
 - When you choose **sync now**.
 
-While Mixyun runs, the **queue** and your **add-ons** wait: they sync as
-it starts and quits, since Mixyun loads them as it starts. With
+While MixYun runs, the **queue** and your **add-ons** wait: they sync as
+it starts and quits, since MixYun loads them as it starts. With
 **Sync the queue** on, quitting on one computer and starting on another
 carries on where you left off.
 
@@ -88,7 +88,7 @@ cannot reach the server changes nothing here and waits for the next attempt.
 
 ## How changes merge
 
-Mixyun keeps a copy of the last sync in the data folder, in `sync-base`,
+MixYun keeps a copy of the last sync in the data folder, in `sync-base`,
 and merges what each side changed since, so that nothing is lost when two
 computers change things between syncs:
 

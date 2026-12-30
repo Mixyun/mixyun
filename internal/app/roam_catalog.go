@@ -1,6 +1,6 @@
 package app
 
-// The built-in multi-source roam: Mixyun owns candidate selection and ranking,
+// The built-in multi-source roam: MixYun owns candidate selection and ranking,
 // while every enabled playable source contributes candidates. Sources that
 // fail or are unavailable are skipped, including uninstalled providers.
 
@@ -12,11 +12,11 @@ import (
 	"sync"
 	"time"
 
-	"github.com/fzn0x/mixmusic/internal/match"
-	"github.com/fzn0x/mixmusic/internal/media"
-	"github.com/fzn0x/mixmusic/internal/pluginsources"
-	"github.com/fzn0x/mixmusic/internal/recommend"
-	"github.com/fzn0x/mixmusic/internal/settings"
+	"github.com/mixyun/mixyun/internal/match"
+	"github.com/mixyun/mixyun/internal/media"
+	"github.com/mixyun/mixyun/internal/pluginsources"
+	"github.com/mixyun/mixyun/internal/recommend"
+	"github.com/mixyun/mixyun/internal/settings"
 )
 
 // RoamLiked is the tag that roams after what the user liked.

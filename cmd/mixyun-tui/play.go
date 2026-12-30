@@ -3,8 +3,8 @@ package main
 import (
 	"slices"
 
-	"github.com/fzn0x/mixmusic/internal/media"
-	"github.com/fzn0x/mixmusic/internal/player"
+	"github.com/mixyun/mixyun/internal/media"
+	"github.com/mixyun/mixyun/internal/player"
 )
 
 // nextChoice counts a choice of the user and returns its number.

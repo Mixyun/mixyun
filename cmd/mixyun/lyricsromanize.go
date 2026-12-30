@@ -8,11 +8,11 @@ import (
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
-	"github.com/fzn0x/mixmusic/internal/media"
-	"github.com/fzn0x/mixmusic/internal/romaji"
-	"github.com/fzn0x/mixmusic/internal/romanize"
-	"github.com/fzn0x/mixmusic/internal/settings"
-	"github.com/fzn0x/mixmusic/lyrics"
+	"github.com/mixyun/mixyun/internal/media"
+	"github.com/mixyun/mixyun/internal/romaji"
+	"github.com/mixyun/mixyun/internal/romanize"
+	"github.com/mixyun/mixyun/internal/settings"
+	"github.com/mixyun/mixyun/lyrics"
 )
 
 // Lyrics in the other scripts than Latin letters, but Japanese's, are
@@ -36,7 +36,7 @@ type romanizeView struct {
 	lang string
 }
 
-// romanizeLanguage returns the language of lyrics that MixMusic romanizes
+// romanizeLanguage returns the language of lyrics that MixYun romanizes
 // on the computer, which keeps the user's choice: theirs, when their
 // lines are in its script, else that of the script of their lines, as
 // Korean for lyrics in English with lines in Hangul; "" for lyrics it

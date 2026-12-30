@@ -46,13 +46,13 @@ func (msgs Messages) AboutContribute() string {
 	return Catalog.Format(msgs.locale, "aboutContribute", nil)
 }
 
-// AboutDescription says "Spotify, YouTube Music and more in one player. Shizuku11451 makes Mixyun from MixMusic, by fzn0x and its contributors…"
+// AboutDescription says "Spotify, YouTube Music and more in one player. Shizuku11451 makes MixYun from MixMusic, by fzn0x and its contributors…"
 // in the language the app shows.
 func AboutDescription(dir string) string {
 	return Catalog.Say("aboutDescription", map[string]any{"dir": dir})
 }
 
-// AboutDescription says "Spotify, YouTube Music and more in one player. Shizuku11451 makes Mixyun from MixMusic, by fzn0x and its contributors…"
+// AboutDescription says "Spotify, YouTube Music and more in one player. Shizuku11451 makes MixYun from MixMusic, by fzn0x and its contributors…"
 // in the language of msgs.
 func (msgs Messages) AboutDescription(dir string) string {
 	return Catalog.Format(msgs.locale, "aboutDescription", map[string]any{"dir": dir})
@@ -178,13 +178,13 @@ func (msgs Messages) AboutNoticePinyin() string {
 	return Catalog.Format(msgs.locale, "aboutNoticePinyin", nil)
 }
 
-// AboutNoticeSponsorBlock says "SponsorBlock's data, the parts of videos Mixyun skips"
+// AboutNoticeSponsorBlock says "SponsorBlock's data, the parts of videos MixYun skips"
 // in the language the app shows.
 func AboutNoticeSponsorBlock() string {
 	return Catalog.Say("aboutNoticeSponsorBlock", nil)
 }
 
-// AboutNoticeSponsorBlock says "SponsorBlock's data, the parts of videos Mixyun skips"
+// AboutNoticeSponsorBlock says "SponsorBlock's data, the parts of videos MixYun skips"
 // in the language of msgs.
 func (msgs Messages) AboutNoticeSponsorBlock() string {
 	return Catalog.Format(msgs.locale, "aboutNoticeSponsorBlock", nil)
@@ -310,13 +310,13 @@ func (msgs Messages) AccountSettingsAPIKey() string {
 	return Catalog.Format(msgs.locale, "accountSettingsAPIKey", nil)
 }
 
-// AccountSettingsApproveLastfm says "Approve Mixyun on Last.fm, in your browser"
+// AccountSettingsApproveLastfm says "Approve MixYun on Last.fm, in your browser"
 // in the language the app shows.
 func AccountSettingsApproveLastfm() string {
 	return Catalog.Say("accountSettingsApproveLastfm", nil)
 }
 
-// AccountSettingsApproveLastfm says "Approve Mixyun on Last.fm, in your browser"
+// AccountSettingsApproveLastfm says "Approve MixYun on Last.fm, in your browser"
 // in the language of msgs.
 func (msgs Messages) AccountSettingsApproveLastfm() string {
 	return Catalog.Format(msgs.locale, "accountSettingsApproveLastfm", nil)
@@ -406,13 +406,13 @@ func (msgs Messages) AccountSettingsDisconnect() string {
 	return Catalog.Format(msgs.locale, "accountSettingsDisconnect", nil)
 }
 
-// AccountSettingsDisconnectAskBody says "Mixyun forgets your Last.fm connection; your scrobbles stay on Last.fm."
+// AccountSettingsDisconnectAskBody says "MixYun forgets your Last.fm connection; your scrobbles stay on Last.fm."
 // in the language the app shows.
 func AccountSettingsDisconnectAskBody() string {
 	return Catalog.Say("accountSettingsDisconnectAskBody", nil)
 }
 
-// AccountSettingsDisconnectAskBody says "Mixyun forgets your Last.fm connection; your scrobbles stay on Last.fm."
+// AccountSettingsDisconnectAskBody says "MixYun forgets your Last.fm connection; your scrobbles stay on Last.fm."
 // in the language of msgs.
 func (msgs Messages) AccountSettingsDisconnectAskBody() string {
 	return Catalog.Format(msgs.locale, "accountSettingsDisconnectAskBody", nil)
@@ -514,13 +514,13 @@ func (msgs Messages) AccountSettingsLastfmGone() string {
 	return Catalog.Format(msgs.locale, "accountSettingsLastfmGone", nil)
 }
 
-// AccountSettingsLastfmHint says "Mixyun keeps them in your system's credential store, with the connection."
+// AccountSettingsLastfmHint says "MixYun keeps them in your system's credential store, with the connection."
 // in the language the app shows.
 func AccountSettingsLastfmHint() string {
 	return Catalog.Say("accountSettingsLastfmHint", nil)
 }
 
-// AccountSettingsLastfmHint says "Mixyun keeps them in your system's credential store, with the connection."
+// AccountSettingsLastfmHint says "MixYun keeps them in your system's credential store, with the connection."
 // in the language of msgs.
 func (msgs Messages) AccountSettingsLastfmHint() string {
 	return Catalog.Format(msgs.locale, "accountSettingsLastfmHint", nil)
@@ -634,13 +634,13 @@ func (msgs Messages) AccountSettingsLastfmStep2() string {
 	return Catalog.Format(msgs.locale, "accountSettingsLastfmStep2", nil)
 }
 
-// AccountSettingsLastfmStep3 says "Approve Mixyun on the page that opens in your browser."
+// AccountSettingsLastfmStep3 says "Approve MixYun on the page that opens in your browser."
 // in the language the app shows.
 func AccountSettingsLastfmStep3() string {
 	return Catalog.Say("accountSettingsLastfmStep3", nil)
 }
 
-// AccountSettingsLastfmStep3 says "Approve Mixyun on the page that opens in your browser."
+// AccountSettingsLastfmStep3 says "Approve MixYun on the page that opens in your browser."
 // in the language of msgs.
 func (msgs Messages) AccountSettingsLastfmStep3() string {
 	return Catalog.Format(msgs.locale, "accountSettingsLastfmStep3", nil)
@@ -1066,13 +1066,13 @@ func (msgs Messages) AccountSettingsNavidromeForm() string {
 	return Catalog.Format(msgs.locale, "accountSettingsNavidromeForm", nil)
 }
 
-// AccountSettingsNavidromeHint says "Mixyun browses your Navidrome library and plays its original files through its Subsonic API. It keeps the password in…"
+// AccountSettingsNavidromeHint says "MixYun browses your Navidrome library and plays its original files through its Subsonic API. It keeps the password in…"
 // in the language the app shows.
 func AccountSettingsNavidromeHint() string {
 	return Catalog.Say("accountSettingsNavidromeHint", nil)
 }
 
-// AccountSettingsNavidromeHint says "Mixyun browses your Navidrome library and plays its original files through its Subsonic API. It keeps the password in…"
+// AccountSettingsNavidromeHint says "MixYun browses your Navidrome library and plays its original files through its Subsonic API. It keeps the password in…"
 // in the language of msgs.
 func (msgs Messages) AccountSettingsNavidromeHint() string {
 	return Catalog.Format(msgs.locale, "accountSettingsNavidromeHint", nil)
@@ -1234,13 +1234,13 @@ func (msgs Messages) AccountSettingsPluginSignedOut() string {
 	return Catalog.Format(msgs.locale, "accountSettingsPluginSignedOut", nil)
 }
 
-// AccountSettingsPluginSignOut says "Sign out of this account on Mixyun?"
+// AccountSettingsPluginSignOut says "Sign out of this account on MixYun?"
 // in the language the app shows.
 func AccountSettingsPluginSignOut() string {
 	return Catalog.Say("accountSettingsPluginSignOut", nil)
 }
 
-// AccountSettingsPluginSignOut says "Sign out of this account on Mixyun?"
+// AccountSettingsPluginSignOut says "Sign out of this account on MixYun?"
 // in the language of msgs.
 func (msgs Messages) AccountSettingsPluginSignOut() string {
 	return Catalog.Format(msgs.locale, "accountSettingsPluginSignOut", nil)
@@ -1450,13 +1450,13 @@ func (msgs Messages) AccountSettingsSpotifySignIn() string {
 	return Catalog.Format(msgs.locale, "accountSettingsSpotifySignIn", nil)
 }
 
-// AccountSettingsSpotifySignOutBody says "Mixyun forgets your Spotify sign-in."
+// AccountSettingsSpotifySignOutBody says "MixYun forgets your Spotify sign-in."
 // in the language the app shows.
 func AccountSettingsSpotifySignOutBody() string {
 	return Catalog.Say("accountSettingsSpotifySignOutBody", nil)
 }
 
-// AccountSettingsSpotifySignOutBody says "Mixyun forgets your Spotify sign-in."
+// AccountSettingsSpotifySignOutBody says "MixYun forgets your Spotify sign-in."
 // in the language of msgs.
 func (msgs Messages) AccountSettingsSpotifySignOutBody() string {
 	return Catalog.Format(msgs.locale, "accountSettingsSpotifySignOutBody", nil)
@@ -1513,7 +1513,7 @@ func (msgs Messages) AccountSettingsSpotifyUsers() string {
 // AccountSettingsSpotifyWindowClosed says "The Spotify sign-in window closed before signing in."
 // in the language the app shows.
 //
-// Why signing in to Spotify in Mixyun's window failed when the user closed
+// Why signing in to Spotify in MixYun's window failed when the user closed
 // the window early, in Settings › Accounts.
 func AccountSettingsSpotifyWindowClosed() string {
 	return Catalog.Say("accountSettingsSpotifyWindowClosed", nil)
@@ -1522,7 +1522,7 @@ func AccountSettingsSpotifyWindowClosed() string {
 // AccountSettingsSpotifyWindowClosed says "The Spotify sign-in window closed before signing in."
 // in the language of msgs.
 //
-// Why signing in to Spotify in Mixyun's window failed when the user closed
+// Why signing in to Spotify in MixYun's window failed when the user closed
 // the window early, in Settings › Accounts.
 func (msgs Messages) AccountSettingsSpotifyWindowClosed() string {
 	return Catalog.Format(msgs.locale, "accountSettingsSpotifyWindowClosed", nil)
@@ -1712,13 +1712,13 @@ func (msgs Messages) AccountSettingsYouTubeCookieTitle() string {
 	return Catalog.Format(msgs.locale, "accountSettingsYouTubeCookieTitle", nil)
 }
 
-// AccountSettingsYouTubeDidntSignIn says "Mixyun didn't sign in to YouTube Music"
+// AccountSettingsYouTubeDidntSignIn says "MixYun didn't sign in to YouTube Music"
 // in the language the app shows.
 func AccountSettingsYouTubeDidntSignIn() string {
 	return Catalog.Say("accountSettingsYouTubeDidntSignIn", nil)
 }
 
-// AccountSettingsYouTubeDidntSignIn says "Mixyun didn't sign in to YouTube Music"
+// AccountSettingsYouTubeDidntSignIn says "MixYun didn't sign in to YouTube Music"
 // in the language of msgs.
 func (msgs Messages) AccountSettingsYouTubeDidntSignIn() string {
 	return Catalog.Format(msgs.locale, "accountSettingsYouTubeDidntSignIn", nil)
@@ -1736,13 +1736,13 @@ func (msgs Messages) AccountSettingsYouTubeForm() string {
 	return Catalog.Format(msgs.locale, "accountSettingsYouTubeForm", nil)
 }
 
-// AccountSettingsYouTubeHint says "YouTube Music needs no account: search, artists, albums, playlists and radios work signed out. Signed in, Mixyun show…"
+// AccountSettingsYouTubeHint says "YouTube Music needs no account: search, artists, albums, playlists and radios work signed out. Signed in, MixYun show…"
 // in the language the app shows.
 func AccountSettingsYouTubeHint() string {
 	return Catalog.Say("accountSettingsYouTubeHint", nil)
 }
 
-// AccountSettingsYouTubeHint says "YouTube Music needs no account: search, artists, albums, playlists and radios work signed out. Signed in, Mixyun show…"
+// AccountSettingsYouTubeHint says "YouTube Music needs no account: search, artists, albums, playlists and radios work signed out. Signed in, MixYun show…"
 // in the language of msgs.
 func (msgs Messages) AccountSettingsYouTubeHint() string {
 	return Catalog.Format(msgs.locale, "accountSettingsYouTubeHint", nil)
@@ -1808,13 +1808,13 @@ func (msgs Messages) AccountSettingsYouTubeImportDesc() string {
 	return Catalog.Format(msgs.locale, "accountSettingsYouTubeImportDesc", nil)
 }
 
-// AccountSettingsYouTubeImportHint says "Mixyun reads the browser's cookies with yt-dlp, keeps YouTube's alone, encrypted on this computer, and deletes the re…"
+// AccountSettingsYouTubeImportHint says "MixYun reads the browser's cookies with yt-dlp, keeps YouTube's alone, encrypted on this computer, and deletes the re…"
 // in the language the app shows.
 func AccountSettingsYouTubeImportHint() string {
 	return Catalog.Say("accountSettingsYouTubeImportHint", nil)
 }
 
-// AccountSettingsYouTubeImportHint says "Mixyun reads the browser's cookies with yt-dlp, keeps YouTube's alone, encrypted on this computer, and deletes the re…"
+// AccountSettingsYouTubeImportHint says "MixYun reads the browser's cookies with yt-dlp, keeps YouTube's alone, encrypted on this computer, and deletes the re…"
 // in the language of msgs.
 func (msgs Messages) AccountSettingsYouTubeImportHint() string {
 	return Catalog.Format(msgs.locale, "accountSettingsYouTubeImportHint", nil)
@@ -1844,25 +1844,25 @@ func (msgs Messages) AccountSettingsYouTubeImporting() string {
 	return Catalog.Format(msgs.locale, "accountSettingsYouTubeImporting", nil)
 }
 
-// AccountSettingsYouTubeMultiple says "Your session reaches more than one account or channel. Mixyun uses the first account: choose another here."
+// AccountSettingsYouTubeMultiple says "Your session reaches more than one account or channel. MixYun uses the first account: choose another here."
 // in the language the app shows.
 func AccountSettingsYouTubeMultiple() string {
 	return Catalog.Say("accountSettingsYouTubeMultiple", nil)
 }
 
-// AccountSettingsYouTubeMultiple says "Your session reaches more than one account or channel. Mixyun uses the first account: choose another here."
+// AccountSettingsYouTubeMultiple says "Your session reaches more than one account or channel. MixYun uses the first account: choose another here."
 // in the language of msgs.
 func (msgs Messages) AccountSettingsYouTubeMultiple() string {
 	return Catalog.Format(msgs.locale, "accountSettingsYouTubeMultiple", nil)
 }
 
-// AccountSettingsYouTubeNoAccount says "The account or channel Mixyun used is no longer one of this session: choose one."
+// AccountSettingsYouTubeNoAccount says "The account or channel MixYun used is no longer one of this session: choose one."
 // in the language the app shows.
 func AccountSettingsYouTubeNoAccount() string {
 	return Catalog.Say("accountSettingsYouTubeNoAccount", nil)
 }
 
-// AccountSettingsYouTubeNoAccount says "The account or channel Mixyun used is no longer one of this session: choose one."
+// AccountSettingsYouTubeNoAccount says "The account or channel MixYun used is no longer one of this session: choose one."
 // in the language of msgs.
 func (msgs Messages) AccountSettingsYouTubeNoAccount() string {
 	return Catalog.Format(msgs.locale, "accountSettingsYouTubeNoAccount", nil)
@@ -1916,13 +1916,13 @@ func (msgs Messages) AccountSettingsYouTubePasteTitle() string {
 	return Catalog.Format(msgs.locale, "accountSettingsYouTubePasteTitle", nil)
 }
 
-// AccountSettingsYouTubeProfileDesc says "Another profile than the browser's own, by its name or its folder. Mixyun finds those of Zen, Helium and the browsers…"
+// AccountSettingsYouTubeProfileDesc says "Another profile than the browser's own, by its name or its folder. MixYun finds those of Zen, Helium and the browsers…"
 // in the language the app shows.
 func AccountSettingsYouTubeProfileDesc() string {
 	return Catalog.Say("accountSettingsYouTubeProfileDesc", nil)
 }
 
-// AccountSettingsYouTubeProfileDesc says "Another profile than the browser's own, by its name or its folder. Mixyun finds those of Zen, Helium and the browsers…"
+// AccountSettingsYouTubeProfileDesc says "Another profile than the browser's own, by its name or its folder. MixYun finds those of Zen, Helium and the browsers…"
 // in the language of msgs.
 func (msgs Messages) AccountSettingsYouTubeProfileDesc() string {
 	return Catalog.Format(msgs.locale, "accountSettingsYouTubeProfileDesc", nil)
@@ -1964,13 +1964,13 @@ func (msgs Messages) AccountSettingsYouTubeRefused() string {
 	return Catalog.Format(msgs.locale, "accountSettingsYouTubeRefused", nil)
 }
 
-// AccountSettingsYouTubeSession says "You sign in on Google's own page, in a window of Mixyun: Mixyun never sees your password, and keeps the session encry…"
+// AccountSettingsYouTubeSession says "You sign in on Google's own page, in a window of MixYun: MixYun never sees your password, and keeps the session encry…"
 // in the language the app shows.
 func AccountSettingsYouTubeSession() string {
 	return Catalog.Say("accountSettingsYouTubeSession", nil)
 }
 
-// AccountSettingsYouTubeSession says "You sign in on Google's own page, in a window of Mixyun: Mixyun never sees your password, and keeps the session encry…"
+// AccountSettingsYouTubeSession says "You sign in on Google's own page, in a window of MixYun: MixYun never sees your password, and keeps the session encry…"
 // in the language of msgs.
 func (msgs Messages) AccountSettingsYouTubeSession() string {
 	return Catalog.Format(msgs.locale, "accountSettingsYouTubeSession", nil)
@@ -2000,13 +2000,13 @@ func (msgs Messages) AccountSettingsYouTubeSignInTitle() string {
 	return Catalog.Format(msgs.locale, "accountSettingsYouTubeSignInTitle", nil)
 }
 
-// AccountSettingsYouTubeSignOutBody says "Mixyun forgets your YouTube Music session; your library stays on YouTube Music."
+// AccountSettingsYouTubeSignOutBody says "MixYun forgets your YouTube Music session; your library stays on YouTube Music."
 // in the language the app shows.
 func AccountSettingsYouTubeSignOutBody() string {
 	return Catalog.Say("accountSettingsYouTubeSignOutBody", nil)
 }
 
-// AccountSettingsYouTubeSignOutBody says "Mixyun forgets your YouTube Music session; your library stays on YouTube Music."
+// AccountSettingsYouTubeSignOutBody says "MixYun forgets your YouTube Music session; your library stays on YouTube Music."
 // in the language of msgs.
 func (msgs Messages) AccountSettingsYouTubeSignOutBody() string {
 	return Catalog.Format(msgs.locale, "accountSettingsYouTubeSignOutBody", nil)
@@ -2060,25 +2060,25 @@ func (msgs Messages) AccountSettingsYouTubeSigningIn() string {
 	return Catalog.Format(msgs.locale, "accountSettingsYouTubeSigningIn", nil)
 }
 
-// AccountSettingsYouTubeSwitchNamed says "YouTube doesn't let Mixyun switch to {name}"
+// AccountSettingsYouTubeSwitchNamed says "YouTube doesn't let MixYun switch to {name}"
 // in the language the app shows.
 func AccountSettingsYouTubeSwitchNamed(name string) string {
 	return Catalog.Say("accountSettingsYouTubeSwitchNamed", map[string]any{"name": name})
 }
 
-// AccountSettingsYouTubeSwitchNamed says "YouTube doesn't let Mixyun switch to {name}"
+// AccountSettingsYouTubeSwitchNamed says "YouTube doesn't let MixYun switch to {name}"
 // in the language of msgs.
 func (msgs Messages) AccountSettingsYouTubeSwitchNamed(name string) string {
 	return Catalog.Format(msgs.locale, "accountSettingsYouTubeSwitchNamed", map[string]any{"name": name})
 }
 
-// AccountSettingsYouTubeUnswitchable says "YouTube doesn't let Mixyun switch to this channel"
+// AccountSettingsYouTubeUnswitchable says "YouTube doesn't let MixYun switch to this channel"
 // in the language the app shows.
 func AccountSettingsYouTubeUnswitchable() string {
 	return Catalog.Say("accountSettingsYouTubeUnswitchable", nil)
 }
 
-// AccountSettingsYouTubeUnswitchable says "YouTube doesn't let Mixyun switch to this channel"
+// AccountSettingsYouTubeUnswitchable says "YouTube doesn't let MixYun switch to this channel"
 // in the language of msgs.
 func (msgs Messages) AccountSettingsYouTubeUnswitchable() string {
 	return Catalog.Format(msgs.locale, "accountSettingsYouTubeUnswitchable", nil)
@@ -2144,25 +2144,25 @@ func (msgs Messages) AgentSetupCopy() string {
 	return Catalog.Format(msgs.locale, "agentSetupCopy", nil)
 }
 
-// AgentSetupPrompt says "Please install the Mixyun SKILL.md below in your user skills directory if supported, or use it in this session. Locat…"
+// AgentSetupPrompt says "Please install the MixYun SKILL.md below in your user skills directory if supported, or use it in this session. Locat…"
 // in the language the app shows.
 func AgentSetupPrompt() string {
 	return Catalog.Say("agentSetupPrompt", nil)
 }
 
-// AgentSetupPrompt says "Please install the Mixyun SKILL.md below in your user skills directory if supported, or use it in this session. Locat…"
+// AgentSetupPrompt says "Please install the MixYun SKILL.md below in your user skills directory if supported, or use it in this session. Locat…"
 // in the language of msgs.
 func (msgs Messages) AgentSetupPrompt() string {
 	return Catalog.Format(msgs.locale, "agentSetupPrompt", nil)
 }
 
-// AgentSetupSkill says "Mixyun Skill (optional)"
+// AgentSetupSkill says "MixYun Skill (optional)"
 // in the language the app shows.
 func AgentSetupSkill() string {
 	return Catalog.Say("agentSetupSkill", nil)
 }
 
-// AgentSetupSkill says "Mixyun Skill (optional)"
+// AgentSetupSkill says "MixYun Skill (optional)"
 // in the language of msgs.
 func (msgs Messages) AgentSetupSkill() string {
 	return Catalog.Format(msgs.locale, "agentSetupSkill", nil)
@@ -2672,13 +2672,13 @@ func (msgs Messages) AppearanceLayoutTiles() string {
 	return Catalog.Format(msgs.locale, "appearanceLayoutTiles", nil)
 }
 
-// AppearanceLayoutTilesDescription says "Flat tiles, giant light lowercase words and outlined boxes, as Mixyun first was."
+// AppearanceLayoutTilesDescription says "Flat tiles, giant light lowercase words and outlined boxes, as MixYun first was."
 // in the language the app shows.
 func AppearanceLayoutTilesDescription() string {
 	return Catalog.Say("appearanceLayoutTilesDescription", nil)
 }
 
-// AppearanceLayoutTilesDescription says "Flat tiles, giant light lowercase words and outlined boxes, as Mixyun first was."
+// AppearanceLayoutTilesDescription says "Flat tiles, giant light lowercase words and outlined boxes, as MixYun first was."
 // in the language of msgs.
 func (msgs Messages) AppearanceLayoutTilesDescription() string {
 	return Catalog.Format(msgs.locale, "appearanceLayoutTilesDescription", nil)
@@ -2900,13 +2900,13 @@ func (msgs Messages) AssistantsCommand() string {
 	return Catalog.Format(msgs.locale, "assistantsCommand", nil)
 }
 
-// AssistantsCommandNote says ". An assistant starts it, as a server of MCP that runs a command (stdio), to reach Mixyun while it runs."
+// AssistantsCommandNote says ". An assistant starts it, as a server of MCP that runs a command (stdio), to reach MixYun while it runs."
 // in the language the app shows.
 func AssistantsCommandNote() string {
 	return Catalog.Say("assistantsCommandNote", nil)
 }
 
-// AssistantsCommandNote says ". An assistant starts it, as a server of MCP that runs a command (stdio), to reach Mixyun while it runs."
+// AssistantsCommandNote says ". An assistant starts it, as a server of MCP that runs a command (stdio), to reach MixYun while it runs."
 // in the language of msgs.
 func (msgs Messages) AssistantsCommandNote() string {
 	return Catalog.Format(msgs.locale, "assistantsCommandNote", nil)
@@ -2996,13 +2996,13 @@ func (msgs Messages) AssistantsCopyConfig() string {
 	return Catalog.Format(msgs.locale, "assistantsCopyConfig", nil)
 }
 
-// AssistantsHowTo says "How to add Mixyun to an assistant"
+// AssistantsHowTo says "How to add MixYun to an assistant"
 // in the language the app shows.
 func AssistantsHowTo() string {
 	return Catalog.Say("assistantsHowTo", nil)
 }
 
-// AssistantsHowTo says "How to add Mixyun to an assistant"
+// AssistantsHowTo says "How to add MixYun to an assistant"
 // in the language of msgs.
 func (msgs Messages) AssistantsHowTo() string {
 	return Catalog.Format(msgs.locale, "assistantsHowTo", nil)
@@ -3128,13 +3128,13 @@ func (msgs Messages) AssistantsQueueNote() string {
 	return Catalog.Format(msgs.locale, "assistantsQueueNote", nil)
 }
 
-// AssistantsSwitch says "Let AI assistants control Mixyun"
+// AssistantsSwitch says "Let AI assistants control MixYun"
 // in the language the app shows.
 func AssistantsSwitch() string {
 	return Catalog.Say("assistantsSwitch", nil)
 }
 
-// AssistantsSwitch says "Let AI assistants control Mixyun"
+// AssistantsSwitch says "Let AI assistants control MixYun"
 // in the language of msgs.
 func (msgs Messages) AssistantsSwitch() string {
 	return Catalog.Format(msgs.locale, "assistantsSwitch", nil)
@@ -3176,13 +3176,13 @@ func (msgs Messages) AudioAccount2NotNow() string {
 	return Catalog.Format(msgs.locale, "audioAccount2NotNow", nil)
 }
 
-// AudioAccount2Offer says "Your YouTube Music account has Premium, whose audio has a higher bitrate. Mixyun can ask for each track's audio as yo…"
+// AudioAccount2Offer says "Your YouTube Music account has Premium, whose audio has a higher bitrate. MixYun can ask for each track's audio as yo…"
 // in the language the app shows.
 func AudioAccount2Offer() string {
 	return Catalog.Say("audioAccount2Offer", nil)
 }
 
-// AudioAccount2Offer says "Your YouTube Music account has Premium, whose audio has a higher bitrate. Mixyun can ask for each track's audio as yo…"
+// AudioAccount2Offer says "Your YouTube Music account has Premium, whose audio has a higher bitrate. MixYun can ask for each track's audio as yo…"
 // in the language of msgs.
 func (msgs Messages) AudioAccount2Offer() string {
 	return Catalog.Format(msgs.locale, "audioAccount2Offer", nil)
@@ -3710,13 +3710,13 @@ func (msgs Messages) BackupExportTitle() string {
 	return Catalog.Format(msgs.locale, "backupExportTitle", nil)
 }
 
-// BackupFilter says "Mixyun backup"
+// BackupFilter says "MixYun backup"
 // in the language the app shows.
 func BackupFilter() string {
 	return Catalog.Say("backupFilter", nil)
 }
 
-// BackupFilter says "Mixyun backup"
+// BackupFilter says "MixYun backup"
 // in the language of msgs.
 func (msgs Messages) BackupFilter() string {
 	return Catalog.Format(msgs.locale, "backupFilter", nil)
@@ -3734,13 +3734,13 @@ func (msgs Messages) BackupGroup() string {
 	return Catalog.Format(msgs.locale, "backupGroup", nil)
 }
 
-// BackupImportAbout says "Replaces them with those of a backup, as Mixyun starts again. What it replaces is kept in the data folder, in before-…"
+// BackupImportAbout says "Replaces them with those of a backup, as MixYun starts again. What it replaces is kept in the data folder, in before-…"
 // in the language the app shows.
 func BackupImportAbout() string {
 	return Catalog.Say("backupImportAbout", nil)
 }
 
-// BackupImportAbout says "Replaces them with those of a backup, as Mixyun starts again. What it replaces is kept in the data folder, in before-…"
+// BackupImportAbout says "Replaces them with those of a backup, as MixYun starts again. What it replaces is kept in the data folder, in before-…"
 // in the language of msgs.
 func (msgs Messages) BackupImportAbout() string {
 	return Catalog.Format(msgs.locale, "backupImportAbout", nil)
@@ -3758,13 +3758,13 @@ func (msgs Messages) BackupImportButton() string {
 	return Catalog.Format(msgs.locale, "backupImportButton", nil)
 }
 
-// BackupImportConfirm says "Replace your settings, library, history, queue, add-ons and playlist covers with those of this backup? Mixyun starts …"
+// BackupImportConfirm says "Replace your settings, library, history, queue, add-ons and playlist covers with those of this backup? MixYun starts …"
 // in the language the app shows.
 func BackupImportConfirm() string {
 	return Catalog.Say("backupImportConfirm", nil)
 }
 
-// BackupImportConfirm says "Replace your settings, library, history, queue, add-ons and playlist covers with those of this backup? Mixyun starts …"
+// BackupImportConfirm says "Replace your settings, library, history, queue, add-ons and playlist covers with those of this backup? MixYun starts …"
 // in the language of msgs.
 func (msgs Messages) BackupImportConfirm() string {
 	return Catalog.Format(msgs.locale, "backupImportConfirm", nil)
@@ -3782,13 +3782,13 @@ func (msgs Messages) BackupImportConfirmButton() string {
 	return Catalog.Format(msgs.locale, "backupImportConfirmButton", nil)
 }
 
-// BackupImportPending says "Backup ready. Fully close Mixyun and reopen it to restore your data."
+// BackupImportPending says "Backup ready. Fully close MixYun and reopen it to restore your data."
 // in the language the app shows.
 func BackupImportPending() string {
 	return Catalog.Say("backupImportPending", nil)
 }
 
-// BackupImportPending says "Backup ready. Fully close Mixyun and reopen it to restore your data."
+// BackupImportPending says "Backup ready. Fully close MixYun and reopen it to restore your data."
 // in the language of msgs.
 func (msgs Messages) BackupImportPending() string {
 	return Catalog.Format(msgs.locale, "backupImportPending", nil)
@@ -3950,13 +3950,13 @@ func (msgs Messages) CacheSettingsLimit(size string) string {
 	return Catalog.Format(msgs.locale, "cacheSettingsLimit", map[string]any{"size": size})
 }
 
-// CacheSettingsOff says "Off: Mixyun keeps no tracks."
+// CacheSettingsOff says "Off: MixYun keeps no tracks."
 // in the language the app shows.
 func CacheSettingsOff() string {
 	return Catalog.Say("cacheSettingsOff", nil)
 }
 
-// CacheSettingsOff says "Off: Mixyun keeps no tracks."
+// CacheSettingsOff says "Off: MixYun keeps no tracks."
 // in the language of msgs.
 func (msgs Messages) CacheSettingsOff() string {
 	return Catalog.Format(msgs.locale, "cacheSettingsOff", nil)
@@ -5292,13 +5292,13 @@ func (msgs Messages) CollectionDeleteYouTube() string {
 	return Catalog.Format(msgs.locale, "collectionDeleteYouTube", nil)
 }
 
-// CollectionDeleteYouTubeQuestion says "Delete {title} from YouTube Music? It goes from YouTube too, and you can't undo this. To keep its tracks in Mixyun, c…"
+// CollectionDeleteYouTubeQuestion says "Delete {title} from YouTube Music? It goes from YouTube too, and you can't undo this. To keep its tracks in MixYun, c…"
 // in the language the app shows.
 func CollectionDeleteYouTubeQuestion(title string) string {
 	return Catalog.Say("collectionDeleteYouTubeQuestion", map[string]any{"title": title})
 }
 
-// CollectionDeleteYouTubeQuestion says "Delete {title} from YouTube Music? It goes from YouTube too, and you can't undo this. To keep its tracks in Mixyun, c…"
+// CollectionDeleteYouTubeQuestion says "Delete {title} from YouTube Music? It goes from YouTube too, and you can't undo this. To keep its tracks in MixYun, c…"
 // in the language of msgs.
 func (msgs Messages) CollectionDeleteYouTubeQuestion(title string) string {
 	return Catalog.Format(msgs.locale, "collectionDeleteYouTubeQuestion", map[string]any{"title": title})
@@ -5814,13 +5814,13 @@ func (msgs Messages) ColorFileMissing() string {
 	return Catalog.Format(msgs.locale, "colorFileMissing", nil)
 }
 
-// ColorFileMissingMatugen says "It isn't there yet: add Mixyun's template to matugen's config.toml, and run matugen."
+// ColorFileMissingMatugen says "It isn't there yet: add MixYun's template to matugen's config.toml, and run matugen."
 // in the language the app shows.
 func ColorFileMissingMatugen() string {
 	return Catalog.Say("colorFileMissingMatugen", nil)
 }
 
-// ColorFileMissingMatugen says "It isn't there yet: add Mixyun's template to matugen's config.toml, and run matugen."
+// ColorFileMissingMatugen says "It isn't there yet: add MixYun's template to matugen's config.toml, and run matugen."
 // in the language of msgs.
 func (msgs Messages) ColorFileMissingMatugen() string {
 	return Catalog.Format(msgs.locale, "colorFileMissingMatugen", nil)
@@ -5970,13 +5970,13 @@ func (msgs Messages) ColorFileUnread(error string) string {
 	return Catalog.Format(msgs.locale, "colorFileUnread", map[string]any{"error": error})
 }
 
-// ColorFileUnreadKept says "It can't be read: {error}. Mixyun keeps the colours it read at {time}."
+// ColorFileUnreadKept says "It can't be read: {error}. MixYun keeps the colours it read at {time}."
 // in the language the app shows.
 func ColorFileUnreadKept(error string, time_ string) string {
 	return Catalog.Say("colorFileUnreadKept", map[string]any{"error": error, "time": time_})
 }
 
-// ColorFileUnreadKept says "It can't be read: {error}. Mixyun keeps the colours it read at {time}."
+// ColorFileUnreadKept says "It can't be read: {error}. MixYun keeps the colours it read at {time}."
 // in the language of msgs.
 func (msgs Messages) ColorFileUnreadKept(error string, time_ string) string {
 	return Catalog.Format(msgs.locale, "colorFileUnreadKept", map[string]any{"error": error, "time": time_})
@@ -6018,25 +6018,25 @@ func (msgs Messages) CompactHeadShuffle(title string) string {
 	return Catalog.Format(msgs.locale, "compactHeadShuffle", map[string]any{"title": title})
 }
 
-// ComputerCantPlayFile says "Mixyun can't play this file"
+// ComputerCantPlayFile says "MixYun can't play this file"
 // in the language the app shows.
 func ComputerCantPlayFile() string {
 	return Catalog.Say("computerCantPlayFile", nil)
 }
 
-// ComputerCantPlayFile says "Mixyun can't play this file"
+// ComputerCantPlayFile says "MixYun can't play this file"
 // in the language of msgs.
 func (msgs Messages) ComputerCantPlayFile() string {
 	return Catalog.Format(msgs.locale, "computerCantPlayFile", nil)
 }
 
-// ComputerCantPlayFiles says "Mixyun can't play these files"
+// ComputerCantPlayFiles says "MixYun can't play these files"
 // in the language the app shows.
 func ComputerCantPlayFiles() string {
 	return Catalog.Say("computerCantPlayFiles", nil)
 }
 
-// ComputerCantPlayFiles says "Mixyun can't play these files"
+// ComputerCantPlayFiles says "MixYun can't play these files"
 // in the language of msgs.
 func (msgs Messages) ComputerCantPlayFiles() string {
 	return Catalog.Format(msgs.locale, "computerCantPlayFiles", nil)
@@ -6128,13 +6128,13 @@ func (msgs Messages) ComputerNoMatch(query string) string {
 	return Catalog.Format(msgs.locale, "computerNoMatch", map[string]any{"query": query})
 }
 
-// ComputerNoMusicText says "The folders hold no files Mixyun plays: MP3, FLAC, WAV, M4A, Opus or Vorbis."
+// ComputerNoMusicText says "The folders hold no files MixYun plays: MP3, FLAC, WAV, M4A, Opus or Vorbis."
 // in the language the app shows.
 func ComputerNoMusicText() string {
 	return Catalog.Say("computerNoMusicText", nil)
 }
 
-// ComputerNoMusicText says "The folders hold no files Mixyun plays: MP3, FLAC, WAV, M4A, Opus or Vorbis."
+// ComputerNoMusicText says "The folders hold no files MixYun plays: MP3, FLAC, WAV, M4A, Opus or Vorbis."
 // in the language of msgs.
 func (msgs Messages) ComputerNoMusicText() string {
 	return Catalog.Format(msgs.locale, "computerNoMusicText", nil)
@@ -6192,25 +6192,25 @@ func (msgs Messages) ComputerPlayingFiles(count int) string {
 	return Catalog.Format(msgs.locale, "computerPlayingFiles", map[string]any{"count": count})
 }
 
-// ComputerPlayingFilesSkipped says "Playing {count, plural, one {# file} other {# files}} · {skipped} skipped, which Mixyun can't play"
+// ComputerPlayingFilesSkipped says "Playing {count, plural, one {# file} other {# files}} · {skipped} skipped, which MixYun can't play"
 // in the language the app shows.
 func ComputerPlayingFilesSkipped(count int, skipped int) string {
 	return Catalog.Say("computerPlayingFilesSkipped", map[string]any{"count": count, "skipped": skipped})
 }
 
-// ComputerPlayingFilesSkipped says "Playing {count, plural, one {# file} other {# files}} · {skipped} skipped, which Mixyun can't play"
+// ComputerPlayingFilesSkipped says "Playing {count, plural, one {# file} other {# files}} · {skipped} skipped, which MixYun can't play"
 // in the language of msgs.
 func (msgs Messages) ComputerPlayingFilesSkipped(count int, skipped int) string {
 	return Catalog.Format(msgs.locale, "computerPlayingFilesSkipped", map[string]any{"count": count, "skipped": skipped})
 }
 
-// ComputerPlayingSkipped says "Playing {title} · {skipped} skipped, which Mixyun can't play"
+// ComputerPlayingSkipped says "Playing {title} · {skipped} skipped, which MixYun can't play"
 // in the language the app shows.
 func ComputerPlayingSkipped(title string, skipped int) string {
 	return Catalog.Say("computerPlayingSkipped", map[string]any{"title": title, "skipped": skipped})
 }
 
-// ComputerPlayingSkipped says "Playing {title} · {skipped} skipped, which Mixyun can't play"
+// ComputerPlayingSkipped says "Playing {title} · {skipped} skipped, which MixYun can't play"
 // in the language of msgs.
 func (msgs Messages) ComputerPlayingSkipped(title string, skipped int) string {
 	return Catalog.Format(msgs.locale, "computerPlayingSkipped", map[string]any{"title": title, "skipped": skipped})
@@ -6440,13 +6440,13 @@ func (msgs Messages) ComputerSettingsTracks(count int) string {
 	return Catalog.Format(msgs.locale, "computerSettingsTracks", map[string]any{"count": count})
 }
 
-// ComputerSettingsTracksSkipped says "{count, plural, one {# track} other {# tracks}} · {skipped} skipped, of kinds Mixyun can't play or broken"
+// ComputerSettingsTracksSkipped says "{count, plural, one {# track} other {# tracks}} · {skipped} skipped, of kinds MixYun can't play or broken"
 // in the language the app shows.
 func ComputerSettingsTracksSkipped(count int, skipped string) string {
 	return Catalog.Say("computerSettingsTracksSkipped", map[string]any{"count": count, "skipped": skipped})
 }
 
-// ComputerSettingsTracksSkipped says "{count, plural, one {# track} other {# tracks}} · {skipped} skipped, of kinds Mixyun can't play or broken"
+// ComputerSettingsTracksSkipped says "{count, plural, one {# track} other {# tracks}} · {skipped} skipped, of kinds MixYun can't play or broken"
 // in the language of msgs.
 func (msgs Messages) ComputerSettingsTracksSkipped(count int, skipped string) string {
 	return Catalog.Format(msgs.locale, "computerSettingsTracksSkipped", map[string]any{"count": count, "skipped": skipped})
@@ -6528,13 +6528,13 @@ func (msgs Messages) ComputerShowMore(shown int, total int) string {
 	return Catalog.Format(msgs.locale, "computerShowMore", map[string]any{"shown": shown, "total": total})
 }
 
-// ComputerUnwatched says "Mixyun can't watch {folder} for changes: {reason}. Rescan to see what changed in it."
+// ComputerUnwatched says "MixYun can't watch {folder} for changes: {reason}. Rescan to see what changed in it."
 // in the language the app shows.
 func ComputerUnwatched(folder string, reason string) string {
 	return Catalog.Say("computerUnwatched", map[string]any{"folder": folder, "reason": reason})
 }
 
-// ComputerUnwatched says "Mixyun can't watch {folder} for changes: {reason}. Rescan to see what changed in it."
+// ComputerUnwatched says "MixYun can't watch {folder} for changes: {reason}. Rescan to see what changed in it."
 // in the language of msgs.
 func (msgs Messages) ComputerUnwatched(folder string, reason string) string {
 	return Catalog.Format(msgs.locale, "computerUnwatched", map[string]any{"folder": folder, "reason": reason})
@@ -6558,13 +6558,13 @@ func (msgs Messages) ContentSkipGroup() string {
 	return Catalog.Format(msgs.locale, "contentSkipGroup", nil)
 }
 
-// ControlNotRunning says "Mixyun isn't running"
+// ControlNotRunning says "MixYun isn't running"
 // in the language the app shows.
 func ControlNotRunning() string {
 	return Catalog.Say("controlNotRunning", nil)
 }
 
-// ControlNotRunning says "Mixyun isn't running"
+// ControlNotRunning says "MixYun isn't running"
 // in the language of msgs.
 func (msgs Messages) ControlNotRunning() string {
 	return Catalog.Format(msgs.locale, "controlNotRunning", nil)
@@ -7218,25 +7218,25 @@ func (msgs Messages) DesktopSettingsDiscordAppID() string {
 	return Catalog.Format(msgs.locale, "desktopSettingsDiscordAppID", nil)
 }
 
-// DesktopSettingsDiscordBefore says "Discord shows the name of Mixyun's application. To show another, create one in the "
+// DesktopSettingsDiscordBefore says "Discord shows the name of MixYun's application. To show another, create one in the "
 // in the language the app shows.
 func DesktopSettingsDiscordBefore() string {
 	return Catalog.Say("desktopSettingsDiscordBefore", nil)
 }
 
-// DesktopSettingsDiscordBefore says "Discord shows the name of Mixyun's application. To show another, create one in the "
+// DesktopSettingsDiscordBefore says "Discord shows the name of MixYun's application. To show another, create one in the "
 // in the language of msgs.
 func (msgs Messages) DesktopSettingsDiscordBefore() string {
 	return Catalog.Format(msgs.locale, "desktopSettingsDiscordBefore", nil)
 }
 
-// DesktopSettingsDiscordPlaceholder says "Mixyun's"
+// DesktopSettingsDiscordPlaceholder says "MixYun's"
 // in the language the app shows.
 func DesktopSettingsDiscordPlaceholder() string {
 	return Catalog.Say("desktopSettingsDiscordPlaceholder", nil)
 }
 
-// DesktopSettingsDiscordPlaceholder says "Mixyun's"
+// DesktopSettingsDiscordPlaceholder says "MixYun's"
 // in the language of msgs.
 func (msgs Messages) DesktopSettingsDiscordPlaceholder() string {
 	return Catalog.Format(msgs.locale, "desktopSettingsDiscordPlaceholder", nil)
@@ -7290,13 +7290,13 @@ func (msgs Messages) DesktopSettingsLogin() string {
 	return Catalog.Format(msgs.locale, "desktopSettingsLogin", nil)
 }
 
-// DesktopSettingsMediaKeysAbout says "The keyboard's play, next and previous keys control Mixyun. Keys of your own that work everywhere are in Settings …"
+// DesktopSettingsMediaKeysAbout says "The keyboard's play, next and previous keys control MixYun. Keys of your own that work everywhere are in Settings …"
 // in the language the app shows.
 func DesktopSettingsMediaKeysAbout() string {
 	return Catalog.Say("desktopSettingsMediaKeysAbout", nil)
 }
 
-// DesktopSettingsMediaKeysAbout says "The keyboard's play, next and previous keys control Mixyun. Keys of your own that work everywhere are in Settings …"
+// DesktopSettingsMediaKeysAbout says "The keyboard's play, next and previous keys control MixYun. Keys of your own that work everywhere are in Settings …"
 // in the language of msgs.
 func (msgs Messages) DesktopSettingsMediaKeysAbout() string {
 	return Catalog.Format(msgs.locale, "desktopSettingsMediaKeysAbout", nil)
@@ -7314,13 +7314,13 @@ func (msgs Messages) DesktopSettingsMediaKeysTitle() string {
 	return Catalog.Format(msgs.locale, "desktopSettingsMediaKeysTitle", nil)
 }
 
-// DesktopSettingsNotificationsAbout says "Tell what starts playing while Mixyun is in the background."
+// DesktopSettingsNotificationsAbout says "Tell what starts playing while MixYun is in the background."
 // in the language the app shows.
 func DesktopSettingsNotificationsAbout() string {
 	return Catalog.Say("desktopSettingsNotificationsAbout", nil)
 }
 
-// DesktopSettingsNotificationsAbout says "Tell what starts playing while Mixyun is in the background."
+// DesktopSettingsNotificationsAbout says "Tell what starts playing while MixYun is in the background."
 // in the language of msgs.
 func (msgs Messages) DesktopSettingsNotificationsAbout() string {
 	return Catalog.Format(msgs.locale, "desktopSettingsNotificationsAbout", nil)
@@ -7422,13 +7422,13 @@ func (msgs Messages) DesktopSettingsSettingsFile() string {
 	return Catalog.Format(msgs.locale, "desktopSettingsSettingsFile", nil)
 }
 
-// DesktopSettingsSettingsFileAbout says "Your settings, as settings.json in your data folder. Save it while Mixyun runs, and they apply at once."
+// DesktopSettingsSettingsFileAbout says "Your settings, as settings.json in your data folder. Save it while MixYun runs, and they apply at once."
 // in the language the app shows.
 func DesktopSettingsSettingsFileAbout() string {
 	return Catalog.Say("desktopSettingsSettingsFileAbout", nil)
 }
 
-// DesktopSettingsSettingsFileAbout says "Your settings, as settings.json in your data folder. Save it while Mixyun runs, and they apply at once."
+// DesktopSettingsSettingsFileAbout says "Your settings, as settings.json in your data folder. Save it while MixYun runs, and they apply at once."
 // in the language of msgs.
 func (msgs Messages) DesktopSettingsSettingsFileAbout() string {
 	return Catalog.Format(msgs.locale, "desktopSettingsSettingsFileAbout", nil)
@@ -8452,13 +8452,13 @@ func (msgs Messages) DownloadsCollection(title string) string {
 	return Catalog.Format(msgs.locale, "downloadsCollection", map[string]any{"title": title})
 }
 
-// DownloadsCollectionPartial says "Downloading {title}: the {kept} of its {total} tracks Mixyun reads"
+// DownloadsCollectionPartial says "Downloading {title}: the {kept} of its {total} tracks MixYun reads"
 // in the language the app shows.
 func DownloadsCollectionPartial(title string, kept int, total int) string {
 	return Catalog.Say("downloadsCollectionPartial", map[string]any{"title": title, "kept": kept, "total": total})
 }
 
-// DownloadsCollectionPartial says "Downloading {title}: the {kept} of its {total} tracks Mixyun reads"
+// DownloadsCollectionPartial says "Downloading {title}: the {kept} of its {total} tracks MixYun reads"
 // in the language of msgs.
 func (msgs Messages) DownloadsCollectionPartial(title string, kept int, total int) string {
 	return Catalog.Format(msgs.locale, "downloadsCollectionPartial", map[string]any{"title": title, "kept": kept, "total": total})
@@ -9488,13 +9488,13 @@ func (msgs Messages) EqualizerCustom() string {
 	return Catalog.Format(msgs.locale, "equalizerCustom", nil)
 }
 
-// EqualizerDesc says "Shape the sound of YouTube Music and the music Mixyun plays itself with ten bands and a preamp."
+// EqualizerDesc says "Shape the sound of YouTube Music and the music MixYun plays itself with ten bands and a preamp."
 // in the language the app shows.
 func EqualizerDesc() string {
 	return Catalog.Say("equalizerDesc", nil)
 }
 
-// EqualizerDesc says "Shape the sound of YouTube Music and the music Mixyun plays itself with ten bands and a preamp."
+// EqualizerDesc says "Shape the sound of YouTube Music and the music MixYun plays itself with ten bands and a preamp."
 // in the language of msgs.
 func (msgs Messages) EqualizerDesc() string {
 	return Catalog.Format(msgs.locale, "equalizerDesc", nil)
@@ -9632,25 +9632,25 @@ func (msgs Messages) EqualizerPresetVocal() string {
 	return Catalog.Format(msgs.locale, "equalizerPresetVocal", nil)
 }
 
-// EqualizerSpotifyLead says "The equalizer works only on music Mixyun plays itself, YouTube Music and Spotify tracks played from it included. For …"
+// EqualizerSpotifyLead says "The equalizer works only on music MixYun plays itself, YouTube Music and Spotify tracks played from it included. For …"
 // in the language the app shows.
 func EqualizerSpotifyLead() string {
 	return Catalog.Say("equalizerSpotifyLead", nil)
 }
 
-// EqualizerSpotifyLead says "The equalizer works only on music Mixyun plays itself, YouTube Music and Spotify tracks played from it included. For …"
+// EqualizerSpotifyLead says "The equalizer works only on music MixYun plays itself, YouTube Music and Spotify tracks played from it included. For …"
 // in the language of msgs.
 func (msgs Messages) EqualizerSpotifyLead() string {
 	return Catalog.Format(msgs.locale, "equalizerSpotifyLead", nil)
 }
 
-// EqualizerSpotifyNote says "The equalizer works only on music Mixyun plays itself, YouTube Music and Spotify tracks played from it included. For …"
+// EqualizerSpotifyNote says "The equalizer works only on music MixYun plays itself, YouTube Music and Spotify tracks played from it included. For …"
 // in the language the app shows.
 func EqualizerSpotifyNote() string {
 	return Catalog.Say("equalizerSpotifyNote", nil)
 }
 
-// EqualizerSpotifyNote says "The equalizer works only on music Mixyun plays itself, YouTube Music and Spotify tracks played from it included. For …"
+// EqualizerSpotifyNote says "The equalizer works only on music MixYun plays itself, YouTube Music and Spotify tracks played from it included. For …"
 // in the language of msgs.
 func (msgs Messages) EqualizerSpotifyNote() string {
 	return Catalog.Format(msgs.locale, "equalizerSpotifyNote", nil)
@@ -10204,13 +10204,13 @@ func (msgs Messages) FailureReportFrom(from string) string {
 	return Catalog.Format(msgs.locale, "failureReportFrom", map[string]any{"from": from})
 }
 
-// FailureReportHead says "Mixyun couldn't play a track\n\n"
+// FailureReportHead says "MixYun couldn't play a track\n\n"
 // in the language the app shows.
 func FailureReportHead() string {
 	return Catalog.Say("failureReportHead", nil)
 }
 
-// FailureReportHead says "Mixyun couldn't play a track\n\n"
+// FailureReportHead says "MixYun couldn't play a track\n\n"
 // in the language of msgs.
 func (msgs Messages) FailureReportHead() string {
 	return Catalog.Format(msgs.locale, "failureReportHead", nil)
@@ -10228,13 +10228,13 @@ func (msgs Messages) FailureReportPlayedAs(track string, from string) string {
 	return Catalog.Format(msgs.locale, "failureReportPlayedAs", map[string]any{"track": track, "from": from})
 }
 
-// FailureReportSystem says "Mixyun {version} on {platform} {arch}"
+// FailureReportSystem says "MixYun {version} on {platform} {arch}"
 // in the language the app shows.
 func FailureReportSystem(version string, platform string, arch string) string {
 	return Catalog.Say("failureReportSystem", map[string]any{"version": version, "platform": platform, "arch": arch})
 }
 
-// FailureReportSystem says "Mixyun {version} on {platform} {arch}"
+// FailureReportSystem says "MixYun {version} on {platform} {arch}"
 // in the language of msgs.
 func (msgs Messages) FailureReportSystem(version string, platform string, arch string) string {
 	return Catalog.Format(msgs.locale, "failureReportSystem", map[string]any{"version": version, "platform": platform, "arch": arch})
@@ -10312,13 +10312,13 @@ func (msgs Messages) FailureStepNumbered(n int, step string) string {
 	return Catalog.Format(msgs.locale, "failureStepNumbered", map[string]any{"n": n, "step": step})
 }
 
-// FailureStopped says "Mixyun stopped playing after it, as the tracks just before it couldn't play either."
+// FailureStopped says "MixYun stopped playing after it, as the tracks just before it couldn't play either."
 // in the language the app shows.
 func FailureStopped() string {
 	return Catalog.Say("failureStopped", nil)
 }
 
-// FailureStopped says "Mixyun stopped playing after it, as the tracks just before it couldn't play either."
+// FailureStopped says "MixYun stopped playing after it, as the tracks just before it couldn't play either."
 // in the language of msgs.
 func (msgs Messages) FailureStopped() string {
 	return Catalog.Format(msgs.locale, "failureStopped", nil)
@@ -10408,25 +10408,25 @@ func (msgs Messages) FirewallAllow() string {
 	return Catalog.Format(msgs.locale, "firewallAllow", nil)
 }
 
-// FirewallAllowLabel says "Allow Mixyun in Windows Firewall"
+// FirewallAllowLabel says "Allow MixYun in Windows Firewall"
 // in the language the app shows.
 func FirewallAllowLabel() string {
 	return Catalog.Say("firewallAllowLabel", nil)
 }
 
-// FirewallAllowLabel says "Allow Mixyun in Windows Firewall"
+// FirewallAllowLabel says "Allow MixYun in Windows Firewall"
 // in the language of msgs.
 func (msgs Messages) FirewallAllowLabel() string {
 	return Catalog.Format(msgs.locale, "firewallAllowLabel", nil)
 }
 
-// FirewallAllowed says "Windows Firewall lets Mixyun in on private networks"
+// FirewallAllowed says "Windows Firewall lets MixYun in on private networks"
 // in the language the app shows.
 func FirewallAllowed() string {
 	return Catalog.Say("firewallAllowed", nil)
 }
 
-// FirewallAllowed says "Windows Firewall lets Mixyun in on private networks"
+// FirewallAllowed says "Windows Firewall lets MixYun in on private networks"
 // in the language of msgs.
 func (msgs Messages) FirewallAllowed() string {
 	return Catalog.Format(msgs.locale, "firewallAllowed", nil)
@@ -10444,73 +10444,73 @@ func (msgs Messages) FirewallAllowing() string {
 	return Catalog.Format(msgs.locale, "firewallAllowing", nil)
 }
 
-// FirewallAsks says "Windows Firewall doesn't let other computers and cast devices reach Mixyun yet: it asks the first time remote control…"
+// FirewallAsks says "Windows Firewall doesn't let other computers and cast devices reach MixYun yet: it asks the first time remote control…"
 // in the language the app shows.
 func FirewallAsks() string {
 	return Catalog.Say("firewallAsks", nil)
 }
 
-// FirewallAsks says "Windows Firewall doesn't let other computers and cast devices reach Mixyun yet: it asks the first time remote control…"
+// FirewallAsks says "Windows Firewall doesn't let other computers and cast devices reach MixYun yet: it asks the first time remote control…"
 // in the language of msgs.
 func (msgs Messages) FirewallAsks() string {
 	return Catalog.Format(msgs.locale, "firewallAsks", nil)
 }
 
-// FirewallBlocked says "Windows Firewall keeps other computers and cast devices on this network from reaching Mixyun, as it does once its que…"
+// FirewallBlocked says "Windows Firewall keeps other computers and cast devices on this network from reaching MixYun, as it does once its que…"
 // in the language the app shows.
 func FirewallBlocked() string {
 	return Catalog.Say("firewallBlocked", nil)
 }
 
-// FirewallBlocked says "Windows Firewall keeps other computers and cast devices on this network from reaching Mixyun, as it does once its que…"
+// FirewallBlocked says "Windows Firewall keeps other computers and cast devices on this network from reaching MixYun, as it does once its que…"
 // in the language of msgs.
 func (msgs Messages) FirewallBlocked() string {
 	return Catalog.Format(msgs.locale, "firewallBlocked", nil)
 }
 
-// FirewallDefault says "Windows Firewall keeps other computers and cast devices on this network from reaching Mixyun, and doesn't ask about a…"
+// FirewallDefault says "Windows Firewall keeps other computers and cast devices on this network from reaching MixYun, and doesn't ask about a…"
 // in the language the app shows.
 func FirewallDefault() string {
 	return Catalog.Say("firewallDefault", nil)
 }
 
-// FirewallDefault says "Windows Firewall keeps other computers and cast devices on this network from reaching Mixyun, and doesn't ask about a…"
+// FirewallDefault says "Windows Firewall keeps other computers and cast devices on this network from reaching MixYun, and doesn't ask about a…"
 // in the language of msgs.
 func (msgs Messages) FirewallDefault() string {
 	return Catalog.Format(msgs.locale, "firewallDefault", nil)
 }
 
-// FirewallError says "Mixyun couldn't read Windows Firewall: {detail}."
+// FirewallError says "MixYun couldn't read Windows Firewall: {detail}."
 // in the language the app shows.
 func FirewallError(detail string) string {
 	return Catalog.Say("firewallError", map[string]any{"detail": detail})
 }
 
-// FirewallError says "Mixyun couldn't read Windows Firewall: {detail}."
+// FirewallError says "MixYun couldn't read Windows Firewall: {detail}."
 // in the language of msgs.
 func (msgs Messages) FirewallError(detail string) string {
 	return Catalog.Format(msgs.locale, "firewallError", map[string]any{"detail": detail})
 }
 
-// FirewallLetsIn says "Windows Firewall lets other computers and cast devices on this network reach Mixyun, for remote control and casting."
+// FirewallLetsIn says "Windows Firewall lets other computers and cast devices on this network reach MixYun, for remote control and casting."
 // in the language the app shows.
 func FirewallLetsIn() string {
 	return Catalog.Say("firewallLetsIn", nil)
 }
 
-// FirewallLetsIn says "Windows Firewall lets other computers and cast devices on this network reach Mixyun, for remote control and casting."
+// FirewallLetsIn says "Windows Firewall lets other computers and cast devices on this network reach MixYun, for remote control and casting."
 // in the language of msgs.
 func (msgs Messages) FirewallLetsIn() string {
 	return Catalog.Format(msgs.locale, "firewallLetsIn", nil)
 }
 
-// FirewallManaged says "Windows Firewall keeps other computers and cast devices on this network from reaching Mixyun, and your organization's…"
+// FirewallManaged says "Windows Firewall keeps other computers and cast devices on this network from reaching MixYun, and your organization's…"
 // in the language the app shows.
 func FirewallManaged() string {
 	return Catalog.Say("firewallManaged", nil)
 }
 
-// FirewallManaged says "Windows Firewall keeps other computers and cast devices on this network from reaching Mixyun, and your organization's…"
+// FirewallManaged says "Windows Firewall keeps other computers and cast devices on this network from reaching MixYun, and your organization's…"
 // in the language of msgs.
 func (msgs Messages) FirewallManaged() string {
 	return Catalog.Format(msgs.locale, "firewallManaged", nil)
@@ -10540,13 +10540,13 @@ func (msgs Messages) FirewallNotChanged(reason string) string {
 	return Catalog.Format(msgs.locale, "firewallNotChanged", map[string]any{"reason": reason})
 }
 
-// FirewallOff says "Windows Firewall is off for this network, so other computers and cast devices on it reach Mixyun, for remote control …"
+// FirewallOff says "Windows Firewall is off for this network, so other computers and cast devices on it reach MixYun, for remote control …"
 // in the language the app shows.
 func FirewallOff() string {
 	return Catalog.Say("firewallOff", nil)
 }
 
-// FirewallOff says "Windows Firewall is off for this network, so other computers and cast devices on it reach Mixyun, for remote control …"
+// FirewallOff says "Windows Firewall is off for this network, so other computers and cast devices on it reach MixYun, for remote control …"
 // in the language of msgs.
 func (msgs Messages) FirewallOff() string {
 	return Catalog.Format(msgs.locale, "firewallOff", nil)
@@ -10564,13 +10564,13 @@ func (msgs Messages) FirewallPublic() string {
 	return Catalog.Format(msgs.locale, "firewallPublic", nil)
 }
 
-// FirewallReading says "Reading whether Windows Firewall lets other computers and cast devices on this network reach Mixyun…"
+// FirewallReading says "Reading whether Windows Firewall lets other computers and cast devices on this network reach MixYun…"
 // in the language the app shows.
 func FirewallReading() string {
 	return Catalog.Say("firewallReading", nil)
 }
 
-// FirewallReading says "Reading whether Windows Firewall lets other computers and cast devices on this network reach Mixyun…"
+// FirewallReading says "Reading whether Windows Firewall lets other computers and cast devices on this network reach MixYun…"
 // in the language of msgs.
 func (msgs Messages) FirewallReading() string {
 	return Catalog.Format(msgs.locale, "firewallReading", nil)
@@ -10648,13 +10648,13 @@ func (msgs Messages) FloatUnlock() string {
 	return Catalog.Format(msgs.locale, "floatUnlock", nil)
 }
 
-// FloatWindowTitle says "Mixyun floating window"
+// FloatWindowTitle says "MixYun floating window"
 // in the language the app shows.
 func FloatWindowTitle() string {
 	return Catalog.Say("floatWindowTitle", nil)
 }
 
-// FloatWindowTitle says "Mixyun floating window"
+// FloatWindowTitle says "MixYun floating window"
 // in the language of msgs.
 func (msgs Messages) FloatWindowTitle() string {
 	return Catalog.Format(msgs.locale, "floatWindowTitle", nil)
@@ -10672,25 +10672,25 @@ func (msgs Messages) FollowEmpty() string {
 	return Catalog.Format(msgs.locale, "followEmpty", nil)
 }
 
-// FollowInMixMusic says "{name}: following in Mixyun"
+// FollowInMixYun says "{name}: following in MixYun"
 // in the language the app shows.
-func FollowInMixMusic(name string) string {
-	return Catalog.Say("followInMixMusic", map[string]any{"name": name})
+func FollowInMixYun(name string) string {
+	return Catalog.Say("followInMixYun", map[string]any{"name": name})
 }
 
-// FollowInMixMusic says "{name}: following in Mixyun"
+// FollowInMixYun says "{name}: following in MixYun"
 // in the language of msgs.
-func (msgs Messages) FollowInMixMusic(name string) string {
-	return Catalog.Format(msgs.locale, "followInMixMusic", map[string]any{"name": name})
+func (msgs Messages) FollowInMixYun(name string) string {
+	return Catalog.Format(msgs.locale, "followInMixYun", map[string]any{"name": name})
 }
 
-// FollowIntro says "Follow an artist from their page or their menu, and they wait here, kept in Mixyun: their new albums and singles show…"
+// FollowIntro says "Follow an artist from their page or their menu, and they wait here, kept in MixYun: their new albums and singles show…"
 // in the language the app shows.
 func FollowIntro() string {
 	return Catalog.Say("followIntro", nil)
 }
 
-// FollowIntro says "Follow an artist from their page or their menu, and they wait here, kept in Mixyun: their new albums and singles show…"
+// FollowIntro says "Follow an artist from their page or their menu, and they wait here, kept in MixYun: their new albums and singles show…"
 // in the language of msgs.
 func (msgs Messages) FollowIntro() string {
 	return Catalog.Format(msgs.locale, "followIntro", nil)
@@ -10756,16 +10756,16 @@ func (msgs Messages) FollowUnfollow() string {
 	return Catalog.Format(msgs.locale, "followUnfollow", nil)
 }
 
-// FollowedInMixMusic says "Followed in Mixyun"
+// FollowedInMixYun says "Followed in MixYun"
 // in the language the app shows.
-func FollowedInMixMusic() string {
-	return Catalog.Say("followedInMixMusic", nil)
+func FollowedInMixYun() string {
+	return Catalog.Say("followedInMixYun", nil)
 }
 
-// FollowedInMixMusic says "Followed in Mixyun"
+// FollowedInMixYun says "Followed in MixYun"
 // in the language of msgs.
-func (msgs Messages) FollowedInMixMusic() string {
-	return Catalog.Format(msgs.locale, "followedInMixMusic", nil)
+func (msgs Messages) FollowedInMixYun() string {
+	return Catalog.Format(msgs.locale, "followedInMixYun", nil)
 }
 
 // FollowedOnSpotify says "Followed on Spotify"
@@ -11018,37 +11018,37 @@ func (msgs Messages) GlobalKeysGroup() string {
 	return Catalog.Format(msgs.locale, "globalKeysGroup", nil)
 }
 
-// GlobalKeysHint says "These keys control Mixyun whichever window is in front, and while it runs they do nothing else."
+// GlobalKeysHint says "These keys control MixYun whichever window is in front, and while it runs they do nothing else."
 // in the language the app shows.
 func GlobalKeysHint() string {
 	return Catalog.Say("globalKeysHint", nil)
 }
 
-// GlobalKeysHint says "These keys control Mixyun whichever window is in front, and while it runs they do nothing else."
+// GlobalKeysHint says "These keys control MixYun whichever window is in front, and while it runs they do nothing else."
 // in the language of msgs.
 func (msgs Messages) GlobalKeysHint() string {
 	return Catalog.Format(msgs.locale, "globalKeysHint", nil)
 }
 
-// GlobalKeysHintLinux says "These keys control Mixyun whichever window is in front, and while it runs they do nothing else. On Wayland your deskt…"
+// GlobalKeysHintLinux says "These keys control MixYun whichever window is in front, and while it runs they do nothing else. On Wayland your deskt…"
 // in the language the app shows.
 func GlobalKeysHintLinux() string {
 	return Catalog.Say("globalKeysHintLinux", nil)
 }
 
-// GlobalKeysHintLinux says "These keys control Mixyun whichever window is in front, and while it runs they do nothing else. On Wayland your deskt…"
+// GlobalKeysHintLinux says "These keys control MixYun whichever window is in front, and while it runs they do nothing else. On Wayland your deskt…"
 // in the language of msgs.
 func (msgs Messages) GlobalKeysHintLinux() string {
 	return Catalog.Format(msgs.locale, "globalKeysHintLinux", nil)
 }
 
-// GlobalKeysHintMac says "These keys control Mixyun whichever window is in front, and while it runs they do nothing else. A letter is the key i…"
+// GlobalKeysHintMac says "These keys control MixYun whichever window is in front, and while it runs they do nothing else. A letter is the key i…"
 // in the language the app shows.
 func GlobalKeysHintMac() string {
 	return Catalog.Say("globalKeysHintMac", nil)
 }
 
-// GlobalKeysHintMac says "These keys control Mixyun whichever window is in front, and while it runs they do nothing else. A letter is the key i…"
+// GlobalKeysHintMac says "These keys control MixYun whichever window is in front, and while it runs they do nothing else. A letter is the key i…"
 // in the language of msgs.
 func (msgs Messages) GlobalKeysHintMac() string {
 	return Catalog.Format(msgs.locale, "globalKeysHintMac", nil)
@@ -11102,13 +11102,13 @@ func (msgs Messages) GlobalKeysRemoveLabel(title string) string {
 	return Catalog.Format(msgs.locale, "globalKeysRemoveLabel", map[string]any{"title": title})
 }
 
-// GlobalKeysShowApp says "Show Mixyun"
+// GlobalKeysShowApp says "Show MixYun"
 // in the language the app shows.
 func GlobalKeysShowApp() string {
 	return Catalog.Say("globalKeysShowApp", nil)
 }
 
-// GlobalKeysShowApp says "Show Mixyun"
+// GlobalKeysShowApp says "Show MixYun"
 // in the language of msgs.
 func (msgs Messages) GlobalKeysShowApp() string {
 	return Catalog.Format(msgs.locale, "globalKeysShowApp", nil)
@@ -11469,7 +11469,7 @@ func (msgs Messages) HiddenOpenOn(source string) string {
 // HiddenSpotifyPlaylist says "Spotify playlist"
 // in the language the app shows.
 //
-// Title of a Spotify playlist whose name Mixyun doesn't know.
+// Title of a Spotify playlist whose name MixYun doesn't know.
 func HiddenSpotifyPlaylist() string {
 	return Catalog.Say("hiddenSpotifyPlaylist", nil)
 }
@@ -11477,7 +11477,7 @@ func HiddenSpotifyPlaylist() string {
 // HiddenSpotifyPlaylist says "Spotify playlist"
 // in the language of msgs.
 //
-// Title of a Spotify playlist whose name Mixyun doesn't know.
+// Title of a Spotify playlist whose name MixYun doesn't know.
 func (msgs Messages) HiddenSpotifyPlaylist() string {
 	return Catalog.Format(msgs.locale, "hiddenSpotifyPlaylist", nil)
 }
@@ -11842,13 +11842,13 @@ func (msgs Messages) HomeEditYouTubePlaylist() string {
 	return Catalog.Format(msgs.locale, "homeEditYouTubePlaylist", nil)
 }
 
-// HomeFeaturedTracks says "Mixyun Picks"
+// HomeFeaturedTracks says "MixYun Picks"
 // in the language the app shows.
 func HomeFeaturedTracks() string {
 	return Catalog.Say("homeFeaturedTracks", nil)
 }
 
-// HomeFeaturedTracks says "Mixyun Picks"
+// HomeFeaturedTracks says "MixYun Picks"
 // in the language of msgs.
 func (msgs Messages) HomeFeaturedTracks() string {
 	return Catalog.Format(msgs.locale, "homeFeaturedTracks", nil)
@@ -12034,13 +12034,13 @@ func (msgs Messages) HomeTrackCount(count int) string {
 	return Catalog.Format(msgs.locale, "homeTrackCount", map[string]any{"count": count})
 }
 
-// KeepOnTopDescription says "Mixyun's window stays above your other windows. The mini player stays on top either way."
+// KeepOnTopDescription says "MixYun's window stays above your other windows. The mini player stays on top either way."
 // in the language the app shows.
 func KeepOnTopDescription() string {
 	return Catalog.Say("keepOnTopDescription", nil)
 }
 
-// KeepOnTopDescription says "Mixyun's window stays above your other windows. The mini player stays on top either way."
+// KeepOnTopDescription says "MixYun's window stays above your other windows. The mini player stays on top either way."
 // in the language of msgs.
 func (msgs Messages) KeepOnTopDescription() string {
 	return Catalog.Format(msgs.locale, "keepOnTopDescription", nil)
@@ -12074,13 +12074,13 @@ func (msgs Messages) KeepOnTopTitle() string {
 	return Catalog.Format(msgs.locale, "keepOnTopTitle", nil)
 }
 
-// LanguageDescription says "The language Mixyun shows its words in. System takes the first of the computer's languages Mixyun has, else English."
+// LanguageDescription says "The language MixYun shows its words in. System takes the first of the computer's languages MixYun has, else English."
 // in the language the app shows.
 func LanguageDescription() string {
 	return Catalog.Say("languageDescription", nil)
 }
 
-// LanguageDescription says "The language Mixyun shows its words in. System takes the first of the computer's languages Mixyun has, else English."
+// LanguageDescription says "The language MixYun shows its words in. System takes the first of the computer's languages MixYun has, else English."
 // in the language of msgs.
 func (msgs Messages) LanguageDescription() string {
 	return Catalog.Format(msgs.locale, "languageDescription", nil)
@@ -13034,13 +13034,13 @@ func (msgs Messages) ListenBrainzSettingsConnected() string {
 	return Catalog.Format(msgs.locale, "listenBrainzSettingsConnected", nil)
 }
 
-// ListenBrainzSettingsDisconnectAskBody says "Mixyun forgets your token; your listens stay on {server}.{waiting, plural, =0 {} one { # listen not sent yet will be …"
+// ListenBrainzSettingsDisconnectAskBody says "MixYun forgets your token; your listens stay on {server}.{waiting, plural, =0 {} one { # listen not sent yet will be …"
 // in the language the app shows.
 func ListenBrainzSettingsDisconnectAskBody(server string, waiting int) string {
 	return Catalog.Say("listenBrainzSettingsDisconnectAskBody", map[string]any{"server": server, "waiting": waiting})
 }
 
-// ListenBrainzSettingsDisconnectAskBody says "Mixyun forgets your token; your listens stay on {server}.{waiting, plural, =0 {} one { # listen not sent yet will be …"
+// ListenBrainzSettingsDisconnectAskBody says "MixYun forgets your token; your listens stay on {server}.{waiting, plural, =0 {} one { # listen not sent yet will be …"
 // in the language of msgs.
 func (msgs Messages) ListenBrainzSettingsDisconnectAskBody(server string, waiting int) string {
 	return Catalog.Format(msgs.locale, "listenBrainzSettingsDisconnectAskBody", map[string]any{"server": server, "waiting": waiting})
@@ -13106,13 +13106,13 @@ func (msgs Messages) ListenBrainzSettingsForm() string {
 	return Catalog.Format(msgs.locale, "listenBrainzSettingsForm", nil)
 }
 
-// ListenBrainzSettingsHint says "Mixyun keeps your token in your system's credential store, with the connection."
+// ListenBrainzSettingsHint says "MixYun keeps your token in your system's credential store, with the connection."
 // in the language the app shows.
 func ListenBrainzSettingsHint() string {
 	return Catalog.Say("listenBrainzSettingsHint", nil)
 }
 
-// ListenBrainzSettingsHint says "Mixyun keeps your token in your system's credential store, with the connection."
+// ListenBrainzSettingsHint says "MixYun keeps your token in your system's credential store, with the connection."
 // in the language of msgs.
 func (msgs Messages) ListenBrainzSettingsHint() string {
 	return Catalog.Format(msgs.locale, "listenBrainzSettingsHint", nil)
@@ -13358,25 +13358,25 @@ func (msgs Messages) ListenBrainzSettingsYourServer() string {
 	return Catalog.Format(msgs.locale, "listenBrainzSettingsYourServer", nil)
 }
 
-// LocalTagsAboutAlbum says "What the {count, plural, one {# song} other {# songs}} of {name} share, which Mixyun writes into their files."
+// LocalTagsAboutAlbum says "What the {count, plural, one {# song} other {# songs}} of {name} share, which MixYun writes into their files."
 // in the language the app shows.
 func LocalTagsAboutAlbum(count int, name string) string {
 	return Catalog.Say("localTagsAboutAlbum", map[string]any{"count": count, "name": name})
 }
 
-// LocalTagsAboutAlbum says "What the {count, plural, one {# song} other {# songs}} of {name} share, which Mixyun writes into their files."
+// LocalTagsAboutAlbum says "What the {count, plural, one {# song} other {# songs}} of {name} share, which MixYun writes into their files."
 // in the language of msgs.
 func (msgs Messages) LocalTagsAboutAlbum(count int, name string) string {
 	return Catalog.Format(msgs.locale, "localTagsAboutAlbum", map[string]any{"count": count, "name": name})
 }
 
-// LocalTagsAboutSong says "The tags of {name}, which Mixyun writes into its file."
+// LocalTagsAboutSong says "The tags of {name}, which MixYun writes into its file."
 // in the language the app shows.
 func LocalTagsAboutSong(name string) string {
 	return Catalog.Say("localTagsAboutSong", map[string]any{"name": name})
 }
 
-// LocalTagsAboutSong says "The tags of {name}, which Mixyun writes into its file."
+// LocalTagsAboutSong says "The tags of {name}, which MixYun writes into its file."
 // in the language of msgs.
 func (msgs Messages) LocalTagsAboutSong(name string) string {
 	return Catalog.Format(msgs.locale, "localTagsAboutSong", map[string]any{"name": name})
@@ -13622,13 +13622,13 @@ func (msgs Messages) LocalTagsMove() string {
 	return Catalog.Format(msgs.locale, "localTagsMove", nil)
 }
 
-// LocalTagsMoveAbout says "Choose an album of this computer for {title}, or name a new one. Mixyun writes it into the song's file."
+// LocalTagsMoveAbout says "Choose an album of this computer for {title}, or name a new one. MixYun writes it into the song's file."
 // in the language the app shows.
 func LocalTagsMoveAbout(title string) string {
 	return Catalog.Say("localTagsMoveAbout", map[string]any{"title": title})
 }
 
-// LocalTagsMoveAbout says "Choose an album of this computer for {title}, or name a new one. Mixyun writes it into the song's file."
+// LocalTagsMoveAbout says "Choose an album of this computer for {title}, or name a new one. MixYun writes it into the song's file."
 // in the language of msgs.
 func (msgs Messages) LocalTagsMoveAbout(title string) string {
 	return Catalog.Format(msgs.locale, "localTagsMoveAbout", map[string]any{"title": title})
@@ -16506,25 +16506,25 @@ func (msgs Messages) LyricsSourceYouTubeMusicSent() string {
 	return Catalog.Format(msgs.locale, "lyricsSourceYouTubeMusicSent", nil)
 }
 
-// LyricsSourcesAbout says "Mixyun asks the sources that are on, one at a time, from the top, until one has synced lyrics. Drag a source onto ano…"
+// LyricsSourcesAbout says "MixYun asks the sources that are on, one at a time, from the top, until one has synced lyrics. Drag a source onto ano…"
 // in the language the app shows.
 func LyricsSourcesAbout() string {
 	return Catalog.Say("lyricsSourcesAbout", nil)
 }
 
-// LyricsSourcesAbout says "Mixyun asks the sources that are on, one at a time, from the top, until one has synced lyrics. Drag a source onto ano…"
+// LyricsSourcesAbout says "MixYun asks the sources that are on, one at a time, from the top, until one has synced lyrics. Drag a source onto ano…"
 // in the language of msgs.
 func (msgs Messages) LyricsSourcesAbout() string {
 	return Catalog.Format(msgs.locale, "lyricsSourcesAbout", nil)
 }
 
-// LyricsSourcesAboutTouch says "Mixyun asks the sources that are on, one at a time, from the top, until one has synced lyrics. Drag a source onto ano…"
+// LyricsSourcesAboutTouch says "MixYun asks the sources that are on, one at a time, from the top, until one has synced lyrics. Drag a source onto ano…"
 // in the language the app shows.
 func LyricsSourcesAboutTouch() string {
 	return Catalog.Say("lyricsSourcesAboutTouch", nil)
 }
 
-// LyricsSourcesAboutTouch says "Mixyun asks the sources that are on, one at a time, from the top, until one has synced lyrics. Drag a source onto ano…"
+// LyricsSourcesAboutTouch says "MixYun asks the sources that are on, one at a time, from the top, until one has synced lyrics. Drag a source onto ano…"
 // in the language of msgs.
 func (msgs Messages) LyricsSourcesAboutTouch() string {
 	return Catalog.Format(msgs.locale, "lyricsSourcesAboutTouch", nil)
@@ -16746,13 +16746,13 @@ func (msgs Messages) LyricsStyleSimple() string {
 	return Catalog.Format(msgs.locale, "lyricsStyleSimple", nil)
 }
 
-// LyricsStyleSimpleAbout says "Plain letters, as in the rest of Mixyun. No blur: the other lines only fade."
+// LyricsStyleSimpleAbout says "Plain letters, as in the rest of MixYun. No blur: the other lines only fade."
 // in the language the app shows.
 func LyricsStyleSimpleAbout() string {
 	return Catalog.Say("lyricsStyleSimpleAbout", nil)
 }
 
-// LyricsStyleSimpleAbout says "Plain letters, as in the rest of Mixyun. No blur: the other lines only fade."
+// LyricsStyleSimpleAbout says "Plain letters, as in the rest of MixYun. No blur: the other lines only fade."
 // in the language of msgs.
 func (msgs Messages) LyricsStyleSimpleAbout() string {
 	return Catalog.Format(msgs.locale, "lyricsStyleSimpleAbout", nil)
@@ -16794,13 +16794,13 @@ func (msgs Messages) LyricsSynced() string {
 	return Catalog.Format(msgs.locale, "lyricsSynced", nil)
 }
 
-// LyricsTimeVideosDescription says "When a music video's lyrics are its song's, Mixyun finds where the song starts in the video, comparing the audio of t…"
+// LyricsTimeVideosDescription says "When a music video's lyrics are its song's, MixYun finds where the song starts in the video, comparing the audio of t…"
 // in the language the app shows.
 func LyricsTimeVideosDescription() string {
 	return Catalog.Say("lyricsTimeVideosDescription", nil)
 }
 
-// LyricsTimeVideosDescription says "When a music video's lyrics are its song's, Mixyun finds where the song starts in the video, comparing the audio of t…"
+// LyricsTimeVideosDescription says "When a music video's lyrics are its song's, MixYun finds where the song starts in the video, comparing the audio of t…"
 // in the language of msgs.
 func (msgs Messages) LyricsTimeVideosDescription() string {
 	return Catalog.Format(msgs.locale, "lyricsTimeVideosDescription", nil)
@@ -17460,13 +17460,13 @@ func (msgs Messages) MarketplaceNothingHere() string {
 	return Catalog.Format(msgs.locale, "marketplaceNothingHere", nil)
 }
 
-// MarketplaceOlder says "made for an older Mixyun"
+// MarketplaceOlder says "made for an older MixYun"
 // in the language the app shows.
 func MarketplaceOlder() string {
 	return Catalog.Say("marketplaceOlder", nil)
 }
 
-// MarketplaceOlder says "made for an older Mixyun"
+// MarketplaceOlder says "made for an older MixYun"
 // in the language of msgs.
 func (msgs Messages) MarketplaceOlder() string {
 	return Catalog.Format(msgs.locale, "marketplaceOlder", nil)
@@ -17628,13 +17628,13 @@ func (msgs Messages) MarketplaceWarningAsks(permissions string) string {
 	return Catalog.Format(msgs.locale, "marketplaceWarningAsks", map[string]any{"permissions": permissions})
 }
 
-// MemoryHeapAbout says "Saves where Mixyun's Go code holds memory now, as heap-<time>.pprof beside memory.log. The newest five are kept."
+// MemoryHeapAbout says "Saves where MixYun's Go code holds memory now, as heap-<time>.pprof beside memory.log. The newest five are kept."
 // in the language the app shows.
 func MemoryHeapAbout() string {
 	return Catalog.Say("memoryHeapAbout", nil)
 }
 
-// MemoryHeapAbout says "Saves where Mixyun's Go code holds memory now, as heap-<time>.pprof beside memory.log. The newest five are kept."
+// MemoryHeapAbout says "Saves where MixYun's Go code holds memory now, as heap-<time>.pprof beside memory.log. The newest five are kept."
 // in the language of msgs.
 func (msgs Messages) MemoryHeapAbout() string {
 	return Catalog.Format(msgs.locale, "memoryHeapAbout", nil)
@@ -17664,13 +17664,13 @@ func (msgs Messages) MemoryOpenLogs() string {
 	return Catalog.Format(msgs.locale, "memoryOpenLogs", nil)
 }
 
-// MemoryRecordAbout says "Writes how Mixyun uses its memory to memory.log in the logs folder, once a minute, and saves a heap profile there onc…"
+// MemoryRecordAbout says "Writes how MixYun uses its memory to memory.log in the logs folder, once a minute, and saves a heap profile there onc…"
 // in the language the app shows.
 func MemoryRecordAbout() string {
 	return Catalog.Say("memoryRecordAbout", nil)
 }
 
-// MemoryRecordAbout says "Writes how Mixyun uses its memory to memory.log in the logs folder, once a minute, and saves a heap profile there onc…"
+// MemoryRecordAbout says "Writes how MixYun uses its memory to memory.log in the logs folder, once a minute, and saves a heap profile there onc…"
 // in the language of msgs.
 func (msgs Messages) MemoryRecordAbout() string {
 	return Catalog.Format(msgs.locale, "memoryRecordAbout", nil)
@@ -18048,13 +18048,13 @@ func (msgs Messages) MiniPanelNoChapters() string {
 	return Catalog.Format(msgs.locale, "miniPanelNoChapters", nil)
 }
 
-// MiniPanelNoFailure says "No track failed to play since Mixyun started."
+// MiniPanelNoFailure says "No track failed to play since MixYun started."
 // in the language the app shows.
 func MiniPanelNoFailure() string {
 	return Catalog.Say("miniPanelNoFailure", nil)
 }
 
-// MiniPanelNoFailure says "No track failed to play since Mixyun started."
+// MiniPanelNoFailure says "No track failed to play since MixYun started."
 // in the language of msgs.
 func (msgs Messages) MiniPanelNoFailure() string {
 	return Catalog.Format(msgs.locale, "miniPanelNoFailure", nil)
@@ -18108,13 +18108,13 @@ func (msgs Messages) MiniPanelPlaying(title string) string {
 	return Catalog.Format(msgs.locale, "miniPanelPlaying", map[string]any{"title": title})
 }
 
-// MiniPanelSystemDevice says "Mixyun plays on the system's default device."
+// MiniPanelSystemDevice says "MixYun plays on the system's default device."
 // in the language the app shows.
 func MiniPanelSystemDevice() string {
 	return Catalog.Say("miniPanelSystemDevice", nil)
 }
 
-// MiniPanelSystemDevice says "Mixyun plays on the system's default device."
+// MiniPanelSystemDevice says "MixYun plays on the system's default device."
 // in the language of msgs.
 func (msgs Messages) MiniPanelSystemDevice() string {
 	return Catalog.Format(msgs.locale, "miniPanelSystemDevice", nil)
@@ -18156,25 +18156,25 @@ func (msgs Messages) MiniRowNothingPlaying() string {
 	return Catalog.Format(msgs.locale, "miniRowNothingPlaying", nil)
 }
 
-// MiniRowOpen says "Open Mixyun"
+// MiniRowOpen says "Open MixYun"
 // in the language the app shows.
 func MiniRowOpen() string {
 	return Catalog.Say("miniRowOpen", nil)
 }
 
-// MiniRowOpen says "Open Mixyun"
+// MiniRowOpen says "Open MixYun"
 // in the language of msgs.
 func (msgs Messages) MiniRowOpen() string {
 	return Catalog.Format(msgs.locale, "miniRowOpen", nil)
 }
 
-// MiniRowPlaySomething says "play something in Mixyun"
+// MiniRowPlaySomething says "play something in MixYun"
 // in the language the app shows.
 func MiniRowPlaySomething() string {
 	return Catalog.Say("miniRowPlaySomething", nil)
 }
 
-// MiniRowPlaySomething says "play something in Mixyun"
+// MiniRowPlaySomething says "play something in MixYun"
 // in the language of msgs.
 func (msgs Messages) MiniRowPlaySomething() string {
 	return Catalog.Format(msgs.locale, "miniRowPlaySomething", nil)
@@ -18192,13 +18192,13 @@ func (msgs Messages) MiniSeekValue(at string, total string) string {
 	return Catalog.Format(msgs.locale, "miniSeekValue", map[string]any{"at": at, "total": total})
 }
 
-// MiniWindowTitle says "Mixyun mini player"
+// MiniWindowTitle says "MixYun mini player"
 // in the language the app shows.
 func MiniWindowTitle() string {
 	return Catalog.Say("miniWindowTitle", nil)
 }
 
-// MiniWindowTitle says "Mixyun mini player"
+// MiniWindowTitle says "MixYun mini player"
 // in the language of msgs.
 func (msgs Messages) MiniWindowTitle() string {
 	return Catalog.Format(msgs.locale, "miniWindowTitle", nil)
@@ -18456,13 +18456,13 @@ func (msgs Messages) MovingClipsLine(count int, size string) string {
 	return Catalog.Format(msgs.locale, "movingClipsLine", map[string]any{"count": count, "size": size})
 }
 
-// MovingClipsOff says "Off: Mixyun keeps only the clip that plays."
+// MovingClipsOff says "Off: MixYun keeps only the clip that plays."
 // in the language the app shows.
 func MovingClipsOff() string {
 	return Catalog.Say("movingClipsOff", nil)
 }
 
-// MovingClipsOff says "Off: Mixyun keeps only the clip that plays."
+// MovingClipsOff says "Off: MixYun keeps only the clip that plays."
 // in the language of msgs.
 func (msgs Messages) MovingClipsOff() string {
 	return Catalog.Format(msgs.locale, "movingClipsOff", nil)
@@ -18576,13 +18576,13 @@ func (msgs Messages) NativeCrashReport() string {
 	return Catalog.Format(msgs.locale, "nativeCrashReport", nil)
 }
 
-// NativeCrashTitle says "mixmusic quit unexpectedly"
+// NativeCrashTitle says "mixyun quit unexpectedly"
 // in the language the app shows.
 func NativeCrashTitle() string {
 	return Catalog.Say("nativeCrashTitle", nil)
 }
 
-// NativeCrashTitle says "mixmusic quit unexpectedly"
+// NativeCrashTitle says "mixyun quit unexpectedly"
 // in the language of msgs.
 func (msgs Messages) NativeCrashTitle() string {
 	return Catalog.Format(msgs.locale, "nativeCrashTitle", nil)
@@ -18648,16 +18648,16 @@ func (msgs Messages) NotchPanelNoTimed() string {
 	return Catalog.Format(msgs.locale, "notchPanelNoTimed", nil)
 }
 
-// NotchPanelOpenMixMusic says "Open Mixyun"
+// NotchPanelOpenMixYun says "Open MixYun"
 // in the language the app shows.
-func NotchPanelOpenMixMusic() string {
-	return Catalog.Say("notchPanelOpenMixMusic", nil)
+func NotchPanelOpenMixYun() string {
+	return Catalog.Say("notchPanelOpenMixYun", nil)
 }
 
-// NotchPanelOpenMixMusic says "Open Mixyun"
+// NotchPanelOpenMixYun says "Open MixYun"
 // in the language of msgs.
-func (msgs Messages) NotchPanelOpenMixMusic() string {
-	return Catalog.Format(msgs.locale, "notchPanelOpenMixMusic", nil)
+func (msgs Messages) NotchPanelOpenMixYun() string {
+	return Catalog.Format(msgs.locale, "notchPanelOpenMixYun", nil)
 }
 
 // NotchPanelOpenPlayer says "Open the player"
@@ -18696,25 +18696,25 @@ func (msgs Messages) NotchPanelPlaying() string {
 	return Catalog.Format(msgs.locale, "notchPanelPlaying", nil)
 }
 
-// NotchPanelShowPlays says "Show what plays in Mixyun"
+// NotchPanelShowPlays says "Show what plays in MixYun"
 // in the language the app shows.
 func NotchPanelShowPlays() string {
 	return Catalog.Say("notchPanelShowPlays", nil)
 }
 
-// NotchPanelShowPlays says "Show what plays in Mixyun"
+// NotchPanelShowPlays says "Show what plays in MixYun"
 // in the language of msgs.
 func (msgs Messages) NotchPanelShowPlays() string {
 	return Catalog.Format(msgs.locale, "notchPanelShowPlays", nil)
 }
 
-// NotchPanelWindowTitle says "Mixyun around the notch"
+// NotchPanelWindowTitle says "MixYun around the notch"
 // in the language the app shows.
 func NotchPanelWindowTitle() string {
 	return Catalog.Say("notchPanelWindowTitle", nil)
 }
 
-// NotchPanelWindowTitle says "Mixyun around the notch"
+// NotchPanelWindowTitle says "MixYun around the notch"
 // in the language of msgs.
 func (msgs Messages) NotchPanelWindowTitle() string {
 	return Catalog.Format(msgs.locale, "notchPanelWindowTitle", nil)
@@ -18864,25 +18864,25 @@ func (msgs Messages) NowPlayingWaiting() string {
 	return Catalog.Format(msgs.locale, "nowPlayingWaiting", nil)
 }
 
-// OnTopNoLonger says "Mixyun no longer stays on top"
+// OnTopNoLonger says "MixYun no longer stays on top"
 // in the language the app shows.
 func OnTopNoLonger() string {
 	return Catalog.Say("onTopNoLonger", nil)
 }
 
-// OnTopNoLonger says "Mixyun no longer stays on top"
+// OnTopNoLonger says "MixYun no longer stays on top"
 // in the language of msgs.
 func (msgs Messages) OnTopNoLonger() string {
 	return Catalog.Format(msgs.locale, "onTopNoLonger", nil)
 }
 
-// OnTopStays says "Mixyun stays on top of other windows"
+// OnTopStays says "MixYun stays on top of other windows"
 // in the language the app shows.
 func OnTopStays() string {
 	return Catalog.Say("onTopStays", nil)
 }
 
-// OnTopStays says "Mixyun stays on top of other windows"
+// OnTopStays says "MixYun stays on top of other windows"
 // in the language of msgs.
 func (msgs Messages) OnTopStays() string {
 	return Catalog.Format(msgs.locale, "onTopStays", nil)
@@ -19036,25 +19036,25 @@ func (msgs Messages) OutputChoiceSystemDefault() string {
 	return Catalog.Format(msgs.locale, "outputChoiceSystemDefault", nil)
 }
 
-// OutputDescription says "The speakers or headphones Mixyun plays on. System default follows the device your system plays on; a device that's u…"
+// OutputDescription says "The speakers or headphones MixYun plays on. System default follows the device your system plays on; a device that's u…"
 // in the language the app shows.
 func OutputDescription() string {
 	return Catalog.Say("outputDescription", nil)
 }
 
-// OutputDescription says "The speakers or headphones Mixyun plays on. System default follows the device your system plays on; a device that's u…"
+// OutputDescription says "The speakers or headphones MixYun plays on. System default follows the device your system plays on; a device that's u…"
 // in the language of msgs.
 func (msgs Messages) OutputDescription() string {
 	return Catalog.Format(msgs.locale, "outputDescription", nil)
 }
 
-// OutputDescriptionGone says "The speakers or headphones Mixyun plays on. System default follows the device your system plays on; a device that's u…"
+// OutputDescriptionGone says "The speakers or headphones MixYun plays on. System default follows the device your system plays on; a device that's u…"
 // in the language the app shows.
 func OutputDescriptionGone(device string) string {
 	return Catalog.Say("outputDescriptionGone", map[string]any{"device": device})
 }
 
-// OutputDescriptionGone says "The speakers or headphones Mixyun plays on. System default follows the device your system plays on; a device that's u…"
+// OutputDescriptionGone says "The speakers or headphones MixYun plays on. System default follows the device your system plays on; a device that's u…"
 // in the language of msgs.
 func (msgs Messages) OutputDescriptionGone(device string) string {
 	return Catalog.Format(msgs.locale, "outputDescriptionGone", map[string]any{"device": device})
@@ -19744,13 +19744,13 @@ func (msgs Messages) PerformanceRecording() string {
 	return Catalog.Format(msgs.locale, "performanceRecording", nil)
 }
 
-// PerformanceRestart says "Applies next time you open Mixyun."
+// PerformanceRestart says "Applies next time you open MixYun."
 // in the language the app shows.
 func PerformanceRestart() string {
 	return Catalog.Say("performanceRestart", nil)
 }
 
-// PerformanceRestart says "Applies next time you open Mixyun."
+// PerformanceRestart says "Applies next time you open MixYun."
 // in the language of msgs.
 func (msgs Messages) PerformanceRestart() string {
 	return Catalog.Format(msgs.locale, "performanceRestart", nil)
@@ -19796,7 +19796,7 @@ func (msgs Messages) PhoneDrawerPlugins() string {
 // in the language the app shows.
 //
 // Button, lowercase as the other buttons, on iPhone and iPad: picks songs
-// with the system's picker and copies them into Mixyun's folder.
+// with the system's picker and copies them into MixYun's folder.
 func PhoneMusicAddSongs() string {
 	return Catalog.Say("phoneMusicAddSongs", nil)
 }
@@ -19805,7 +19805,7 @@ func PhoneMusicAddSongs() string {
 // in the language of msgs.
 //
 // Button, lowercase as the other buttons, on iPhone and iPad: picks songs
-// with the system's picker and copies them into Mixyun's folder.
+// with the system's picker and copies them into MixYun's folder.
 func (msgs Messages) PhoneMusicAddSongs() string {
 	return Catalog.Format(msgs.locale, "phoneMusicAddSongs", nil)
 }
@@ -19813,7 +19813,7 @@ func (msgs Messages) PhoneMusicAddSongs() string {
 // PhoneMusicAdded says "{count, plural, one {Added # song} other {Added # songs}}"
 // in the language the app shows.
 //
-// Notice once songs were copied into Mixyun's folder on an iPhone or iPad.
+// Notice once songs were copied into MixYun's folder on an iPhone or iPad.
 func PhoneMusicAdded(count int) string {
 	return Catalog.Say("phoneMusicAdded", map[string]any{"count": count})
 }
@@ -19821,7 +19821,7 @@ func PhoneMusicAdded(count int) string {
 // PhoneMusicAdded says "{count, plural, one {Added # song} other {Added # songs}}"
 // in the language of msgs.
 //
-// Notice once songs were copied into Mixyun's folder on an iPhone or iPad.
+// Notice once songs were copied into MixYun's folder on an iPhone or iPad.
 func (msgs Messages) PhoneMusicAdded(count int) string {
 	return Catalog.Format(msgs.locale, "phoneMusicAdded", map[string]any{"count": count})
 }
@@ -19830,7 +19830,7 @@ func (msgs Messages) PhoneMusicAdded(count int) string {
 // in the language the app shows.
 //
 // Button, lowercase as the other buttons, on Android: shows Android's
-// prompt to let Mixyun read the songs on the device.
+// prompt to let MixYun read the songs on the device.
 func PhoneMusicAllow() string {
 	return Catalog.Say("phoneMusicAllow", nil)
 }
@@ -19839,25 +19839,25 @@ func PhoneMusicAllow() string {
 // in the language of msgs.
 //
 // Button, lowercase as the other buttons, on Android: shows Android's
-// prompt to let Mixyun read the songs on the device.
+// prompt to let MixYun read the songs on the device.
 func (msgs Messages) PhoneMusicAllow() string {
 	return Catalog.Format(msgs.locale, "phoneMusicAllow", nil)
 }
 
-// PhoneMusicAllowText says "Let Mixyun read the songs in the Music folder of this device, and they play here, beside Spotify and YouTube Music. N…"
+// PhoneMusicAllowText says "Let MixYun read the songs in the Music folder of this device, and they play here, beside Spotify and YouTube Music. N…"
 // in the language the app shows.
 //
-// On Android, before the user let Mixyun read the songs on the device:
+// On Android, before the user let MixYun read the songs on the device:
 // under the title of Library › On this device, and in Settings ›
 // Storage.
 func PhoneMusicAllowText() string {
 	return Catalog.Say("phoneMusicAllowText", nil)
 }
 
-// PhoneMusicAllowText says "Let Mixyun read the songs in the Music folder of this device, and they play here, beside Spotify and YouTube Music. N…"
+// PhoneMusicAllowText says "Let MixYun read the songs in the Music folder of this device, and they play here, beside Spotify and YouTube Music. N…"
 // in the language of msgs.
 //
-// On Android, before the user let Mixyun read the songs on the device:
+// On Android, before the user let MixYun read the songs on the device:
 // under the title of Library › On this device, and in Settings ›
 // Storage.
 func (msgs Messages) PhoneMusicAllowText() string {
@@ -19867,7 +19867,7 @@ func (msgs Messages) PhoneMusicAllowText() string {
 // PhoneMusicAndroidText says "The songs in the Music folder of this device play here: copy some there from a computer, or with another app. MP3, FL…"
 // in the language the app shows.
 //
-// On Android, once Mixyun may read the songs: where they come from, under
+// On Android, once MixYun may read the songs: where they come from, under
 // the title of an empty Library › On this device, and in Settings ›
 // Storage.
 func PhoneMusicAndroidText() string {
@@ -19877,14 +19877,14 @@ func PhoneMusicAndroidText() string {
 // PhoneMusicAndroidText says "The songs in the Music folder of this device play here: copy some there from a computer, or with another app. MP3, FL…"
 // in the language of msgs.
 //
-// On Android, once Mixyun may read the songs: where they come from, under
+// On Android, once MixYun may read the songs: where they come from, under
 // the title of an empty Library › On this device, and in Settings ›
 // Storage.
 func (msgs Messages) PhoneMusicAndroidText() string {
 	return Catalog.Format(msgs.locale, "phoneMusicAndroidText", nil)
 }
 
-// PhoneMusicDenied says "Android doesn't let Mixyun read the songs. Allow it in Android's Settings › Apps › Mixyun › Permissions."
+// PhoneMusicDenied says "Android doesn't let MixYun read the songs. Allow it in Android's Settings › Apps › MixYun › Permissions."
 // in the language the app shows.
 //
 // Notice on Android when the user turned down the permission to read the
@@ -19894,7 +19894,7 @@ func PhoneMusicDenied() string {
 	return Catalog.Say("phoneMusicDenied", nil)
 }
 
-// PhoneMusicDenied says "Android doesn't let Mixyun read the songs. Allow it in Android's Settings › Apps › Mixyun › Permissions."
+// PhoneMusicDenied says "Android doesn't let MixYun read the songs. Allow it in Android's Settings › Apps › MixYun › Permissions."
 // in the language of msgs.
 //
 // Notice on Android when the user turned down the permission to read the
@@ -19922,7 +19922,7 @@ func (msgs Messages) PhoneMusicEmptyTitle() string {
 	return Catalog.Format(msgs.locale, "phoneMusicEmptyTitle", nil)
 }
 
-// PhoneMusicFilesText says "The songs in Mixyun's folder in the Files app play here: add some there, under On My iPhone or On My iPad, or here. M…"
+// PhoneMusicFilesText says "The songs in MixYun's folder in the Files app play here: add some there, under On My iPhone or On My iPad, or here. M…"
 // in the language the app shows.
 //
 // On iPhone and iPad: where the songs come from, under the title of an
@@ -19933,7 +19933,7 @@ func PhoneMusicFilesText() string {
 	return Catalog.Say("phoneMusicFilesText", nil)
 }
 
-// PhoneMusicFilesText says "The songs in Mixyun's folder in the Files app play here: add some there, under On My iPhone or On My iPad, or here. M…"
+// PhoneMusicFilesText says "The songs in MixYun's folder in the Files app play here: add some there, under On My iPhone or On My iPad, or here. M…"
 // in the language of msgs.
 //
 // On iPhone and iPad: where the songs come from, under the title of an
@@ -20132,13 +20132,13 @@ func (msgs Messages) PlaybackErrorsGroup() string {
 	return Catalog.Format(msgs.locale, "playbackErrorsGroup", nil)
 }
 
-// PlaybackErrorsNone says "No track failed to play since Mixyun started. The last few that do are listed here until Mixyun closes, with what was…"
+// PlaybackErrorsNone says "No track failed to play since MixYun started. The last few that do are listed here until MixYun closes, with what was…"
 // in the language the app shows.
 func PlaybackErrorsNone() string {
 	return Catalog.Say("playbackErrorsNone", nil)
 }
 
-// PlaybackErrorsNone says "No track failed to play since Mixyun started. The last few that do are listed here until Mixyun closes, with what was…"
+// PlaybackErrorsNone says "No track failed to play since MixYun started. The last few that do are listed here until MixYun closes, with what was…"
 // in the language of msgs.
 func (msgs Messages) PlaybackErrorsNone() string {
 	return Catalog.Format(msgs.locale, "playbackErrorsNone", nil)
@@ -20156,37 +20156,37 @@ func (msgs Messages) PlaybackFinishSignIn() string {
 	return Catalog.Format(msgs.locale, "playbackFinishSignIn", nil)
 }
 
-// PlaybackFromSpotify says "In Mixyun, from Spotify"
+// PlaybackFromSpotify says "In MixYun, from Spotify"
 // in the language the app shows.
 func PlaybackFromSpotify() string {
 	return Catalog.Say("playbackFromSpotify", nil)
 }
 
-// PlaybackFromSpotify says "In Mixyun, from Spotify"
+// PlaybackFromSpotify says "In MixYun, from Spotify"
 // in the language of msgs.
 func (msgs Messages) PlaybackFromSpotify() string {
 	return Catalog.Format(msgs.locale, "playbackFromSpotify", nil)
 }
 
-// PlaybackFromYouTube says "In Mixyun, from YouTube Music"
+// PlaybackFromYouTube says "In MixYun, from YouTube Music"
 // in the language the app shows.
 func PlaybackFromYouTube() string {
 	return Catalog.Say("playbackFromYouTube", nil)
 }
 
-// PlaybackFromYouTube says "In Mixyun, from YouTube Music"
+// PlaybackFromYouTube says "In MixYun, from YouTube Music"
 // in the language of msgs.
 func (msgs Messages) PlaybackFromYouTube() string {
 	return Catalog.Format(msgs.locale, "playbackFromYouTube", nil)
 }
 
-// PlaybackFromYouTubeDesc says "Mixyun plays their recording on YouTube Music, with the equalizer, crossfade and visualizer. Works without Premium."
+// PlaybackFromYouTubeDesc says "MixYun plays their recording on YouTube Music, with the equalizer, crossfade and visualizer. Works without Premium."
 // in the language the app shows.
 func PlaybackFromYouTubeDesc() string {
 	return Catalog.Say("playbackFromYouTubeDesc", nil)
 }
 
-// PlaybackFromYouTubeDesc says "Mixyun plays their recording on YouTube Music, with the equalizer, crossfade and visualizer. Works without Premium."
+// PlaybackFromYouTubeDesc says "MixYun plays their recording on YouTube Music, with the equalizer, crossfade and visualizer. Works without Premium."
 // in the language of msgs.
 func (msgs Messages) PlaybackFromYouTubeDesc() string {
 	return Catalog.Format(msgs.locale, "playbackFromYouTubeDesc", nil)
@@ -20358,13 +20358,13 @@ func (msgs Messages) PlaybackSignInAgain() string {
 	return Catalog.Format(msgs.locale, "playbackSignInAgain", nil)
 }
 
-// PlaybackSignInAgainBody says "You signed in before Mixyun played Spotify itself, which your sign-in doesn't allow yet. Until you sign in again, Spo…"
+// PlaybackSignInAgainBody says "You signed in before MixYun played Spotify itself, which your sign-in doesn't allow yet. Until you sign in again, Spo…"
 // in the language the app shows.
 func PlaybackSignInAgainBody() string {
 	return Catalog.Say("playbackSignInAgainBody", nil)
 }
 
-// PlaybackSignInAgainBody says "You signed in before Mixyun played Spotify itself, which your sign-in doesn't allow yet. Until you sign in again, Spo…"
+// PlaybackSignInAgainBody says "You signed in before MixYun played Spotify itself, which your sign-in doesn't allow yet. Until you sign in again, Spo…"
 // in the language of msgs.
 func (msgs Messages) PlaybackSignInAgainBody() string {
 	return Catalog.Format(msgs.locale, "playbackSignInAgainBody", nil)
@@ -20442,25 +20442,25 @@ func (msgs Messages) PlaybackSound() string {
 	return Catalog.Format(msgs.locale, "playbackSound", nil)
 }
 
-// PlaybackSpotifyHere says "Mixyun plays them itself, at Spotify's own quality, and shows among your Spotify devices. Needs Spotify Premium, and …"
+// PlaybackSpotifyHere says "MixYun plays them itself, at Spotify's own quality, and shows among your Spotify devices. Needs Spotify Premium, and …"
 // in the language the app shows.
 func PlaybackSpotifyHere() string {
 	return Catalog.Say("playbackSpotifyHere", nil)
 }
 
-// PlaybackSpotifyHere says "Mixyun plays them itself, at Spotify's own quality, and shows among your Spotify devices. Needs Spotify Premium, and …"
+// PlaybackSpotifyHere says "MixYun plays them itself, at Spotify's own quality, and shows among your Spotify devices. Needs Spotify Premium, and …"
 // in the language of msgs.
 func (msgs Messages) PlaybackSpotifyHere() string {
 	return Catalog.Format(msgs.locale, "playbackSpotifyHere", nil)
 }
 
-// PlaybackSpotifyNoWebKit says "This computer's webview, WebKitGTK, can't play Spotify's protected audio, so Mixyun can't play Spotify itself."
+// PlaybackSpotifyNoWebKit says "This computer's webview, WebKitGTK, can't play Spotify's protected audio, so MixYun can't play Spotify itself."
 // in the language the app shows.
 func PlaybackSpotifyNoWebKit() string {
 	return Catalog.Say("playbackSpotifyNoWebKit", nil)
 }
 
-// PlaybackSpotifyNoWebKit says "This computer's webview, WebKitGTK, can't play Spotify's protected audio, so Mixyun can't play Spotify itself."
+// PlaybackSpotifyNoWebKit says "This computer's webview, WebKitGTK, can't play Spotify's protected audio, so MixYun can't play Spotify itself."
 // in the language of msgs.
 func (msgs Messages) PlaybackSpotifyNoWebKit() string {
 	return Catalog.Format(msgs.locale, "playbackSpotifyNoWebKit", nil)
@@ -21042,25 +21042,25 @@ func (msgs Messages) PlaylistGapShort(n string, noun string, count string) strin
 	return Catalog.Format(msgs.locale, "playlistGapShort", map[string]any{"n": n, "noun": noun, "count": count})
 }
 
-// PlaylistReadCut says "Mixyun shows and plays the first {max} tracks of a {noun, select, mix {mix} playlist {playlist} other {list}}: this o…"
+// PlaylistReadCut says "MixYun shows and plays the first {max} tracks of a {noun, select, mix {mix} playlist {playlist} other {list}}: this o…"
 // in the language the app shows.
 func PlaylistReadCut(max string, noun string) string {
 	return Catalog.Say("playlistReadCut", map[string]any{"max": max, "noun": noun})
 }
 
-// PlaylistReadCut says "Mixyun shows and plays the first {max} tracks of a {noun, select, mix {mix} playlist {playlist} other {list}}: this o…"
+// PlaylistReadCut says "MixYun shows and plays the first {max} tracks of a {noun, select, mix {mix} playlist {playlist} other {list}}: this o…"
 // in the language of msgs.
 func (msgs Messages) PlaylistReadCut(max string, noun string) string {
 	return Catalog.Format(msgs.locale, "playlistReadCut", map[string]any{"max": max, "noun": noun})
 }
 
-// PlaylistReadCutOf says "This {noun, select, mix {mix} playlist {playlist} other {list}} has {count} tracks: Mixyun shows and plays its first …"
+// PlaylistReadCutOf says "This {noun, select, mix {mix} playlist {playlist} other {list}} has {count} tracks: MixYun shows and plays its first …"
 // in the language the app shows.
 func PlaylistReadCutOf(noun string, count string, n string) string {
 	return Catalog.Say("playlistReadCutOf", map[string]any{"noun": noun, "count": count, "n": n})
 }
 
-// PlaylistReadCutOf says "This {noun, select, mix {mix} playlist {playlist} other {list}} has {count} tracks: Mixyun shows and plays its first …"
+// PlaylistReadCutOf says "This {noun, select, mix {mix} playlist {playlist} other {list}} has {count} tracks: MixYun shows and plays its first …"
 // in the language of msgs.
 func (msgs Messages) PlaylistReadCutOf(noun string, count string, n string) string {
 	return Catalog.Format(msgs.locale, "playlistReadCutOf", map[string]any{"noun": noun, "count": count, "n": n})
@@ -21150,49 +21150,49 @@ func (msgs Messages) PlaylistReadPartialOf(n string, noun string, count string, 
 	return Catalog.Format(msgs.locale, "playlistReadPartialOf", map[string]any{"n": n, "noun": noun, "count": count, "error": error})
 }
 
-// PlaylistReadWaiting says "Spotify asked Mixyun to wait · {n}"
+// PlaylistReadWaiting says "Spotify asked MixYun to wait · {n}"
 // in the language the app shows.
 func PlaylistReadWaiting(n string) string {
 	return Catalog.Say("playlistReadWaiting", map[string]any{"n": n})
 }
 
-// PlaylistReadWaiting says "Spotify asked Mixyun to wait · {n}"
+// PlaylistReadWaiting says "Spotify asked MixYun to wait · {n}"
 // in the language of msgs.
 func (msgs Messages) PlaylistReadWaiting(n string) string {
 	return Catalog.Format(msgs.locale, "playlistReadWaiting", map[string]any{"n": n})
 }
 
-// PlaylistReadWaitingOf says "Spotify asked Mixyun to wait · {n} of {count}"
+// PlaylistReadWaitingOf says "Spotify asked MixYun to wait · {n} of {count}"
 // in the language the app shows.
 func PlaylistReadWaitingOf(n string, count string) string {
 	return Catalog.Say("playlistReadWaitingOf", map[string]any{"n": n, "count": count})
 }
 
-// PlaylistReadWaitingOf says "Spotify asked Mixyun to wait · {n} of {count}"
+// PlaylistReadWaitingOf says "Spotify asked MixYun to wait · {n} of {count}"
 // in the language of msgs.
 func (msgs Messages) PlaylistReadWaitingOf(n string, count string) string {
 	return Catalog.Format(msgs.locale, "playlistReadWaitingOf", map[string]any{"n": n, "count": count})
 }
 
-// PlaylistReadWaitingOfThen says "Spotify asked Mixyun to wait · {n} of {count} · {does, select, plays {plays} shuffles {shuffles} other {{does}}} on…"
+// PlaylistReadWaitingOfThen says "Spotify asked MixYun to wait · {n} of {count} · {does, select, plays {plays} shuffles {shuffles} other {{does}}} on…"
 // in the language the app shows.
 func PlaylistReadWaitingOfThen(n string, count string, does string) string {
 	return Catalog.Say("playlistReadWaitingOfThen", map[string]any{"n": n, "count": count, "does": does})
 }
 
-// PlaylistReadWaitingOfThen says "Spotify asked Mixyun to wait · {n} of {count} · {does, select, plays {plays} shuffles {shuffles} other {{does}}} on…"
+// PlaylistReadWaitingOfThen says "Spotify asked MixYun to wait · {n} of {count} · {does, select, plays {plays} shuffles {shuffles} other {{does}}} on…"
 // in the language of msgs.
 func (msgs Messages) PlaylistReadWaitingOfThen(n string, count string, does string) string {
 	return Catalog.Format(msgs.locale, "playlistReadWaitingOfThen", map[string]any{"n": n, "count": count, "does": does})
 }
 
-// PlaylistReadWaitingThen says "Spotify asked Mixyun to wait · {n} · {does, select, plays {plays} shuffles {shuffles} other {{does}}} once they're …"
+// PlaylistReadWaitingThen says "Spotify asked MixYun to wait · {n} · {does, select, plays {plays} shuffles {shuffles} other {{does}}} once they're …"
 // in the language the app shows.
 func PlaylistReadWaitingThen(n string, does string) string {
 	return Catalog.Say("playlistReadWaitingThen", map[string]any{"n": n, "does": does})
 }
 
-// PlaylistReadWaitingThen says "Spotify asked Mixyun to wait · {n} · {does, select, plays {plays} shuffles {shuffles} other {{does}}} once they're …"
+// PlaylistReadWaitingThen says "Spotify asked MixYun to wait · {n} · {does, select, plays {plays} shuffles {shuffles} other {{does}}} once they're …"
 // in the language of msgs.
 func (msgs Messages) PlaylistReadWaitingThen(n string, does string) string {
 	return Catalog.Format(msgs.locale, "playlistReadWaitingThen", map[string]any{"n": n, "does": does})
@@ -22018,7 +22018,7 @@ func (msgs Messages) PodcastsSettingsContent() string {
 	return Catalog.Format(msgs.locale, "podcastsSettingsContent", nil)
 }
 
-// PodcastsSpotifyOnlyLead says "Spotify's podcasts play only from Spotify: choose In Mixyun, from Spotify or On Spotify Connect in "
+// PodcastsSpotifyOnlyLead says "Spotify's podcasts play only from Spotify: choose In MixYun, from Spotify or On Spotify Connect in "
 // in the language the app shows.
 //
 // Split around the link to Settings › Content.
@@ -22026,7 +22026,7 @@ func PodcastsSpotifyOnlyLead() string {
 	return Catalog.Say("podcastsSpotifyOnlyLead", nil)
 }
 
-// PodcastsSpotifyOnlyLead says "Spotify's podcasts play only from Spotify: choose In Mixyun, from Spotify or On Spotify Connect in "
+// PodcastsSpotifyOnlyLead says "Spotify's podcasts play only from Spotify: choose In MixYun, from Spotify or On Spotify Connect in "
 // in the language of msgs.
 //
 // Split around the link to Settings › Content.
@@ -22346,25 +22346,25 @@ func (msgs Messages) RecapDetail(detail string, plays int) string {
 	return Catalog.Format(msgs.locale, "recapDetail", map[string]any{"detail": detail, "plays": plays})
 }
 
-// RecapFileName says "Mixyun {year, number, ::group-off}"
+// RecapFileName says "MixYun {year, number, ::group-off}"
 // in the language the app shows.
 func RecapFileName(year int) string {
 	return Catalog.Say("recapFileName", map[string]any{"year": year})
 }
 
-// RecapFileName says "Mixyun {year, number, ::group-off}"
+// RecapFileName says "MixYun {year, number, ::group-off}"
 // in the language of msgs.
 func (msgs Messages) RecapFileName(year int) string {
 	return Catalog.Format(msgs.locale, "recapFileName", map[string]any{"year": year})
 }
 
-// RecapFileNameStory says "Mixyun {year, number, ::group-off} story"
+// RecapFileNameStory says "MixYun {year, number, ::group-off} story"
 // in the language the app shows.
 func RecapFileNameStory(year int) string {
 	return Catalog.Say("recapFileNameStory", map[string]any{"year": year})
 }
 
-// RecapFileNameStory says "Mixyun {year, number, ::group-off} story"
+// RecapFileNameStory says "MixYun {year, number, ::group-off} story"
 // in the language of msgs.
 func (msgs Messages) RecapFileNameStory(year int) string {
 	return Catalog.Format(msgs.locale, "recapFileNameStory", map[string]any{"year": year})
@@ -22658,13 +22658,13 @@ func (msgs Messages) ReleasesNewFrom() string {
 	return Catalog.Format(msgs.locale, "releasesNewFrom", nil)
 }
 
-// RemoteAbout says "Other computers on this network with Mixyun can find this one, as “{name}”, pair with it by a code it shows, and …"
+// RemoteAbout says "Other computers on this network with MixYun can find this one, as “{name}”, pair with it by a code it shows, and …"
 // in the language the app shows.
 func RemoteAbout(name string) string {
 	return Catalog.Say("remoteAbout", map[string]any{"name": name})
 }
 
-// RemoteAbout says "Other computers on this network with Mixyun can find this one, as “{name}”, pair with it by a code it shows, and …"
+// RemoteAbout says "Other computers on this network with MixYun can find this one, as “{name}”, pair with it by a code it shows, and …"
 // in the language of msgs.
 func (msgs Messages) RemoteAbout(name string) string {
 	return Catalog.Format(msgs.locale, "remoteAbout", map[string]any{"name": name})
@@ -22694,13 +22694,13 @@ func (msgs Messages) RemoteCanControl() string {
 	return Catalog.Format(msgs.locale, "remoteCanControl", nil)
 }
 
-// RemoteCodeAsks says "{name} asks to control Mixyun on this computer. To let it, type this code there:"
+// RemoteCodeAsks says "{name} asks to control MixYun on this computer. To let it, type this code there:"
 // in the language the app shows.
 func RemoteCodeAsks(name string) string {
 	return Catalog.Say("remoteCodeAsks", map[string]any{"name": name})
 }
 
-// RemoteCodeAsks says "{name} asks to control Mixyun on this computer. To let it, type this code there:"
+// RemoteCodeAsks says "{name} asks to control MixYun on this computer. To let it, type this code there:"
 // in the language of msgs.
 func (msgs Messages) RemoteCodeAsks(name string) string {
 	return Catalog.Format(msgs.locale, "remoteCodeAsks", map[string]any{"name": name})
@@ -22730,13 +22730,13 @@ func (msgs Messages) RemoteCodeLabel(code string) string {
 	return Catalog.Format(msgs.locale, "remoteCodeLabel", map[string]any{"code": code})
 }
 
-// RemoteCodeMessage says "{name} asks to control Mixyun on this computer. To let it, type this code there: {code}"
+// RemoteCodeMessage says "{name} asks to control MixYun on this computer. To let it, type this code there: {code}"
 // in the language the app shows.
 func RemoteCodeMessage(name string, code string) string {
 	return Catalog.Say("remoteCodeMessage", map[string]any{"name": name, "code": code})
 }
 
-// RemoteCodeMessage says "{name} asks to control Mixyun on this computer. To let it, type this code there: {code}"
+// RemoteCodeMessage says "{name} asks to control MixYun on this computer. To let it, type this code there: {code}"
 // in the language of msgs.
 func (msgs Messages) RemoteCodeMessage(name string, code string) string {
 	return Catalog.Format(msgs.locale, "remoteCodeMessage", map[string]any{"name": name, "code": code})
@@ -22754,13 +22754,13 @@ func (msgs Messages) RemoteCodeTitle(name string) string {
 	return Catalog.Format(msgs.locale, "remoteCodeTitle", map[string]any{"name": name})
 }
 
-// RemoteComputerItem says "{name} · Mixyun"
+// RemoteComputerItem says "{name} · MixYun"
 // in the language the app shows.
 func RemoteComputerItem(name string) string {
 	return Catalog.Say("remoteComputerItem", map[string]any{"name": name})
 }
 
-// RemoteComputerItem says "{name} · Mixyun"
+// RemoteComputerItem says "{name} · MixYun"
 // in the language of msgs.
 func (msgs Messages) RemoteComputerItem(name string) string {
 	return Catalog.Format(msgs.locale, "remoteComputerItem", map[string]any{"name": name})
@@ -22826,13 +22826,13 @@ func (msgs Messages) RemotePageAsking(name string) string {
 	return Catalog.Format(msgs.locale, "remotePageAsking", map[string]any{"name": name})
 }
 
-// RemotePageAway says "{name} isn't on the network now. It shows here while Mixyun runs there, with Settings › Desktop › Remote control …"
+// RemotePageAway says "{name} isn't on the network now. It shows here while MixYun runs there, with Settings › Desktop › Remote control …"
 // in the language the app shows.
 func RemotePageAway(name string) string {
 	return Catalog.Say("remotePageAway", map[string]any{"name": name})
 }
 
-// RemotePageAway says "{name} isn't on the network now. It shows here while Mixyun runs there, with Settings › Desktop › Remote control …"
+// RemotePageAway says "{name} isn't on the network now. It shows here while MixYun runs there, with Settings › Desktop › Remote control …"
 // in the language of msgs.
 func (msgs Messages) RemotePageAway(name string) string {
 	return Catalog.Format(msgs.locale, "remotePageAway", map[string]any{"name": name})
@@ -22970,13 +22970,13 @@ func (msgs Messages) RemoteQueueNext(name string) string {
 	return Catalog.Format(msgs.locale, "remoteQueueNext", map[string]any{"name": name})
 }
 
-// RemoteQueueOlder says "Mixyun on {name} is older: update it there to change its queue from here, and to move what plays here to it."
+// RemoteQueueOlder says "MixYun on {name} is older: update it there to change its queue from here, and to move what plays here to it."
 // in the language the app shows.
 func RemoteQueueOlder(name string) string {
 	return Catalog.Say("remoteQueueOlder", map[string]any{"name": name})
 }
 
-// RemoteQueueOlder says "Mixyun on {name} is older: update it there to change its queue from here, and to move what plays here to it."
+// RemoteQueueOlder says "MixYun on {name} is older: update it there to change its queue from here, and to move what plays here to it."
 // in the language of msgs.
 func (msgs Messages) RemoteQueueOlder(name string) string {
 	return Catalog.Format(msgs.locale, "remoteQueueOlder", map[string]any{"name": name})
@@ -24560,25 +24560,25 @@ func (msgs Messages) SettingsFileDidntRead() string {
 	return Catalog.Format(msgs.locale, "settingsFileDidntRead", nil)
 }
 
-// SettingsFileGoesOn says "{problem} Mixyun goes on with the settings it had, and saves what you change here once the file reads again."
+// SettingsFileGoesOn says "{problem} MixYun goes on with the settings it had, and saves what you change here once the file reads again."
 // in the language the app shows.
 func SettingsFileGoesOn(problem string) string {
 	return Catalog.Say("settingsFileGoesOn", map[string]any{"problem": problem})
 }
 
-// SettingsFileGoesOn says "{problem} Mixyun goes on with the settings it had, and saves what you change here once the file reads again."
+// SettingsFileGoesOn says "{problem} MixYun goes on with the settings it had, and saves what you change here once the file reads again."
 // in the language of msgs.
 func (msgs Messages) SettingsFileGoesOn(problem string) string {
 	return Catalog.Format(msgs.locale, "settingsFileGoesOn", map[string]any{"problem": problem})
 }
 
-// SettingsFileKeeps says "{problem} Mixyun keeps the settings it had until you fix it."
+// SettingsFileKeeps says "{problem} MixYun keeps the settings it had until you fix it."
 // in the language the app shows.
 func SettingsFileKeeps(problem string) string {
 	return Catalog.Say("settingsFileKeeps", map[string]any{"problem": problem})
 }
 
-// SettingsFileKeeps says "{problem} Mixyun keeps the settings it had until you fix it."
+// SettingsFileKeeps says "{problem} MixYun keeps the settings it had until you fix it."
 // in the language of msgs.
 func (msgs Messages) SettingsFileKeeps(problem string) string {
 	return Catalog.Format(msgs.locale, "settingsFileKeeps", map[string]any{"problem": problem})
@@ -24668,25 +24668,25 @@ func (msgs Messages) SettingsFileShow() string {
 	return Catalog.Format(msgs.locale, "settingsFileShow", nil)
 }
 
-// SettingsFileStarted says "{problem} Mixyun started with the settings of a new install, and kept your file as settings.json.broken."
+// SettingsFileStarted says "{problem} MixYun started with the settings of a new install, and kept your file as settings.json.broken."
 // in the language the app shows.
 func SettingsFileStarted(problem string) string {
 	return Catalog.Say("settingsFileStarted", map[string]any{"problem": problem})
 }
 
-// SettingsFileStarted says "{problem} Mixyun started with the settings of a new install, and kept your file as settings.json.broken."
+// SettingsFileStarted says "{problem} MixYun started with the settings of a new install, and kept your file as settings.json.broken."
 // in the language of msgs.
 func (msgs Messages) SettingsFileStarted(problem string) string {
 	return Catalog.Format(msgs.locale, "settingsFileStarted", map[string]any{"problem": problem})
 }
 
-// SettingsFileUnknown says "Mixyun doesn't know {names}: its next save drops {count, plural, one {it} other {them}}."
+// SettingsFileUnknown says "MixYun doesn't know {names}: its next save drops {count, plural, one {it} other {them}}."
 // in the language the app shows.
 func SettingsFileUnknown(names string, count int) string {
 	return Catalog.Say("settingsFileUnknown", map[string]any{"names": names, "count": count})
 }
 
-// SettingsFileUnknown says "Mixyun doesn't know {names}: its next save drops {count, plural, one {it} other {them}}."
+// SettingsFileUnknown says "MixYun doesn't know {names}: its next save drops {count, plural, one {it} other {them}}."
 // in the language of msgs.
 func (msgs Messages) SettingsFileUnknown(names string, count int) string {
 	return Catalog.Format(msgs.locale, "settingsFileUnknown", map[string]any{"names": names, "count": count})
@@ -25304,13 +25304,13 @@ func (msgs Messages) ShellLost() string {
 	return Catalog.Format(msgs.locale, "shellLost", nil)
 }
 
-// ShellLostWhy says "This page isn't one of Mixyun's."
+// ShellLostWhy says "This page isn't one of MixYun's."
 // in the language the app shows.
 func ShellLostWhy() string {
 	return Catalog.Say("shellLostWhy", nil)
 }
 
-// ShellLostWhy says "This page isn't one of Mixyun's."
+// ShellLostWhy says "This page isn't one of MixYun's."
 // in the language of msgs.
 func (msgs Messages) ShellLostWhy() string {
 	return Catalog.Format(msgs.locale, "shellLostWhy", nil)
@@ -27432,13 +27432,13 @@ func (msgs Messages) SyncPartSettings() string {
 	return Catalog.Format(msgs.locale, "syncPartSettings", nil)
 }
 
-// SyncQueueAbout says "Carry on where you left off on another computer: the queue syncs as Mixyun quits and starts."
+// SyncQueueAbout says "Carry on where you left off on another computer: the queue syncs as MixYun quits and starts."
 // in the language the app shows.
 func SyncQueueAbout() string {
 	return Catalog.Say("syncQueueAbout", nil)
 }
 
-// SyncQueueAbout says "Carry on where you left off on another computer: the queue syncs as Mixyun quits and starts."
+// SyncQueueAbout says "Carry on where you left off on another computer: the queue syncs as MixYun quits and starts."
 // in the language of msgs.
 func (msgs Messages) SyncQueueAbout() string {
 	return Catalog.Format(msgs.locale, "syncQueueAbout", nil)
@@ -27996,13 +27996,13 @@ func (msgs Messages) ToolSettingsFindOne() string {
 	return Catalog.Format(msgs.locale, "toolSettingsFindOne", nil)
 }
 
-// ToolSettingsFound says "yt-dlp {version} at {path}{managed, select, yes {, Mixyun's own, which it keeps up to date} other {}}{bundled, select…"
+// ToolSettingsFound says "yt-dlp {version} at {path}{managed, select, yes {, MixYun's own, which it keeps up to date} other {}}{bundled, select…"
 // in the language the app shows.
 func ToolSettingsFound(version string, path string, managed string, bundled string, outdated string, latest string) string {
 	return Catalog.Say("toolSettingsFound", map[string]any{"version": version, "path": path, "managed": managed, "bundled": bundled, "outdated": outdated, "latest": latest})
 }
 
-// ToolSettingsFound says "yt-dlp {version} at {path}{managed, select, yes {, Mixyun's own, which it keeps up to date} other {}}{bundled, select…"
+// ToolSettingsFound says "yt-dlp {version} at {path}{managed, select, yes {, MixYun's own, which it keeps up to date} other {}}{bundled, select…"
 // in the language of msgs.
 func (msgs Messages) ToolSettingsFound(version string, path string, managed string, bundled string, outdated string, latest string) string {
 	return Catalog.Format(msgs.locale, "toolSettingsFound", map[string]any{"version": version, "path": path, "managed": managed, "bundled": bundled, "outdated": outdated, "latest": latest})
@@ -28068,13 +28068,13 @@ func (msgs Messages) ToolSettingsJSRuntimeFound(name string, version string) str
 	return Catalog.Format(msgs.locale, "toolSettingsJSRuntimeFound", map[string]any{"name": name, "version": version})
 }
 
-// ToolSettingsJSRuntimeNone says "yt-dlp needs Deno, Node.js, Bun or QuickJS to read most YouTube streams. Install one, and Mixyun finds it."
+// ToolSettingsJSRuntimeNone says "yt-dlp needs Deno, Node.js, Bun or QuickJS to read most YouTube streams. Install one, and MixYun finds it."
 // in the language the app shows.
 func ToolSettingsJSRuntimeNone() string {
 	return Catalog.Say("toolSettingsJSRuntimeNone", nil)
 }
 
-// ToolSettingsJSRuntimeNone says "yt-dlp needs Deno, Node.js, Bun or QuickJS to read most YouTube streams. Install one, and Mixyun finds it."
+// ToolSettingsJSRuntimeNone says "yt-dlp needs Deno, Node.js, Bun or QuickJS to read most YouTube streams. Install one, and MixYun finds it."
 // in the language of msgs.
 func (msgs Messages) ToolSettingsJSRuntimeNone() string {
 	return Catalog.Format(msgs.locale, "toolSettingsJSRuntimeNone", nil)
@@ -28104,13 +28104,13 @@ func (msgs Messages) ToolSettingsOwn() string {
 	return Catalog.Format(msgs.locale, "toolSettingsOwn", nil)
 }
 
-// ToolSettingsOwnFlatpak says "Use a yt-dlp of your own instead. The Flatpak sees only its own folders: put it in ~/.var/app/io.github.fzn0x.mixmusic."
+// ToolSettingsOwnFlatpak says "Use a yt-dlp of your own instead. The Flatpak sees only its own folders: put it in ~/.var/app/io.github.mixyun.mixyun."
 // in the language the app shows.
 func ToolSettingsOwnFlatpak() string {
 	return Catalog.Say("toolSettingsOwnFlatpak", nil)
 }
 
-// ToolSettingsOwnFlatpak says "Use a yt-dlp of your own instead. The Flatpak sees only its own folders: put it in ~/.var/app/io.github.fzn0x.mixmusic."
+// ToolSettingsOwnFlatpak says "Use a yt-dlp of your own instead. The Flatpak sees only its own folders: put it in ~/.var/app/io.github.mixyun.mixyun."
 // in the language of msgs.
 func (msgs Messages) ToolSettingsOwnFlatpak() string {
 	return Catalog.Format(msgs.locale, "toolSettingsOwnFlatpak", nil)
@@ -28152,13 +28152,13 @@ func (msgs Messages) ToolSettingsUpdate() string {
 	return Catalog.Format(msgs.locale, "toolSettingsUpdate", nil)
 }
 
-// ToolSettingsUseOurs says "use Mixyun's yt-dlp"
+// ToolSettingsUseOurs says "use MixYun's yt-dlp"
 // in the language the app shows.
 func ToolSettingsUseOurs() string {
 	return Catalog.Say("toolSettingsUseOurs", nil)
 }
 
-// ToolSettingsUseOurs says "use Mixyun's yt-dlp"
+// ToolSettingsUseOurs says "use MixYun's yt-dlp"
 // in the language of msgs.
 func (msgs Messages) ToolSettingsUseOurs() string {
 	return Catalog.Format(msgs.locale, "toolSettingsUseOurs", nil)
@@ -28240,13 +28240,13 @@ func (msgs Messages) ToolsNotNow() string {
 	return Catalog.Format(msgs.locale, "toolsNotNow", nil)
 }
 
-// ToolsOutdatedMessage says "yt-dlp {version} finds the audio of the tracks YouTube won't give Mixyun itself, and {latest} is out. As YouTube chan…"
+// ToolsOutdatedMessage says "yt-dlp {version} finds the audio of the tracks YouTube won't give MixYun itself, and {latest} is out. As YouTube chan…"
 // in the language the app shows.
 func ToolsOutdatedMessage(version string, latest string, how string) string {
 	return Catalog.Say("toolsOutdatedMessage", map[string]any{"version": version, "latest": latest, "how": how})
 }
 
-// ToolsOutdatedMessage says "yt-dlp {version} finds the audio of the tracks YouTube won't give Mixyun itself, and {latest} is out. As YouTube chan…"
+// ToolsOutdatedMessage says "yt-dlp {version} finds the audio of the tracks YouTube won't give MixYun itself, and {latest} is out. As YouTube chan…"
 // in the language of msgs.
 func (msgs Messages) ToolsOutdatedMessage(version string, latest string, how string) string {
 	return Catalog.Format(msgs.locale, "toolsOutdatedMessage", map[string]any{"version": version, "latest": latest, "how": how})
@@ -28700,13 +28700,13 @@ func (msgs Messages) TrackInfoEngineFile() string {
 	return Catalog.Format(msgs.locale, "trackInfoEngineFile", nil)
 }
 
-// TrackInfoEngineLine says "In Mixyun's audio engine, {how}"
+// TrackInfoEngineLine says "In MixYun's audio engine, {how}"
 // in the language the app shows.
 func TrackInfoEngineLine(how string) string {
 	return Catalog.Say("trackInfoEngineLine", map[string]any{"how": how})
 }
 
-// TrackInfoEngineLine says "In Mixyun's audio engine, {how}"
+// TrackInfoEngineLine says "In MixYun's audio engine, {how}"
 // in the language of msgs.
 func (msgs Messages) TrackInfoEngineLine(how string) string {
 	return Catalog.Format(msgs.locale, "trackInfoEngineLine", map[string]any{"how": how})
@@ -28736,13 +28736,13 @@ func (msgs Messages) TrackInfoEngineNativeFailed(line string, reason string) str
 	return Catalog.Format(msgs.locale, "trackInfoEngineNativeFailed", map[string]any{"line": line, "reason": reason})
 }
 
-// TrackInfoEngineOpening says "Mixyun's audio engine is opening it…"
+// TrackInfoEngineOpening says "MixYun's audio engine is opening it…"
 // in the language the app shows.
 func TrackInfoEngineOpening() string {
 	return Catalog.Say("trackInfoEngineOpening", nil)
 }
 
-// TrackInfoEngineOpening says "Mixyun's audio engine is opening it…"
+// TrackInfoEngineOpening says "MixYun's audio engine is opening it…"
 // in the language of msgs.
 func (msgs Messages) TrackInfoEngineOpening() string {
 	return Catalog.Format(msgs.locale, "trackInfoEngineOpening", nil)
@@ -28832,25 +28832,25 @@ func (msgs Messages) TrackInfoFormat() string {
 	return Catalog.Format(msgs.locale, "trackInfoFormat", nil)
 }
 
-// TrackInfoFormatSpotify says "Play it to see its format, bitrate and the rest: Mixyun finds its recording on YouTube Music as it plays."
+// TrackInfoFormatSpotify says "Play it to see its format, bitrate and the rest: MixYun finds its recording on YouTube Music as it plays."
 // in the language the app shows.
 func TrackInfoFormatSpotify() string {
 	return Catalog.Say("trackInfoFormatSpotify", nil)
 }
 
-// TrackInfoFormatSpotify says "Play it to see its format, bitrate and the rest: Mixyun finds its recording on YouTube Music as it plays."
+// TrackInfoFormatSpotify says "Play it to see its format, bitrate and the rest: MixYun finds its recording on YouTube Music as it plays."
 // in the language of msgs.
 func (msgs Messages) TrackInfoFormatSpotify() string {
 	return Catalog.Format(msgs.locale, "trackInfoFormatSpotify", nil)
 }
 
-// TrackInfoFormatStream says "Play it to see its format, bitrate and the rest: Mixyun finds its stream as it plays."
+// TrackInfoFormatStream says "Play it to see its format, bitrate and the rest: MixYun finds its stream as it plays."
 // in the language the app shows.
 func TrackInfoFormatStream() string {
 	return Catalog.Say("trackInfoFormatStream", nil)
 }
 
-// TrackInfoFormatStream says "Play it to see its format, bitrate and the rest: Mixyun finds its stream as it plays."
+// TrackInfoFormatStream says "Play it to see its format, bitrate and the rest: MixYun finds its stream as it plays."
 // in the language of msgs.
 func (msgs Messages) TrackInfoFormatStream() string {
 	return Catalog.Format(msgs.locale, "trackInfoFormatStream", nil)
@@ -29000,13 +29000,13 @@ func (msgs Messages) TrackInfoMono() string {
 	return Catalog.Format(msgs.locale, "trackInfoMono", nil)
 }
 
-// TrackInfoNoMeasure says "Mixyun has no measure of it yet: it plays at its own level."
+// TrackInfoNoMeasure says "MixYun has no measure of it yet: it plays at its own level."
 // in the language the app shows.
 func TrackInfoNoMeasure() string {
 	return Catalog.Say("trackInfoNoMeasure", nil)
 }
 
-// TrackInfoNoMeasure says "Mixyun has no measure of it yet: it plays at its own level."
+// TrackInfoNoMeasure says "MixYun has no measure of it yet: it plays at its own level."
 // in the language of msgs.
 func (msgs Messages) TrackInfoNoMeasure() string {
 	return Catalog.Format(msgs.locale, "trackInfoNoMeasure", nil)
@@ -29072,13 +29072,13 @@ func (msgs Messages) TrackInfoPlaysConnect() string {
 	return Catalog.Format(msgs.locale, "trackInfoPlaysConnect", nil)
 }
 
-// TrackInfoPlaysSpotify says "In Spotify's own player, in Mixyun"
+// TrackInfoPlaysSpotify says "In Spotify's own player, in MixYun"
 // in the language the app shows.
 func TrackInfoPlaysSpotify() string {
 	return Catalog.Say("trackInfoPlaysSpotify", nil)
 }
 
-// TrackInfoPlaysSpotify says "In Spotify's own player, in Mixyun"
+// TrackInfoPlaysSpotify says "In Spotify's own player, in MixYun"
 // in the language of msgs.
 func (msgs Messages) TrackInfoPlaysSpotify() string {
 	return Catalog.Format(msgs.locale, "trackInfoPlaysSpotify", nil)
@@ -29132,13 +29132,13 @@ func (msgs Messages) TrackInfoProcessingJoin(done string, next string) string {
 	return Catalog.Format(msgs.locale, "trackInfoProcessingJoin", map[string]any{"done": done, "next": next})
 }
 
-// TrackInfoProcessingLine says "In Mixyun: {list}"
+// TrackInfoProcessingLine says "In MixYun: {list}"
 // in the language the app shows.
 func TrackInfoProcessingLine(list string) string {
 	return Catalog.Say("trackInfoProcessingLine", map[string]any{"list": list})
 }
 
-// TrackInfoProcessingLine says "In Mixyun: {list}"
+// TrackInfoProcessingLine says "In MixYun: {list}"
 // in the language of msgs.
 func (msgs Messages) TrackInfoProcessingLine(list string) string {
 	return Catalog.Format(msgs.locale, "trackInfoProcessingLine", map[string]any{"list": list})
@@ -29288,13 +29288,13 @@ func (msgs Messages) TrackInfoQualityRequested() string {
 	return Catalog.Format(msgs.locale, "trackInfoQualityRequested", nil)
 }
 
-// TrackInfoQualitySpotify says "As your Spotify account and Spotify's settings choose: Spotify tells Mixyun nothing of its audio."
+// TrackInfoQualitySpotify says "As your Spotify account and Spotify's settings choose: Spotify tells MixYun nothing of its audio."
 // in the language the app shows.
 func TrackInfoQualitySpotify() string {
 	return Catalog.Say("trackInfoQualitySpotify", nil)
 }
 
-// TrackInfoQualitySpotify says "As your Spotify account and Spotify's settings choose: Spotify tells Mixyun nothing of its audio."
+// TrackInfoQualitySpotify says "As your Spotify account and Spotify's settings choose: Spotify tells MixYun nothing of its audio."
 // in the language of msgs.
 func (msgs Messages) TrackInfoQualitySpotify() string {
 	return Catalog.Format(msgs.locale, "trackInfoQualitySpotify", nil)
@@ -29888,37 +29888,37 @@ func (msgs Messages) TrackSelectLocal() string {
 	return Catalog.Format(msgs.locale, "trackSelectLocal", nil)
 }
 
-// TrackSelectLocalAdd says "Add to Mixyun likes"
+// TrackSelectLocalAdd says "Add to MixYun likes"
 // in the language the app shows.
 func TrackSelectLocalAdd() string {
 	return Catalog.Say("trackSelectLocalAdd", nil)
 }
 
-// TrackSelectLocalAdd says "Add to Mixyun likes"
+// TrackSelectLocalAdd says "Add to MixYun likes"
 // in the language of msgs.
 func (msgs Messages) TrackSelectLocalAdd() string {
 	return Catalog.Format(msgs.locale, "trackSelectLocalAdd", nil)
 }
 
-// TrackSelectLocalAddConfirm says "Save {count, plural, one {# selected track} other {# selected tracks}} in Mixyun? Existing likes keep their order. Th…"
+// TrackSelectLocalAddConfirm says "Save {count, plural, one {# selected track} other {# selected tracks}} in MixYun? Existing likes keep their order. Th…"
 // in the language the app shows.
 func TrackSelectLocalAddConfirm(count int) string {
 	return Catalog.Say("trackSelectLocalAddConfirm", map[string]any{"count": count})
 }
 
-// TrackSelectLocalAddConfirm says "Save {count, plural, one {# selected track} other {# selected tracks}} in Mixyun? Existing likes keep their order. Th…"
+// TrackSelectLocalAddConfirm says "Save {count, plural, one {# selected track} other {# selected tracks}} in MixYun? Existing likes keep their order. Th…"
 // in the language of msgs.
 func (msgs Messages) TrackSelectLocalAddConfirm(count int) string {
 	return Catalog.Format(msgs.locale, "trackSelectLocalAddConfirm", map[string]any{"count": count})
 }
 
-// TrackSelectLocalAdded says "Added {count, plural, one {# track} other {# tracks}} to Mixyun likes"
+// TrackSelectLocalAdded says "Added {count, plural, one {# track} other {# tracks}} to MixYun likes"
 // in the language the app shows.
 func TrackSelectLocalAdded(count int) string {
 	return Catalog.Say("trackSelectLocalAdded", map[string]any{"count": count})
 }
 
-// TrackSelectLocalAdded says "Added {count, plural, one {# track} other {# tracks}} to Mixyun likes"
+// TrackSelectLocalAdded says "Added {count, plural, one {# track} other {# tracks}} to MixYun likes"
 // in the language of msgs.
 func (msgs Messages) TrackSelectLocalAdded(count int) string {
 	return Catalog.Format(msgs.locale, "trackSelectLocalAdded", map[string]any{"count": count})
@@ -29936,37 +29936,37 @@ func (msgs Messages) TrackSelectLocalExpired() string {
 	return Catalog.Format(msgs.locale, "trackSelectLocalExpired", nil)
 }
 
-// TrackSelectLocalRemove says "Remove from Mixyun likes"
+// TrackSelectLocalRemove says "Remove from MixYun likes"
 // in the language the app shows.
 func TrackSelectLocalRemove() string {
 	return Catalog.Say("trackSelectLocalRemove", nil)
 }
 
-// TrackSelectLocalRemove says "Remove from Mixyun likes"
+// TrackSelectLocalRemove says "Remove from MixYun likes"
 // in the language of msgs.
 func (msgs Messages) TrackSelectLocalRemove() string {
 	return Catalog.Format(msgs.locale, "trackSelectLocalRemove", nil)
 }
 
-// TrackSelectLocalRemoveConfirm says "Remove {count, plural, one {# selected track} other {# selected tracks}} from Mixyun likes? Songs liked on other serv…"
+// TrackSelectLocalRemoveConfirm says "Remove {count, plural, one {# selected track} other {# selected tracks}} from MixYun likes? Songs liked on other serv…"
 // in the language the app shows.
 func TrackSelectLocalRemoveConfirm(count int) string {
 	return Catalog.Say("trackSelectLocalRemoveConfirm", map[string]any{"count": count})
 }
 
-// TrackSelectLocalRemoveConfirm says "Remove {count, plural, one {# selected track} other {# selected tracks}} from Mixyun likes? Songs liked on other serv…"
+// TrackSelectLocalRemoveConfirm says "Remove {count, plural, one {# selected track} other {# selected tracks}} from MixYun likes? Songs liked on other serv…"
 // in the language of msgs.
 func (msgs Messages) TrackSelectLocalRemoveConfirm(count int) string {
 	return Catalog.Format(msgs.locale, "trackSelectLocalRemoveConfirm", map[string]any{"count": count})
 }
 
-// TrackSelectLocalRemoved says "Removed {count, plural, one {# track} other {# tracks}} from Mixyun likes"
+// TrackSelectLocalRemoved says "Removed {count, plural, one {# track} other {# tracks}} from MixYun likes"
 // in the language the app shows.
 func TrackSelectLocalRemoved(count int) string {
 	return Catalog.Say("trackSelectLocalRemoved", map[string]any{"count": count})
 }
 
-// TrackSelectLocalRemoved says "Removed {count, plural, one {# track} other {# tracks}} from Mixyun likes"
+// TrackSelectLocalRemoved says "Removed {count, plural, one {# track} other {# tracks}} from MixYun likes"
 // in the language of msgs.
 func (msgs Messages) TrackSelectLocalRemoved(count int) string {
 	return Catalog.Format(msgs.locale, "trackSelectLocalRemoved", map[string]any{"count": count})
@@ -30224,13 +30224,13 @@ func (msgs Messages) UpdateOfferInstall(version string) string {
 	return Catalog.Format(msgs.locale, "updateOfferInstall", map[string]any{"version": version})
 }
 
-// UpdateOfferInstalled says "Mixyun {version} is installed. It runs once Mixyun restarts."
+// UpdateOfferInstalled says "MixYun {version} is installed. It runs once MixYun restarts."
 // in the language the app shows.
 func UpdateOfferInstalled(version string) string {
 	return Catalog.Say("updateOfferInstalled", map[string]any{"version": version})
 }
 
-// UpdateOfferInstalled says "Mixyun {version} is installed. It runs once Mixyun restarts."
+// UpdateOfferInstalled says "MixYun {version} is installed. It runs once MixYun restarts."
 // in the language of msgs.
 func (msgs Messages) UpdateOfferInstalled(version string) string {
 	return Catalog.Format(msgs.locale, "updateOfferInstalled", map[string]any{"version": version})
@@ -30260,13 +30260,13 @@ func (msgs Messages) UpdateOfferSkip() string {
 	return Catalog.Format(msgs.locale, "updateOfferSkip", nil)
 }
 
-// UpdateOfferTitle says "mixmusic {version} is out"
+// UpdateOfferTitle says "mixyun {version} is out"
 // in the language the app shows.
 func UpdateOfferTitle(version string) string {
 	return Catalog.Say("updateOfferTitle", map[string]any{"version": version})
 }
 
-// UpdateOfferTitle says "mixmusic {version} is out"
+// UpdateOfferTitle says "mixyun {version} is out"
 // in the language of msgs.
 func (msgs Messages) UpdateOfferTitle(version string) string {
 	return Catalog.Format(msgs.locale, "updateOfferTitle", map[string]any{"version": version})
@@ -30692,13 +30692,13 @@ func (msgs Messages) UpdatesInstallVersion(version string) string {
 	return Catalog.Format(msgs.locale, "updatesInstallVersion", map[string]any{"version": version})
 }
 
-// UpdatesInstalledTitle says "Mixyun {version} is installed"
+// UpdatesInstalledTitle says "MixYun {version} is installed"
 // in the language the app shows.
 func UpdatesInstalledTitle(version string) string {
 	return Catalog.Say("updatesInstalledTitle", map[string]any{"version": version})
 }
 
-// UpdatesInstalledTitle says "Mixyun {version} is installed"
+// UpdatesInstalledTitle says "MixYun {version} is installed"
 // in the language of msgs.
 func (msgs Messages) UpdatesInstalledTitle(version string) string {
 	return Catalog.Format(msgs.locale, "updatesInstalledTitle", map[string]any{"version": version})
@@ -30772,13 +30772,13 @@ func (msgs Messages) UpdatesOffers() string {
 	return Catalog.Format(msgs.locale, "updatesOffers", nil)
 }
 
-// UpdatesOut says "Mixyun {version} is out"
+// UpdatesOut says "MixYun {version} is out"
 // in the language the app shows.
 func UpdatesOut(version string) string {
 	return Catalog.Say("updatesOut", map[string]any{"version": version})
 }
 
-// UpdatesOut says "Mixyun {version} is out"
+// UpdatesOut says "MixYun {version} is out"
 // in the language of msgs.
 func (msgs Messages) UpdatesOut(version string) string {
 	return Catalog.Format(msgs.locale, "updatesOut", map[string]any{"version": version})
@@ -30908,13 +30908,13 @@ func (msgs Messages) UpdatesReplaceNoManifest(file string) string {
 	return Catalog.Format(msgs.locale, "updatesReplaceNoManifest", map[string]any{"file": file})
 }
 
-// UpdatesReplaceOther says "Mixyun can't write where it is installed, so it can't replace itself: run {file}. Your library and settings stay."
+// UpdatesReplaceOther says "MixYun can't write where it is installed, so it can't replace itself: run {file}. Your library and settings stay."
 // in the language the app shows.
 func UpdatesReplaceOther(file string) string {
 	return Catalog.Say("updatesReplaceOther", map[string]any{"file": file})
 }
 
-// UpdatesReplaceOther says "Mixyun can't write where it is installed, so it can't replace itself: run {file}. Your library and settings stay."
+// UpdatesReplaceOther says "MixYun can't write where it is installed, so it can't replace itself: run {file}. Your library and settings stay."
 // in the language of msgs.
 func (msgs Messages) UpdatesReplaceOther(file string) string {
 	return Catalog.Format(msgs.locale, "updatesReplaceOther", map[string]any{"file": file})
@@ -30944,13 +30944,13 @@ func (msgs Messages) UpdatesReplaceRpm(file string) string {
 	return Catalog.Format(msgs.locale, "updatesReplaceRpm", map[string]any{"file": file})
 }
 
-// UpdatesRestartHint says "It runs once Mixyun restarts."
+// UpdatesRestartHint says "It runs once MixYun restarts."
 // in the language the app shows.
 func UpdatesRestartHint() string {
 	return Catalog.Say("updatesRestartHint", nil)
 }
 
-// UpdatesRestartHint says "It runs once Mixyun restarts."
+// UpdatesRestartHint says "It runs once MixYun restarts."
 // in the language of msgs.
 func (msgs Messages) UpdatesRestartHint() string {
 	return Catalog.Format(msgs.locale, "updatesRestartHint", nil)
@@ -31316,13 +31316,13 @@ func (msgs Messages) WelcomeSync() string {
 	return Catalog.Format(msgs.locale, "welcomeSync", nil)
 }
 
-// WelcomeTitle says "Welcome to Mixyun"
+// WelcomeTitle says "Welcome to MixYun"
 // in the language the app shows.
 func WelcomeTitle() string {
 	return Catalog.Say("welcomeTitle", nil)
 }
 
-// WelcomeTitle says "Welcome to Mixyun"
+// WelcomeTitle says "Welcome to MixYun"
 // in the language of msgs.
 func (msgs Messages) WelcomeTitle() string {
 	return Catalog.Format(msgs.locale, "welcomeTitle", nil)
@@ -31352,13 +31352,13 @@ func (msgs Messages) WidgetsTryAgain() string {
 	return Catalog.Format(msgs.locale, "widgetsTryAgain", nil)
 }
 
-// YoutubeBrowserAbout says "Mixyun opens the browser with a new, empty profile of its own, at YouTube Music's sign-in. Sign in there as in any br…"
+// YoutubeBrowserAbout says "MixYun opens the browser with a new, empty profile of its own, at YouTube Music's sign-in. Sign in there as in any br…"
 // in the language the app shows.
 func YoutubeBrowserAbout() string {
 	return Catalog.Say("youtubeBrowserAbout", nil)
 }
 
-// YoutubeBrowserAbout says "Mixyun opens the browser with a new, empty profile of its own, at YouTube Music's sign-in. Sign in there as in any br…"
+// YoutubeBrowserAbout says "MixYun opens the browser with a new, empty profile of its own, at YouTube Music's sign-in. Sign in there as in any br…"
 // in the language of msgs.
 func (msgs Messages) YoutubeBrowserAbout() string {
 	return Catalog.Format(msgs.locale, "youtubeBrowserAbout", nil)
@@ -31376,49 +31376,49 @@ func (msgs Messages) YoutubeBrowserChoose() string {
 	return Catalog.Format(msgs.locale, "youtubeBrowserChoose", nil)
 }
 
-// YoutubeBrowserDidntSignIn says "Mixyun didn't sign in to YouTube Music"
+// YoutubeBrowserDidntSignIn says "MixYun didn't sign in to YouTube Music"
 // in the language the app shows.
 func YoutubeBrowserDidntSignIn() string {
 	return Catalog.Say("youtubeBrowserDidntSignIn", nil)
 }
 
-// YoutubeBrowserDidntSignIn says "Mixyun didn't sign in to YouTube Music"
+// YoutubeBrowserDidntSignIn says "MixYun didn't sign in to YouTube Music"
 // in the language of msgs.
 func (msgs Messages) YoutubeBrowserDidntSignIn() string {
 	return Catalog.Format(msgs.locale, "youtubeBrowserDidntSignIn", nil)
 }
 
-// YoutubeBrowserForm says "Mixyun opens the browser with a new, empty profile of its own, at YouTube Music's sign-in. Sign in there as in any br…"
+// YoutubeBrowserForm says "MixYun opens the browser with a new, empty profile of its own, at YouTube Music's sign-in. Sign in there as in any br…"
 // in the language the app shows.
 func YoutubeBrowserForm() string {
 	return Catalog.Say("youtubeBrowserForm", nil)
 }
 
-// YoutubeBrowserForm says "Mixyun opens the browser with a new, empty profile of its own, at YouTube Music's sign-in. Sign in there as in any br…"
+// YoutubeBrowserForm says "MixYun opens the browser with a new, empty profile of its own, at YouTube Music's sign-in. Sign in there as in any br…"
 // in the language of msgs.
 func (msgs Messages) YoutubeBrowserForm() string {
 	return Catalog.Format(msgs.locale, "youtubeBrowserForm", nil)
 }
 
-// YoutubeBrowserHint says "Closing the browser, or cancel, ends the sign-in, as do 10 minutes without one. Mixyun reads the new profile alone, n…"
+// YoutubeBrowserHint says "Closing the browser, or cancel, ends the sign-in, as do 10 minutes without one. MixYun reads the new profile alone, n…"
 // in the language the app shows.
 func YoutubeBrowserHint() string {
 	return Catalog.Say("youtubeBrowserHint", nil)
 }
 
-// YoutubeBrowserHint says "Closing the browser, or cancel, ends the sign-in, as do 10 minutes without one. Mixyun reads the new profile alone, n…"
+// YoutubeBrowserHint says "Closing the browser, or cancel, ends the sign-in, as do 10 minutes without one. MixYun reads the new profile alone, n…"
 // in the language of msgs.
 func (msgs Messages) YoutubeBrowserHint() string {
 	return Catalog.Format(msgs.locale, "youtubeBrowserHint", nil)
 }
 
-// YoutubeBrowserNone says "Mixyun signs in through Firefox or Zen, and found neither. Google refuses a sign-in in Chrome, Edge and the others ma…"
+// YoutubeBrowserNone says "MixYun signs in through Firefox or Zen, and found neither. Google refuses a sign-in in Chrome, Edge and the others ma…"
 // in the language the app shows.
 func YoutubeBrowserNone() string {
 	return Catalog.Say("youtubeBrowserNone", nil)
 }
 
-// YoutubeBrowserNone says "Mixyun signs in through Firefox or Zen, and found neither. Google refuses a sign-in in Chrome, Edge and the others ma…"
+// YoutubeBrowserNone says "MixYun signs in through Firefox or Zen, and found neither. Google refuses a sign-in in Chrome, Edge and the others ma…"
 // in the language of msgs.
 func (msgs Messages) YoutubeBrowserNone() string {
 	return Catalog.Format(msgs.locale, "youtubeBrowserNone", nil)

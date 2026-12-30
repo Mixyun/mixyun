@@ -9,10 +9,10 @@ import (
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
-	"github.com/fzn0x/mixmusic/internal/app"
-	"github.com/fzn0x/mixmusic/internal/colorfile"
-	"github.com/fzn0x/mixmusic/internal/settings"
-	"github.com/fzn0x/mixmusic/locales"
+	"github.com/mixyun/mixyun/internal/app"
+	"github.com/mixyun/mixyun/internal/colorfile"
+	"github.com/mixyun/mixyun/internal/settings"
+	"github.com/mixyun/mixyun/locales"
 )
 
 // The colours from a file, in Settings › Appearance › Colour and type.
@@ -34,12 +34,12 @@ func colorSources() []struct {
 }
 
 // colorFileHelp is where docs/themes.md tells how to set up a colour file.
-const colorFileHelp = "https://fzn0x.github.io/mixmusic/docs/themes/#colours-from-a-file"
+const colorFileHelp = "https://mixyun.github.io/mixyun/docs/themes/#colours-from-a-file"
 
 func init() { addSettings(colorTypeRows, 10, (*shell).colorFileSettings) }
 
 // colorFileSettings chooses where the colours come from, and tells what
-// MixMusic read of the file.
+// MixYun read of the file.
 func (s *shell) colorFileSettings() {
 	// pywal, matugen and a file of colours are a computer's (#63).
 	if onPhone {
@@ -98,7 +98,7 @@ func (s *shell) colorFileSettings() {
 }
 
 // colorFileRow shows the colour file of source, shown where it is, note
-// what MixMusic read of it, which bad tells is a problem.
+// what MixYun read of it, which bad tells is a problem.
 func (s *shell) colorFileRow(source settings.ColorSource, shown, note string, bad bool) {
 	k := &s.lk
 	s.settingRow(func(text ui.Element) {
@@ -139,7 +139,7 @@ func (s *shell) colorFileRow(source settings.ColorSource, shown, note string, ba
 	})
 }
 
-// colorFileNote tells what MixMusic read of the colour file the settings
+// colorFileNote tells what MixYun read of the colour file the settings
 // name, as of now, and whether that's a problem.
 func colorFileNote(st app.ColorFileStatus, set settings.Settings, now time.Time) (string, bool) {
 	source := set.ColorSource

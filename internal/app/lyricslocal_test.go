@@ -22,9 +22,9 @@ import (
 
 	"golang.org/x/text/unicode/norm"
 
-	"github.com/fzn0x/mixmusic/internal/localfiles"
-	"github.com/fzn0x/mixmusic/internal/media"
-	"github.com/fzn0x/mixmusic/lyrics"
+	"github.com/mixyun/mixyun/internal/localfiles"
+	"github.com/mixyun/mixyun/internal/media"
+	"github.com/mixyun/mixyun/lyrics"
 )
 
 // flacTagged is the flac package's test file with a VORBIS_COMMENT block

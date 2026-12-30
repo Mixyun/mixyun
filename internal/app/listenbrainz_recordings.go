@@ -10,8 +10,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/fzn0x/mixmusic/internal/scrobble"
-	"github.com/fzn0x/mixmusic/internal/store"
+	"github.com/mixyun/mixyun/internal/scrobble"
+	"github.com/mixyun/mixyun/internal/store"
 )
 
 // maxRecordings is how many recordings' IDs the book keeps at most, the
@@ -19,7 +19,7 @@ import (
 const maxRecordings = 5000
 
 // recordingBook keeps the MessyBrainz IDs that ListenBrainz gave the
-// recordings of the tracks MixMusic announced as playing, by the tracks'
+// recordings of the tracks MixYun announced as playing, by the tracks'
 // IDs, in a file of the data folder: a like of one sends its love by it.
 // Its methods are safe for concurrent use.
 type recordingBook struct {
@@ -66,7 +66,7 @@ func (b *recordingBook) keep(t scrobble.Track, msid string) {
 		err = store.WriteFile(b.file, data)
 	}
 	if err != nil {
-		log.Printf("mixmusic: keeping the recordings of ListenBrainz: %v", err)
+		log.Printf("mixyun: keeping the recordings of ListenBrainz: %v", err)
 	}
 }
 

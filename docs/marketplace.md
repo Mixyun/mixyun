@@ -1,9 +1,9 @@
 # Marketplace
 <!-- docs: group=using order=80 -->
 
-The Mixyun marketplace distributes community themes, utility plugins, music-source plugins, and lyrics providers: install them, enable plugins, verify what a plugin asks for, configure custom HTTPS registries, and reload add-ons.
+The MixYun marketplace distributes community themes, utility plugins, music-source plugins, and lyrics providers: install them, enable plugins, verify what a plugin asks for, configure custom HTTPS registries, and reload add-ons.
 
-Themes and plugins are add-ons: a theme sets Mixyun's colours, typefaces and corners, and a plugin adds music sources, lyrics providers, pages, commands, track actions, and widgets. Mixyun's default marketplace reads the Cloudflare registry published from [Mixyun/plugins](https://github.com/Mixyun/plugins) and verifies every downloaded file against its SHA-256 checksum when the registry supplies checksums.
+Themes and plugins are add-ons: a theme sets MixYun's colours, typefaces and corners, and a plugin adds music sources, lyrics providers, pages, commands, track actions, and widgets. MixYun's default marketplace reads the Cloudflare registry published from [mixyun/plugins](https://github.com/mixyun/plugins) and verifies every downloaded file against its SHA-256 checksum when the registry supplies checksums.
 
 ## Open the marketplace
 
@@ -14,7 +14,7 @@ Themes and plugins are add-ons: a theme sets Mixyun's colours, typefaces and cor
   (<kbd>Ctrl</kbd> <kbd>K</kbd>, <kbd>⌘</kbd> <kbd>K</kbd> on macOS).
 
 Its pivots, **themes**, **plugins** and **sources**, say how many of each
-there are. The **sources** pivot manages Mixyun's built-in music sources
+there are. The **sources** pivot manages MixYun's built-in music sources
 and stays available offline and while the remote marketplace is off. Each
 add-on has a card: a preview (a theme's own ground and tile
 colours, or its picture), its name, version and author, what it is in one
@@ -39,7 +39,7 @@ it the theme of the mode the computer is in now.
 
 ![The marketplace's plugins: the cards of Sleep Timer and Spectrum, each with its version and author, a line on what it does, what it asks for, as "Asks for playback, storage", and Install](shots/plugin.webp)
 
-1. Choose **install** on the plugin's card. Mixyun asks first:
+1. Choose **install** on the plugin's card. MixYun asks first:
 
    > Plugins can control the player, change your library and reach the
    > internet, whatever they ask for. Install plugins from authors you
@@ -51,7 +51,7 @@ it the theme of the mode the computer is in now.
    they install instead.
 3. A music-source plugin that supports account sign-in shows its account
    state or **QR sign-in** on its marketplace card. If it is not installed
-   yet, its card offers **install and sign in**: Mixyun installs and
+   yet, its card offers **install and sign in**: MixYun installs and
    enables the plugin and opens its QR code on the marketplace, so you
    can sign in without opening Settings › Accounts. Plugins that offer
    QR sign-in before they run, such as NetEase Cloud Music, QQ Music and
@@ -66,13 +66,13 @@ it the theme of the mode the computer is in now.
 
 A plugin that fails to start says why, in a notice and on its row in
 Settings › Plugins ("failed:" and the reason); **reload** tries it again. A
-card that says "made for an older Mixyun" is a plugin written for API v1
+card that says "made for an older MixYun" is a plugin written for API v1
 (the old web interface), which doesn't run until its author updates it to
 Plugin API v2.
 
 ## What a plugin can do
 
-A plugin runs in an isolated JavaScript engine (Sobek) inside Mixyun,
+A plugin runs in an isolated JavaScript engine (Sobek) inside MixYun,
 not in a browser. Through the [Plugin API v2](plugins.md#the-api), it can:
 
 - register **music sources** (`api.sources.register`) that integrate natively
@@ -80,7 +80,7 @@ not in a browser. Through the [Plugin API v2](plugins.md#the-api), it can:
   Home shelves, unified Search, Library source tabs and merged
   favorites/playlists, Roam, and the terminal client (`mixyun`);
 - register **lyrics providers** (`api.lyrics.registerProvider`) that join
-  Mixyun's lyrics source order and per-track lyrics picker;
+  MixYun's lyrics source order and per-track lyrics picker;
 - add **pages**, with an item of their own in the sidebar;
 - add **commands** to the command palette, with keys you can change in
   Settings › Shortcuts, under "plugins";
@@ -97,7 +97,7 @@ not in a browser. Through the [Plugin API v2](plugins.md#the-api), it can:
 
 What it draws, it draws in your theme's colours and type. Everything it
 added goes when you turn it off.
-[How Mixyun works](how-it-works.md#themes-plugins-and-the-marketplace)
+[How MixYun works](how-it-works.md#themes-plugins-and-the-marketplace)
 tells how plugins run, and
 [the add-ons' part of the architecture](architecture/addons.md) shows the
 code.
@@ -114,14 +114,14 @@ for:
 | `notifications` | shows desktop notifications |
 | `storage` | keeps values between runs |
 
-These tell you what the plugin does, and Mixyun enforces them: a plugin
+These tell you what the plugin does, and MixYun enforces them: a plugin
 that asks for `playback` can control the player and like or dislike a track
 (which changes the queue when skipping disliked songs is on), one that asks
 for `network`
 can reach the internet through `fetch`, the catalog, lyrics and music
 sources, one that asks for `storage` can keep values, and one that asks for
 `notifications` can show desktop notifications. Calls without the matching
-permission fail. Mixyun still asks you to trust a plugin before enabling it,
+permission fail. MixYun still asks you to trust a plugin before enabling it,
 and the community's reviewers read every line of it before it reaches the
 marketplace.
 
@@ -145,7 +145,7 @@ in your add-ons folders again, reads your
 again the plugins that failed. **reload** in Settings › Plugins does the
 same. Run it after you put an add-on in a folder yourself, or change one.
 
-The folders are in Mixyun's
+The folders are in MixYun's
 [data folder](data-and-privacy.md#the-data-folder), `addons/themes` and
 `addons/plugins`: **open themes folder** in Settings › Appearance › Theme
 and **open plugins folder** in Settings › Plugins open them.
@@ -156,6 +156,6 @@ and **open plugins folder** in Settings › Plugins open them.
   and shows a complete one.
 - [Plugins](plugins.md) documents the plugin API, with its types, and how
   to try a plugin from the plugins folder.
-- [the marketplace repository's README](https://github.com/Mixyun/plugins/blob/main/README.md)
+- [the marketplace repository's README](https://github.com/mixyun/plugins/blob/main/README.md)
   tells how to share yours: you add its folder in a pull request, and once
   it's merged, it shows in everyone's marketplace.

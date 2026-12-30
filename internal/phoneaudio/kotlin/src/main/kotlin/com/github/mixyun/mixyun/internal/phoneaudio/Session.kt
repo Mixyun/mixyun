@@ -1,4 +1,4 @@
-package com.github.fzn0x.mixmusic.internal.phoneaudio
+package com.github.mixyun.mixyun.internal.phoneaudio
 
 import android.app.Notification
 import android.app.NotificationChannel
@@ -46,7 +46,7 @@ import kotlin.time.Duration.Companion.milliseconds
 
 fun makeSession(): Session = PlaybackSession()
 
-private const val TAG = "MixMusic"
+private const val TAG = "MixYun"
 private const val CHANNEL = "playback"
 private const val NOTIFICATION = 1
 
@@ -68,7 +68,7 @@ internal class PlaybackSession : Session {
 
     init {
         main.post {
-            val s = MediaSession(ctx, "MixMusic")
+            val s = MediaSession(ctx, "MixYun")
             s.setCallback(object : MediaSession.Callback() {
                 override fun onPlay() = tell(Command.COMMAND_PLAY)
                 override fun onPause() = tell(Command.COMMAND_PAUSE)
@@ -321,7 +321,7 @@ internal class PlaybackSession : Session {
     private fun stayAwake(on: Boolean) {
         if (wake == null) {
             val pm = ctx.getSystemService(PowerManager::class.java) ?: return
-            wake = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "MixMusic:playback").apply { setReferenceCounted(false) }
+            wake = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "MixYun:playback").apply { setReferenceCounted(false) }
         }
         val w = wake ?: return
         if (on && !w.isHeld) w.acquire()
@@ -347,7 +347,7 @@ internal class PlaybackSession : Session {
             // A silhouette, which Android tints in the status bar and the
             // notification, where the launcher's coloured icon washed out
             // (#1073).
-            .setSmallIcon(R.drawable.ic_stat_mixmusic)
+            .setSmallIcon(R.drawable.ic_stat_mixyun)
             .setContentTitle(info.title)
             .setContentText(info.artists.joinToString(", "))
             .setVisibility(Notification.VISIBILITY_PUBLIC)
@@ -413,7 +413,7 @@ class PlaybackService : Service() {
             } catch (e: RuntimeException) {
                 // As a start from the background, which Android 12 and later
                 // refuse to most: the music plays on while the app is seen.
-                Log.w(TAG, "mixmusic: the playback service can't stay in the foreground: $e")
+                Log.w(TAG, "mixyun: the playback service can't stay in the foreground: $e")
             }
         }
         instance = this
@@ -446,7 +446,7 @@ class PlaybackService : Service() {
                 try {
                     ctx.startForegroundService(Intent(ctx, PlaybackService::class.java))
                 } catch (e: RuntimeException) {
-                    Log.w(TAG, "mixmusic: the playback service can't start: $e")
+                    Log.w(TAG, "mixyun: the playback service can't start: $e")
                 }
                 return
             }

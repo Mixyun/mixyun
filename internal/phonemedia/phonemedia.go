@@ -1,8 +1,8 @@
-// Package phonemedia is the music of phones that MixMusic reads, a native
-// module of MixMusic's own: on Android, in kotlin/, the permission to read
+// Package phonemedia is the music of phones that MixYun reads, a native
+// module of MixYun's own: on Android, in kotlin/, the permission to read
 // the songs other apps keep in the phone's shared storage, as its Music
 // folder (#902). Android 13 and later call it READ_MEDIA_AUDIO, and 8 to
-// 12 READ_EXTERNAL_STORAGE. iOS takes none: MixMusic reads its own folder,
+// 12 READ_EXTERNAL_STORAGE. iOS takes none: MixYun reads its own folder,
 // which the Files app shows.
 //
 // MyGo's native modules are experimental: a release of MyGo may change what
@@ -16,9 +16,9 @@ import "context"
 //
 //mygo:native
 type Access interface {
-	// Granted reports whether the user lets MixMusic read them.
+	// Granted reports whether the user lets MixYun read them.
 	Granted() bool
-	// Ask asks the user to let MixMusic read them, with the system's
+	// Ask asks the user to let MixYun read them, with the system's
 	// prompt, and reports whether they do. Android shows no prompt for a
 	// permission the user turned down twice: it reports false at once.
 	Ask(ctx context.Context) (bool, error)

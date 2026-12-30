@@ -10,8 +10,8 @@ import (
 	"context"
 	"time"
 
-	"github.com/fzn0x/mixmusic/internal/media"
-	"github.com/fzn0x/mixmusic/locales"
+	"github.com/mixyun/mixyun/internal/media"
+	"github.com/mixyun/mixyun/locales"
 )
 
 // playAllSongs plays all the songs of a, an artist's page, shuffled or
@@ -43,7 +43,7 @@ var playArtistID = func(s *shell, id string, shuffled bool) {
 }
 
 // artistPlay gives the head of a's page Play and Shuffle of all their
-// songs, where MixMusic knows them: Play then says so. It leaves the head
+// songs, where MixYun knows them: Play then says so. It leaves the head
 // as it was for the others.
 func (s *shell) artistPlay(h *headProps, a media.Artist) {
 	if a.SongsID != "" || a.Source == media.SourceFile && len(a.TopTracks) > 0 ||

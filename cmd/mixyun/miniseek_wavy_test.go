@@ -12,7 +12,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	"github.com/fzn0x/mixmusic/internal/player"
+	"github.com/mixyun/mixyun/internal/player"
 )
 
 // miniSeekPixels is the mini player's progress as the window last showed
@@ -109,11 +109,11 @@ func TestMiniSeekWavy(t *testing.T) {
 }
 
 // TestRenderMiniSeekWavy writes close-ups of the mini player's wavy
-// progress, at rest and under the pointer, to MIXMUSIC_RENDER, for a look.
+// progress, at rest and under the pointer, to MIXYUN_RENDER, for a look.
 func TestRenderMiniSeekWavy(t *testing.T) {
-	dir := os.Getenv("MIXMUSIC_RENDER")
+	dir := os.Getenv("MIXYUN_RENDER")
 	if dir == "" {
-		t.Skip("MIXMUSIC_RENDER names no folder")
+		t.Skip("MIXYUN_RENDER names no folder")
 	}
 	s := playingAt(t)
 	setWavy(t, s, true)

@@ -1,6 +1,6 @@
 package app
 
-// Track info (#342): what MixMusic knows of a track and of how it plays,
+// Track info (#342): what MixYun knows of a track and of how it plays,
 // as the dialog of Track info in a track's menu shows it. It reads the
 // file a track plays from, and what the resolver and the engine hold of
 // it, and asks no service.
@@ -15,23 +15,23 @@ import (
 	"strings"
 	"time"
 
-	"github.com/fzn0x/mixmusic/internal/audio"
-	"github.com/fzn0x/mixmusic/internal/localfiles"
-	"github.com/fzn0x/mixmusic/internal/media"
-	"github.com/fzn0x/mixmusic/internal/player"
-	"github.com/fzn0x/mixmusic/internal/pluginsources"
-	"github.com/fzn0x/mixmusic/internal/settings"
-	"github.com/fzn0x/mixmusic/internal/stream"
-	"github.com/fzn0x/mixmusic/internal/tags"
+	"github.com/mixyun/mixyun/internal/audio"
+	"github.com/mixyun/mixyun/internal/localfiles"
+	"github.com/mixyun/mixyun/internal/media"
+	"github.com/mixyun/mixyun/internal/player"
+	"github.com/mixyun/mixyun/internal/pluginsources"
+	"github.com/mixyun/mixyun/internal/settings"
+	"github.com/mixyun/mixyun/internal/stream"
+	"github.com/mixyun/mixyun/internal/tags"
 )
 
 // TrackPlays is what plays a track.
 type TrackPlays string
 
 const (
-	// PlaysEngine plays it in MixMusic's own audio engine.
+	// PlaysEngine plays it in MixYun's own audio engine.
 	PlaysEngine TrackPlays = "engine"
-	// PlaysSpotify plays it in Spotify's own player, in MixMusic.
+	// PlaysSpotify plays it in Spotify's own player, in MixYun.
 	PlaysSpotify TrackPlays = "spotify"
 	// PlaysConnect plays it on a Spotify Connect device.
 	PlaysConnect TrackPlays = "connect"
@@ -50,28 +50,28 @@ const (
 	FileCache FileKind = "cache"
 )
 
-// TrackInfo is what MixMusic knows of a track, and of how it plays.
+// TrackInfo is what MixYun knows of a track, and of how it plays.
 type TrackInfo struct {
 	PluginQuality pluginsources.QualityReport
 	// Plays is what plays it: Spotify's tracks play in Spotify's own
-	// player while the settings ask for it, which tells MixMusic nothing
-	// of their audio, and the rest in MixMusic's engine.
+	// player while the settings ask for it, which tells MixYun nothing
+	// of their audio, and the rest in MixYun's engine.
 	Plays TrackPlays
 	// Playing is set for the track that plays.
 	Playing bool
 	// Recording is the track of YouTube Music that plays for a Spotify
-	// track, once MixMusic found it, or that its download holds.
+	// track, once MixYun found it, or that its download holds.
 	Recording *media.Track
 	// File is the file its audio plays from, when one holds it: its own,
 	// its download, or the offline cache's copy.
 	File *TrackFile
 	// Stream is YouTube's stream of its audio, when it plays from none of
-	// those and MixMusic holds the one it found last.
+	// those and MixYun holds the one it found last.
 	Stream *TrackStream
 	// Surround is set when it plays YouTube's 5.1 surround audio, as the
 	// settings ask.
 	Surround bool
-	// Engine is what MixMusic's audio engine plays of the track playing,
+	// Engine is what MixYun's audio engine plays of the track playing,
 	// once it loaded it.
 	Engine *audio.Loaded
 	// LKFS is how loud YouTube measured its audio, when Measured.
@@ -93,7 +93,7 @@ type TrackInfo struct {
 	Preamp    float64
 }
 
-// TrackOutput is the output device MixMusic's engine plays on.
+// TrackOutput is the output device MixYun's engine plays on.
 type TrackOutput struct {
 	// Name is what the system calls it, "" for the system's default
 	// device when the system names none.
@@ -139,7 +139,7 @@ type TrackStream struct {
 	Size     int64
 	Duration time.Duration
 	Live     bool
-	// Route is how MixMusic found it, and Command, of a run of yt-dlp, the
+	// Route is how MixYun found it, and Command, of a run of yt-dlp, the
 	// arguments it ran with, as yt-dlp's command line, without the file of
 	// the user's session, tokens, or their home folder (stream.ShownArgs).
 	Route   stream.Route
@@ -154,7 +154,7 @@ type TrackStream struct {
 	URL string
 }
 
-// engineLoaded returns what MixMusic's audio engine plays, while the
+// engineLoaded returns what MixYun's audio engine plays, while the
 // player plays in it: tests replace it.
 var engineLoaded = func(a *App) (audio.Loaded, bool) {
 	if a.goPlayer.Load() == nil || a.cast.remote.Load() {
@@ -171,7 +171,7 @@ var engineLoaded = func(a *App) (audio.Loaded, bool) {
 	return l, ok
 }
 
-// TrackInfo tells what MixMusic knows of a track, and of how it plays:
+// TrackInfo tells what MixYun knows of a track, and of how it plays:
 // now is how it plays when it's the track that plays, nil otherwise. It
 // reads the file the track plays from, and asks no service: of a track
 // that didn't play, it may know no more than where it comes from.
@@ -284,7 +284,7 @@ func spotifyPlayer(t media.Track, st settings.Settings, now *player.Source) (Tra
 }
 
 // recordingOf returns the track of YouTube Music that plays
-// for t, and the key its audio is known by (streamKey), when MixMusic
+// for t, and the key its audio is known by (streamKey), when MixYun
 // knows it: the one that plays, as now
 // tells, else the one its download holds, else of a Spotify track, the
 // one found for it before.
@@ -364,7 +364,7 @@ func readTrackFile(kind FileKind, path string, withTags bool) *TrackFile {
 		tf.Size = fi.Size()
 	}
 	if tf.Format, err = audio.Inspect(f); err != nil {
-		tf.Problem = "Mixyun can't play this file"
+		tf.Problem = "MixYun can't play this file"
 		if !errors.Is(err, audio.ErrCantPlay) {
 			tf.Problem = "Can't read the file"
 		}

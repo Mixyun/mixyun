@@ -11,15 +11,15 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fzn0x/mixmusic/internal/spotify"
-	"github.com/fzn0x/mixmusic/locales"
+	"github.com/mixyun/mixyun/internal/spotify"
+	"github.com/mixyun/mixyun/locales"
 )
 
 // fakeSpotifyWindow is spotifySignInWindow without a window: it reads the
 // sign-in's state from Spotify's page address, goes to another of Spotify's
-// pages, which loads, then to Spotify's way back to MixMusic, which must
+// pages, which loads, then to Spotify's way back to MixYun, which must
 // not; or, with closeFirst, the user closes it first. Closed is set once
-// MixMusic closes it.
+// MixYun closes it.
 func fakeSpotifyWindow(t *testing.T, closeFirst bool, closed *atomic.Bool) func(string, func(string) bool, func()) (func(), error) {
 	return func(raw string, back func(string) bool, onClosed func()) (func(), error) {
 		u, err := url.Parse(raw)
@@ -70,8 +70,8 @@ func loginRetrying(t *testing.T, ctx context.Context, auth *spotify.Auth, open f
 	}
 }
 
-// TestSpotifyPhoneSignIn signs in to Spotify on a phone in MixMusic's own
-// window (#899): Spotify's pages load in it, and its way back to MixMusic,
+// TestSpotifyPhoneSignIn signs in to Spotify on a phone in MixYun's own
+// window (#899): Spotify's pages load in it, and its way back to MixYun,
 // caught as it starts, reaches the sign-in's listener, which exchanges the
 // code. The window closes then.
 func TestSpotifyPhoneSignIn(t *testing.T) {
@@ -96,7 +96,7 @@ func TestSpotifyPhoneSignIn(t *testing.T) {
 }
 
 // TestSpotifyPhoneSignInClosed ends the sign-in at once, saying why, when
-// the user closes MixMusic's window before Spotify sends them back.
+// the user closes MixYun's window before Spotify sends them back.
 func TestSpotifyPhoneSignInClosed(t *testing.T) {
 	defer func(was bool) { onPhone = was }(onPhone)
 	defer func(was func(string, func(string) bool, func()) (func(), error)) { spotifySignInWindow = was }(spotifySignInWindow)

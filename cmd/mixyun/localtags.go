@@ -2,7 +2,7 @@ package main
 
 // Editing the tags of the music on this computer (#339): Edit info… and
 // Move to album… in the menu of a song on this computer, and Edit album…
-// in the menu of an album of it. Each opens its dialog once MixMusic knows
+// in the menu of an album of it. Each opens its dialog once MixYun knows
 // it can change the files: a file that is read-only, in a folder it can't
 // write in, or of a kind whose tags it doesn't write, as WAV, says so
 // instead. internal/app's LocalFiles writes each file safely, has the
@@ -20,9 +20,9 @@ import (
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
-	"github.com/fzn0x/mixmusic/internal/media"
-	"github.com/fzn0x/mixmusic/internal/tagwrite"
-	"github.com/fzn0x/mixmusic/locales"
+	"github.com/mixyun/mixyun/internal/media"
+	"github.com/mixyun/mixyun/internal/tagwrite"
+	"github.com/mixyun/mixyun/locales"
 )
 
 // tagDialogs are the dialogs that change tags, and seq counts their
@@ -500,7 +500,7 @@ func (s *shell) retagged(ids []string, from string) {
 	}
 }
 
-// moveToAlbum opens Move to album… of t, once MixMusic knows it can
+// moveToAlbum opens Move to album… of t, once MixYun knows it can
 // change its file, beside the main thread, or tells why it can't.
 func (s *shell) moveToAlbum(t media.Track) {
 	go func() {

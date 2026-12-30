@@ -1,4 +1,4 @@
-package com.github.fzn0x.mixmusic.internal.phonemedia
+package com.github.mixyun.mixyun.internal.phonemedia
 
 import android.Manifest
 import android.content.pm.PackageManager

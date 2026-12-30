@@ -13,18 +13,18 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"github.com/fzn0x/mixmusic/internal/media"
-	"github.com/fzn0x/mixmusic/internal/pluginsources"
+	"github.com/mixyun/mixyun/internal/media"
+	"github.com/mixyun/mixyun/internal/pluginsources"
 )
 
 // TestNeteasePluginInIsolatedMock loads an externally provided NetEase
-// plugin only when MIXMUSIC_NETEASE_PLUGIN_DIR points at its folder, and
+// plugin only when MIXYUN_NETEASE_PLUGIN_DIR points at its folder, and
 // replaces its public endpoints with a local mock server. It never contacts
 // NetEase Cloud Music or uses an account.
 func TestNeteasePluginInIsolatedMock(t *testing.T) {
-	dir := os.Getenv("MIXMUSIC_NETEASE_PLUGIN_DIR")
+	dir := os.Getenv("MIXYUN_NETEASE_PLUGIN_DIR")
 	if dir == "" {
-		t.Skip("MIXMUSIC_NETEASE_PLUGIN_DIR not set")
+		t.Skip("MIXYUN_NETEASE_PLUGIN_DIR not set")
 	}
 	manifest, err := os.ReadFile(filepath.Join(dir, "plugin.json"))
 	if err != nil {

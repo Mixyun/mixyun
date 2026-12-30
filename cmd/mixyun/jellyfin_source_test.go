@@ -1,14 +1,14 @@
 package main
 
 import (
-	"github.com/fzn0x/mixmusic/locales"
+	"github.com/mixyun/mixyun/locales"
 	"os"
 	"slices"
 	"testing"
 
-	"github.com/fzn0x/mixmusic/internal/app"
-	"github.com/fzn0x/mixmusic/internal/media"
-	"github.com/fzn0x/mixmusic/internal/settings"
+	"github.com/mixyun/mixyun/internal/app"
+	"github.com/mixyun/mixyun/internal/media"
+	"github.com/mixyun/mixyun/internal/settings"
 )
 
 // TestJellyfinSearchScope shows Jellyfin's selected-library results under
@@ -63,11 +63,11 @@ func TestJellyfinSourceSettings(t *testing.T) {
 }
 
 // TestJellyfinSourceRender draws the real Settings › Plugins entry and
-// the Jellyfin search results to MIXMUSIC_RENDER, for isolated evidence.
+// the Jellyfin search results to MIXYUN_RENDER, for isolated evidence.
 func TestJellyfinSourceRender(t *testing.T) {
-	dir := os.Getenv("MIXMUSIC_RENDER")
+	dir := os.Getenv("MIXYUN_RENDER")
 	if dir == "" {
-		t.Skip("MIXMUSIC_RENDER names no folder")
+		t.Skip("MIXYUN_RENDER names no folder")
 	}
 	s := newTestShell(t)
 	tt := testerOf(t, s, 1280, 1800)

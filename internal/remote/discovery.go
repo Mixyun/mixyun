@@ -5,12 +5,12 @@ import (
 	"net"
 	"strconv"
 
-	"github.com/fzn0x/mixmusic/internal/dnssd"
+	"github.com/mixyun/mixyun/internal/dnssd"
 )
 
 // Service is the DNS-SD service the computers with remote control on
 // announce.
-const Service = "_mixmusic._tcp.local."
+const Service = "_mixyun._tcp.local."
 
 // Discovery finds the computers with remote control on, and announces
 // this one: MDNS on the network, remotetest's fake in tests.
@@ -40,11 +40,11 @@ type MDNS struct{}
 
 // Announce answers the questions about this computer on mDNS's port, on
 // each of the computer's networks, until stop, on a socket it keeps
-// working: one opened before macOS let MixMusic use the local network is
+// working: one opened before macOS let MixYun use the local network is
 // put back once it may (#725). Its instance and its host are named after
 // its ID, which no other computer has.
 func (MDNS) Announce(a Announcement) (func(), error) {
-	r := &dnssd.Responder{Service: Service, Instance: "MixMusic " + a.ID, Host: "mixmusic-" + a.ID + ".local.", Port: a.Port,
+	r := &dnssd.Responder{Service: Service, Instance: "MixYun " + a.ID, Host: "mixyun-" + a.ID + ".local.", Port: a.Port,
 		Text: []string{"id=" + a.ID, "name=" + truncate(a.Name, 200), "v=" + strconv.Itoa(version)}}
 	return r.Keep(func() (net.PacketConn, error) {
 		conn, err := dnssd.ListenMulticast()

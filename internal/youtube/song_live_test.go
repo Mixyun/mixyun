@@ -8,12 +8,12 @@ import (
 )
 
 // TestLiveSong reads a song's title and artists by video ID. It runs with
-// MIXMUSIC_LIVE=1:
+// MIXYUN_LIVE=1:
 //
-//	MIXMUSIC_LIVE=1 go test ./internal/youtube -run TestLiveSong -v
+//	MIXYUN_LIVE=1 go test ./internal/youtube -run TestLiveSong -v
 func TestLiveSong(t *testing.T) {
-	if os.Getenv("MIXMUSIC_LIVE") == "" {
-		t.Skip("set MIXMUSIC_LIVE=1 to read a song on YouTube Music")
+	if os.Getenv("MIXYUN_LIVE") == "" {
+		t.Skip("set MIXYUN_LIVE=1 to read a song on YouTube Music")
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 	defer cancel()

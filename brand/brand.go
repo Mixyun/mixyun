@@ -1,4 +1,4 @@
-// Package brand holds Mixyun's app icon, tray icon and cloud-and-headphones mark.
+// Package brand holds MixYun's app icon, tray icon and cloud-and-headphones mark.
 // The app builds them in, so they stay out of resources/, whose every file
 // `mygo build` ships beside the app (#303).
 //
@@ -8,7 +8,7 @@ package brand
 
 import _ "embed"
 
-// Mark is Mixyun's cloud-and-headphones mark without its background tile.
+// Mark is MixYun's cloud-and-headphones mark without its background tile.
 //
 //go:embed mark.svg
 var Mark []byte

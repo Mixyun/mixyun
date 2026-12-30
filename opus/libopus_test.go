@@ -10,9 +10,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fzn0x/mixmusic/opus"
-	"github.com/fzn0x/mixmusic/opus/internal/opustest"
-	"github.com/fzn0x/mixmusic/webm"
+	"github.com/mixyun/mixyun/opus"
+	"github.com/mixyun/mixyun/opus/internal/opustest"
+	"github.com/mixyun/mixyun/webm"
 )
 
 // hasLBRR is opus_packet_has_lbrr: whether the first SILK frame of a

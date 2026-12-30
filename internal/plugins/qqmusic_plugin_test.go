@@ -13,16 +13,16 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"github.com/fzn0x/mixmusic/internal/media"
+	"github.com/mixyun/mixyun/internal/media"
 )
 
 // TestQQMusicPluginInIsolatedMock loads an externally provided QQ Music plugin
-// only when MIXMUSIC_QQMUSIC_PLUGIN_DIR points at its folder, and replaces its
+// only when MIXYUN_QQMUSIC_PLUGIN_DIR points at its folder, and replaces its
 // public gateway with a local mock server. It never contacts QQ Music.
 func TestQQMusicPluginInIsolatedMock(t *testing.T) {
-	dir := os.Getenv("MIXMUSIC_QQMUSIC_PLUGIN_DIR")
+	dir := os.Getenv("MIXYUN_QQMUSIC_PLUGIN_DIR")
 	if dir == "" {
-		t.Skip("MIXMUSIC_QQMUSIC_PLUGIN_DIR not set")
+		t.Skip("MIXYUN_QQMUSIC_PLUGIN_DIR not set")
 	}
 	manifest, err := os.ReadFile(filepath.Join(dir, "plugin.json"))
 	if err != nil {

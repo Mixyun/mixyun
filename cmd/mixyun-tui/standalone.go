@@ -13,34 +13,34 @@ import (
 	"sync"
 	"time"
 
-	"github.com/fzn0x/mixmusic/internal/addons"
-	"github.com/fzn0x/mixmusic/internal/audio"
-	"github.com/fzn0x/mixmusic/internal/audio/output"
-	"github.com/fzn0x/mixmusic/internal/core/catalog"
-	"github.com/fzn0x/mixmusic/internal/core/control"
-	"github.com/fzn0x/mixmusic/internal/core/engine"
-	"github.com/fzn0x/mixmusic/internal/core/lyricssources"
-	"github.com/fzn0x/mixmusic/internal/core/paths"
-	"github.com/fzn0x/mixmusic/internal/core/secrets"
-	"github.com/fzn0x/mixmusic/internal/downloads"
-	"github.com/fzn0x/mixmusic/internal/jellyfin"
-	"github.com/fzn0x/mixmusic/internal/library"
-	"github.com/fzn0x/mixmusic/internal/localfiles"
-	"github.com/fzn0x/mixmusic/internal/match"
-	"github.com/fzn0x/mixmusic/internal/media"
-	"github.com/fzn0x/mixmusic/internal/online"
-	"github.com/fzn0x/mixmusic/internal/player"
-	"github.com/fzn0x/mixmusic/internal/plugins"
-	"github.com/fzn0x/mixmusic/internal/pluginsources"
-	"github.com/fzn0x/mixmusic/internal/settings"
-	"github.com/fzn0x/mixmusic/internal/spotify"
-	"github.com/fzn0x/mixmusic/internal/store"
-	"github.com/fzn0x/mixmusic/internal/stream"
-	"github.com/fzn0x/mixmusic/internal/subsonic"
-	"github.com/fzn0x/mixmusic/internal/tools"
-	"github.com/fzn0x/mixmusic/internal/tui"
-	"github.com/fzn0x/mixmusic/internal/youtube"
-	"github.com/fzn0x/mixmusic/lyrics"
+	"github.com/mixyun/mixyun/internal/addons"
+	"github.com/mixyun/mixyun/internal/audio"
+	"github.com/mixyun/mixyun/internal/audio/output"
+	"github.com/mixyun/mixyun/internal/core/catalog"
+	"github.com/mixyun/mixyun/internal/core/control"
+	"github.com/mixyun/mixyun/internal/core/engine"
+	"github.com/mixyun/mixyun/internal/core/lyricssources"
+	"github.com/mixyun/mixyun/internal/core/paths"
+	"github.com/mixyun/mixyun/internal/core/secrets"
+	"github.com/mixyun/mixyun/internal/downloads"
+	"github.com/mixyun/mixyun/internal/jellyfin"
+	"github.com/mixyun/mixyun/internal/library"
+	"github.com/mixyun/mixyun/internal/localfiles"
+	"github.com/mixyun/mixyun/internal/match"
+	"github.com/mixyun/mixyun/internal/media"
+	"github.com/mixyun/mixyun/internal/online"
+	"github.com/mixyun/mixyun/internal/player"
+	"github.com/mixyun/mixyun/internal/plugins"
+	"github.com/mixyun/mixyun/internal/pluginsources"
+	"github.com/mixyun/mixyun/internal/settings"
+	"github.com/mixyun/mixyun/internal/spotify"
+	"github.com/mixyun/mixyun/internal/store"
+	"github.com/mixyun/mixyun/internal/stream"
+	"github.com/mixyun/mixyun/internal/subsonic"
+	"github.com/mixyun/mixyun/internal/tools"
+	"github.com/mixyun/mixyun/internal/tui"
+	"github.com/mixyun/mixyun/internal/youtube"
+	"github.com/mixyun/mixyun/lyrics"
 )
 
 type navidromeLogin struct {
@@ -49,7 +49,7 @@ type navidromeLogin struct {
 	Password string `json:"password"`
 }
 
-// StandaloneBackend runs Mixyun's own core (player, audio engine, services,
+// StandaloneBackend runs MixYun's own core (player, audio engine, services,
 // library, lyrics) directly inside the terminal client with lazy initialization so the
 // first frame renders before any network or keyring call.
 type StandaloneBackend struct {
@@ -167,7 +167,7 @@ func NewStandalone(dirs paths.Dirs) (*StandaloneBackend, error) {
 	}
 	b.PluginSources().StartProviders(nil)
 	b.player = player.New(tuiPlayerServices{b}, lazyAudioStream{b}, tuiConnectDevice{b}, qf.Get())
-	if os.Getenv("MIXMUSIC_SILENT") == "" {
+	if os.Getenv("MIXYUN_SILENT") == "" {
 		b.player.WatchAudio(output.ActivityMonitor{}.Watch)
 	}
 	b.syncPlugins()
@@ -339,7 +339,7 @@ func (b *StandaloneBackend) ToggleLike(_ context.Context, t media.Track) (bool, 
 }
 
 func (b *StandaloneBackend) LikedTracks() []media.Track        { return b.library.Liked() }
-func (b *StandaloneBackend) MixyunPlaylists() []media.Playlist { return b.library.Playlists() }
+func (b *StandaloneBackend) MixYunPlaylists() []media.Playlist { return b.library.Playlists() }
 func (b *StandaloneBackend) History() []media.Track            { return b.library.RecentTracks(100) }
 
 func (b *StandaloneBackend) ServicePlaylists(ctx context.Context) ([]tui.ServicePlaylistGroup, error) {
@@ -860,7 +860,7 @@ func (b *StandaloneBackend) initStream() {
 
 		b.resolver = stream.NewResolver(b.toolsMgr, filepath.Join(b.dirs.Cache, "yt-dlp"))
 		b.direct = stream.NewDirect()
-		if os.Getenv("MIXMUSIC_YTDLP_ONLY") == "" {
+		if os.Getenv("MIXYUN_YTDLP_ONLY") == "" {
 			b.resolver.Direct = b.direct
 		}
 		b.resolver.Navidrome = func(ctx context.Context, songID string) (stream.Stream, error) {
@@ -899,7 +899,7 @@ func (b *StandaloneBackend) getEngine() *audio.Engine {
 		return b.eng
 	}
 	start := b.startOutput
-	if os.Getenv("MIXMUSIC_SILENT") != "" {
+	if os.Getenv("MIXYUN_SILENT") != "" {
 		start = startSilentOutput
 	}
 	e := audio.NewEngine(b.openAudioSource, start, b.player)
@@ -1318,5 +1318,5 @@ func (d tuiConnectDevice) State(ctx context.Context) (*player.DeviceState, error
 }
 
 func tuiUserAgent() string {
-	return "Mixyun/" + version + " (https://github.com/Mixyun/mixyun)"
+	return "MixYun/" + version + " (https://github.com/mixyun/mixyun)"
 }

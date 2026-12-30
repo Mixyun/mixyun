@@ -104,7 +104,7 @@ func (id *Identity) ServerTLS(proto string) *tls.Config {
 		NextProtos:   []string{proto},
 		VerifyConnection: func(cs tls.ConnectionState) error {
 			if cs.NegotiatedProtocol != proto {
-				return errors.New("remote: not MixMusic's protocol")
+				return errors.New("remote: not MixYun's protocol")
 			}
 			_, err := peerKey(cs)
 			return err
@@ -122,7 +122,7 @@ func (id *Identity) ClientTLS(proto string, pinned, peer *Fingerprint) *tls.Conf
 		InsecureSkipVerify: true,
 		MinVersion:         tls.VersionTLS13,
 		NextProtos:         []string{proto},
-		ServerName:         "mixmusic",
+		ServerName:         "mixyun",
 		VerifyConnection: func(cs tls.ConnectionState) error {
 			fp, err := peerKey(cs)
 			if err != nil {

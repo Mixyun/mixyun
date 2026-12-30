@@ -8,7 +8,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/fzn0x/mixmusic/flac"
+	"github.com/mixyun/mixyun/flac"
 )
 
 // flacAudio is made-up bytes, as a FLAC file's frames after its metadata.

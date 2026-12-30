@@ -14,10 +14,10 @@ import (
 	"sync"
 	"time"
 
-	"github.com/fzn0x/mixmusic/internal/media"
-	"github.com/fzn0x/mixmusic/internal/settings"
-	"github.com/fzn0x/mixmusic/internal/store"
-	"github.com/fzn0x/mixmusic/lyrics"
+	"github.com/mixyun/mixyun/internal/media"
+	"github.com/mixyun/mixyun/internal/settings"
+	"github.com/mixyun/mixyun/internal/store"
+	"github.com/mixyun/mixyun/lyrics"
 )
 
 // The timing of a track's synced lyrics (#610): how far the listener moved
@@ -28,7 +28,7 @@ import (
 // lyrics picked are in lyrics-picks/, lyricsOffsetsKept of them, the least
 // used going past that, and none of a timing of 0. The presses come in
 // runs, so a change is written lyricsOffsetWait after the last, and as
-// MixMusic quits. Settings' lyricsOffset moves every song's besides
+// MixYun quits. Settings' lyricsOffset moves every song's besides
 // (settings.Lyrics.LyricsOffset); the windows add the two.
 
 // lyricsOffsetsKept is how many tracks' timings the data folder keeps.
@@ -63,7 +63,7 @@ func (c *Catalog) SetLyricsOffset(track media.Track, ly lyrics.Lyrics, d time.Du
 	if pref := c.LyricsPreference(track); !pref.Empty() && pref.matchesLyrics(ly) && pref.OffsetMs != ms {
 		pref.OffsetMs = ms
 		if err := c.SetLyricsPreference(track, pref); err != nil {
-			log.Printf("mixmusic: keeping the lyrics preference of %s: %v", track.ID, err)
+			log.Printf("mixyun: keeping the lyrics preference of %s: %v", track.ID, err)
 		}
 	}
 	c.a.notifyLyricsOffset()
@@ -244,7 +244,7 @@ func (o *lyricsOffsets) flush() {
 	}
 	for id, k := range o.pending {
 		if err := o.write(k); err != nil {
-			log.Printf("mixmusic: keeping the timing of the lyrics of %s: %v", id, err)
+			log.Printf("mixyun: keeping the timing of the lyrics of %s: %v", id, err)
 		}
 	}
 	clear(o.pending)

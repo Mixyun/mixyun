@@ -5,11 +5,11 @@ import (
 	"errors"
 	"log"
 
-	"github.com/fzn0x/mixmusic/internal/library"
-	"github.com/fzn0x/mixmusic/internal/media"
-	"github.com/fzn0x/mixmusic/internal/recommend"
-	"github.com/fzn0x/mixmusic/internal/spotify"
-	"github.com/fzn0x/mixmusic/internal/taste"
+	"github.com/mixyun/mixyun/internal/library"
+	"github.com/mixyun/mixyun/internal/media"
+	"github.com/mixyun/mixyun/internal/recommend"
+	"github.com/mixyun/mixyun/internal/spotify"
+	"github.com/mixyun/mixyun/internal/taste"
 )
 
 var errSpotifyOnly = errors.New("only Spotify tracks can be added to a Spotify playlist")
@@ -60,13 +60,13 @@ func (c *Collection) SetLiked(ctx context.Context, track media.Track, liked bool
 	return nil
 }
 
-// LikeTracks adds tracks that are not yet liked to Mixyun's Liked songs in
+// LikeTracks adds tracks that are not yet liked to MixYun's Liked songs in
 // one update, keeping their order, and returns how many were added.
 func (c *Collection) LikeTracks(tracks []media.Track) (int, error) {
 	return c.a.library.LikeAll(c.a.asSongs(tracks))
 }
 
-// UnlikeTracks only changes Mixyun's local collection, like LikeTracks.
+// UnlikeTracks only changes MixYun's local collection, like LikeTracks.
 func (c *Collection) UnlikeTracks(tracks []media.Track) (int, error) {
 	return c.a.library.UnlikeAll(c.a.asSongs(tracks))
 }
@@ -85,14 +85,14 @@ func (a *App) syncSpotifyLike(ctx context.Context, track media.Track, liked bool
 		err = a.spotify.Remove(ctx, uri)
 	}
 	if err != nil {
-		log.Printf("mixmusic: syncing a like with Spotify: %v", err)
+		log.Printf("mixyun: syncing a like with Spotify: %v", err)
 	}
 }
 
 // Disliked returns the disliked tracks, the last disliked first.
 func (c *Collection) Disliked() []media.Track { return c.a.library.Disliked() }
 
-// SetDisliked dislikes a track, or takes the dislike back, in MixMusic's
+// SetDisliked dislikes a track, or takes the dislike back, in MixYun's
 // library, and on YouTube Music for its tracks when the user signed in.
 // Spotify takes no dislikes: a Spotify track the dislike unliked leaves
 // the user's Spotify library, as an unlike does. The player hears of the
@@ -114,10 +114,10 @@ func (c *Collection) SetDisliked(ctx context.Context, track media.Track, dislike
 	return nil
 }
 
-// Playlists returns the playlists made in MixMusic, without their tracks.
+// Playlists returns the playlists made in MixYun, without their tracks.
 func (c *Collection) Playlists() []media.Playlist { return c.a.library.Playlists() }
 
-// localID returns the library's ID of a playlist made in MixMusic.
+// localID returns the library's ID of a playlist made in MixYun.
 func localID(id string) (string, error) {
 	source, native, err := media.ParseID(id)
 	if err != nil || source != media.SourceLocal {
@@ -162,7 +162,7 @@ func (c *Collection) DeletePlaylist(id string) error {
 	return nil
 }
 
-// AddToPlaylist appends tracks to a playlist made in MixMusic, or to a
+// AddToPlaylist appends tracks to a playlist made in MixYun, or to a
 // Spotify playlist the user may edit.
 func (c *Collection) AddToPlaylist(ctx context.Context, id string, tracks []media.Track) error {
 	source, native, err := media.ParseID(id)
@@ -230,7 +230,7 @@ func (c *Collection) MoveInPlaylist(id string, from, to int) error {
 }
 
 // ImportPlaylist copies a playlist of a service into a playlist of
-// MixMusic, where tracks of other services can join it.
+// MixYun, where tracks of other services can join it.
 func (c *Collection) ImportPlaylist(ctx context.Context, id string) (media.Playlist, error) {
 	p, err := c.a.wholePlaylist(ctx, id)
 	if err != nil {

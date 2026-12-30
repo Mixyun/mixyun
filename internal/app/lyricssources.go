@@ -3,10 +3,10 @@ package app
 import (
 	"context"
 
-	"github.com/fzn0x/mixmusic/internal/core/lyricssources"
-	"github.com/fzn0x/mixmusic/internal/media"
-	"github.com/fzn0x/mixmusic/internal/settings"
-	"github.com/fzn0x/mixmusic/lyrics"
+	"github.com/mixyun/mixyun/internal/core/lyricssources"
+	"github.com/mixyun/mixyun/internal/media"
+	"github.com/mixyun/mixyun/internal/settings"
+	"github.com/mixyun/mixyun/lyrics"
 )
 
 // The sources of lyrics, which Settings › Playback › Lyrics puts in order
@@ -17,7 +17,7 @@ import (
 type lyricsLookup func(c *Catalog, ctx context.Context, track media.Track, q lyrics.Query) (lyrics.Lyrics, error)
 
 // lyricsLookups are the built-in sources of lyrics, by their keys in
-// settings.LyricsSourceKeys. They are native to Mixyun and take precedence
+// settings.LyricsSourceKeys. They are native to MixYun and take precedence
 // over a plugin that registers the same key.
 var lyricsLookups = map[string]lyricsLookup{
 	settings.LyricsBetterLyrics: func(c *Catalog, ctx context.Context, _ media.Track, q lyrics.Query) (lyrics.Lyrics, error) {

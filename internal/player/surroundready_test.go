@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fzn0x/mixmusic/internal/media"
+	"github.com/mixyun/mixyun/internal/media"
 )
 
 // readyServices are fakeServices whose streams' 5.1 surround audio the app

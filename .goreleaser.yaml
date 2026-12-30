@@ -5,7 +5,7 @@
 # release.yml takes from CHANGELOG.md (--release-notes), and builds nothing
 # itself.
 version: 2
-project_name: mixmusic
+project_name: mixyun
 
 builds:
   - skip: true
@@ -25,7 +25,7 @@ release:
     # a renamed repository, releases on its own.
     owner: "{{ .Env.GITHUB_REPOSITORY_OWNER }}"
     name: '{{ trimprefix .Env.GITHUB_REPOSITORY (print .Env.GITHUB_REPOSITORY_OWNER "/") }}'
-  name_template: "Mixyun {{ .Tag }}"
+  name_template: "MixYun {{ .Tag }}"
   make_latest: true
   # release.yml run by hand builds an existing tag again: its release
   # takes the new notes and files.

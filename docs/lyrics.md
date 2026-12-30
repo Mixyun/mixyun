@@ -1,7 +1,7 @@
 # Lyrics
 <!-- docs: group=using order=30 -->
 
-Mixyun shows synced and word-by-word lyrics across every built-in and plugin music source, lets you pick sources and timing per track, translates with Unison or OpenAI-compatible LLMs, romanizes 20+ scripts offline, and displays lyrics in full-screen, floating, notch, menu bar, and taskbar views.
+MixYun shows synced and word-by-word lyrics across every built-in and plugin music source, lets you pick sources and timing per track, translates with Unison or OpenAI-compatible LLMs, romanizes 20+ scripts offline, and displays lyrics in full-screen, floating, notch, menu bar, and taskbar views.
 
 Lyrics come from Better Lyrics, Unison, LRCLIB, YouTube Music, YouTube captions, any enabled **lyrics provider plugins** or plugin music source's native lyrics, and [local files or WebDAV `.lrc` sidecars](#songs-on-this-computer). Nothing needs setting up, and Settings › Lyrics › Lyrics chooses and orders the sources.
 
@@ -29,21 +29,21 @@ Refresh this page (F5, or ⇧⌘R on macOS) asks again. For a podcast episode, N
 
 ## Where they come from
 
-Mixyun asks the sources one at a time, in this order unless you [change it](#choose-and-order-the-sources), and stops at the first that has synced lyrics:
+MixYun asks the sources one at a time, in this order unless you [change it](#choose-and-order-the-sources), and stops at the first that has synced lyrics:
 
-1. **[Better Lyrics](https://betterlyrics.org),** whose service keeps lyrics timed word by word, by the track's title, artists, album and length: only for lyrics timed word by word, and only for tracks that have an album and a length, which it needs to find a song. It keeps the songs people have played with Better Lyrics, so it has some that Unison doesn't. When it has none, is busy or can't be reached, Mixyun goes on after a wait of 3 seconds at most.
-2. **[Unison](https://unison.betterlyrics.org),** an open, crowdsourced database of lyrics, by the track's video ID, or by its title, artists, album and length. Unison has many lyrics timed word by word. While it's out of reach, Mixyun goes on after a wait of 3 seconds at most.
+1. **[Better Lyrics](https://betterlyrics.org),** whose service keeps lyrics timed word by word, by the track's title, artists, album and length: only for lyrics timed word by word, and only for tracks that have an album and a length, which it needs to find a song. It keeps the songs people have played with Better Lyrics, so it has some that Unison doesn't. When it has none, is busy or can't be reached, MixYun goes on after a wait of 3 seconds at most.
+2. **[Unison](https://unison.betterlyrics.org),** an open, crowdsourced database of lyrics, by the track's video ID, or by its title, artists, album and length. Unison has many lyrics timed word by word. While it's out of reach, MixYun goes on after a wait of 3 seconds at most.
 3. **[LRCLIB](https://lrclib.net),** the open database of synced lyrics, by the track's title, artists, album and length; for a music video, by its song's, [timed to the video](#music-videos). Where LRCLIB has the words of a song timed, they light one by one, as Unison's do.
 4. **YouTube Music:** its own lyrics, as plain text.
-5. **YouTube captions:** the timed captions of the video that plays, for live versions and uploads no lyrics service has. Captions YouTube makes from speech are left out. A Spotify track takes those of its recording on YouTube Music only when the two are as long, give or take 3 seconds, and a file on your computer never asks. Mixyun waits 3 seconds at most for them.
+5. **YouTube captions:** the timed captions of the video that plays, for live versions and uploads no lyrics service has. Captions YouTube makes from speech are left out. A Spotify track takes those of its recording on YouTube Music only when the two are as long, give or take 3 seconds, and a file on your computer never asks. MixYun waits 3 seconds at most for them.
 
 Synced lyrics beat plain ones, whichever source has them. Of two sources with plain lyrics, the longer lyrics win, and the source higher in the list wins otherwise. Lyrics of one timed line count as plain.
 
-A Spotify track is looked up by the video ID of its [recording on YouTube Music](playing-music.md#how-spotify-tracks-play) once Mixyun has matched one, and by its title, artists, album and length before. The line at the end of the lyrics names where they came from: "lyrics from Better Lyrics", "lyrics from Unison", "lyrics from YouTube captions" and so on, with the address of Better Lyrics and Unison.
+A Spotify track is looked up by the video ID of its [recording on YouTube Music](playing-music.md#how-spotify-tracks-play) once MixYun has matched one, and by its title, artists, album and length before. The line at the end of the lyrics names where they came from: "lyrics from Better Lyrics", "lyrics from Unison", "lyrics from YouTube captions" and so on, with the address of Better Lyrics and Unison.
 
 ### Songs on this computer
 
-A song of [the music on this computer](local-music.md) shows the lyrics its file holds at once, offline too, and when its file names no artist. Mixyun looks, in this order:
+A song of [the music on this computer](local-music.md) shows the lyrics its file holds at once, offline too, and when its file names no artist. MixYun looks, in this order:
 
 1. **A .lrc file beside it,** of its name, as `Quiet Field.lrc` beside `Quiet Field.flac`, in any case: LRC, with its offset and lines of several times, or plain text, in UTF-8, UTF-16 or ISO-8859-1, up to 1 MB. Where enhanced LRC times the words of a line, as `<00:12.50>`, they light one by one.
 2. **The synced lyrics of its tags:** an MP3's or WAV's SYLT frame, its syllables joined into lines and lit one by one, or a SYNCEDLYRICS tag.
@@ -59,26 +59,26 @@ The first synced lyrics found show, else the first plain ones. Of a song with [c
 
 ### Choose and order the sources
 
-Settings › Lyrics › Lyrics lists the built-in sources and any enabled **lyrics provider plugins** (`api.lyrics.registerProvider`) under **Lyrics sources**, in the order Mixyun asks them, a row each with a switch and what Mixyun sends that source. Music-source plugins that provide native `lyrics(track)` are queried first for their own tracks.
+Settings › Lyrics › Lyrics lists the built-in sources and any enabled **lyrics provider plugins** (`api.lyrics.registerProvider`) under **Lyrics sources**, in the order MixYun asks them, a row each with a switch and what MixYun sends that source. Music-source plugins that provide native `lyrics(track)` are queried first for their own tracks.
 
 - **Per-track lyrics choice & confirmation dialog:** on desktop, open the lyrics source dialog from Now Playing to inspect ranked candidates for the current track, switch to a specific lyrics source, confirm or reject a matched recording (showing matched title, artist, and duration), adjust the per-track timing offset, pick a per-track translation backend, refresh candidates, or reset to defaults — all persisted without interrupting playback or modifying the queue.
-- **Switch a source off,** and Mixyun never asks it, nor sends it anything. YouTube Music and the captions switch off too. The last source on can't be switched off.
+- **Switch a source off,** and MixYun never asks it, nor sends it anything. YouTube Music and the captions switch off too. The last source on can't be switched off.
 - **Move a source** by dragging its row onto another, or with Alt+Up and Alt+Down while its row has the focus.
 - **Reset to default** puts them back in their own order, every one on.
 - **A change** looks the lyrics of the track that plays up again.
-- **Prefer word-by-word lyrics,** off by default: while it's on, lyrics timed word by word from a source lower in the list beat lyrics timed line by line from one above it, so Mixyun asks more sources for the track.
+- **Prefer word-by-word lyrics,** off by default: while it's on, lyrics timed word by word from a source lower in the list beat lyrics timed line by line from one above it, so MixYun asks more sources for the track.
 - **Time lyrics to music videos,** on by default: a music video's lyrics that are its song's move to where the song starts in the video, as [Music videos](#music-videos) tells. Off, they keep the song's times.
 - **Caption language:** the language of the lyrics from YouTube captions. **Original**, the default, is the video's own captions; any language [Translate lyrics to](#translate) offers takes the video's captions in it when it has them, and its own else.
 
 ## Music videos
 
-A music video often opens with a scene before its song, or ends with one after it, so lyrics timed for the song would run early in the video. Unison may have lyrics of the video itself, by its video ID, timed for it. When the sources before LRCLIB have none, Mixyun looks for the video's song on YouTube Music, and asks LRCLIB for the song's lyrics, by its title, artists, album and length. Those are timed for the song, so Mixyun times them to the video:
+A music video often opens with a scene before its song, or ends with one after it, so lyrics timed for the song would run early in the video. Unison may have lyrics of the video itself, by its video ID, timed for it. When the sources before LRCLIB have none, MixYun looks for the video's song on YouTube Music, and asks LRCLIB for the song's lyrics, by its title, artists, album and length. Those are timed for the song, so MixYun times them to the video:
 
 - **It compares the two recordings' audio** on your computer: three stretches of the song, each up to 10 seconds, at a fifth, half and four fifths of it, against the video's audio, at every shift to within 10 ms, up to 2 minutes either way of the shifts that start the song at the video's start and end it at the video's end. Both come from YouTube, signed out, a block at a time as they're read: of the song, only the stretches, and nothing goes to another service. Reading them reports no play and adds nothing to your history.
 - **It takes a shift** only when the song matches clearly: two stretches or more each match the video at a correlation of 0.4 or more, standing clear of their next best match and not at the edge of the shifts searched; those that match agree within 100 ms; and the song plays at its own speed, within 1%.
 - **The lines move by the shift.** A line it moves before 0:00 starts at 0:00. Every view of the lyrics follows, and so does clicking a line, and the plugins, which get the same lyrics.
-- **The first play.** While Mixyun times them, in a few seconds, the lyrics show as below, with the note "Timing these lyrics to the video…", and once it has, they switch in place, with a note such as "Timed to this video (+29.1 s)". It times one video at a time, and gives up after 30 seconds.
-- **It remembers** each video and song in `lyrics-timing.json`, in the [cache folder](data-and-privacy.md#the-cache-folder): a shift for 180 days, and that the song has no clear match for 7, 400 videos at most. A download that fails, or a timing that takes too long, keeps nothing: the lyrics show as below for 10 minutes, and the next time they're looked up after that, Mixyun tries again.
+- **The first play.** While MixYun times them, in a few seconds, the lyrics show as below, with the note "Timing these lyrics to the video…", and once it has, they switch in place, with a note such as "Timed to this video (+29.1 s)". It times one video at a time, and gives up after 30 seconds.
+- **It remembers** each video and song in `lyrics-timing.json`, in the [cache folder](data-and-privacy.md#the-cache-folder): a shift for 180 days, and that the song has no clear match for 7, 400 videos at most. A download that fails, or a timing that takes too long, keeps nothing: the lyrics show as below for 10 minutes, and the next time they're looked up after that, MixYun tries again.
 
 When the song has no clear match, as for a live take, a video that cuts a verse or plays the song a little faster or slower, or a song of one loop over and over, the song's synced lyrics show with their times while the video is as long as the song, give or take 3 seconds, and without them, with the note "Not synced: the song's synced lyrics don't match this video.", when it's longer or shorter. So do they while Time lyrics to music videos is off. An upload YouTube Music has no song of, and a Spotify track that plays through a video, are looked up as any track is, with nothing to time against.
 
@@ -86,7 +86,7 @@ When the song has no clear match, as for a live take, a video that cuts a verse 
 
 Synced lyrics have a time for each line. The line sung now lights in the accent colour, the lines sung before it dim, and the view keeps it in the middle.
 
-- **Synced or Plain text:** above synced lyrics, this choice shows them as plain text instead, without following the song. Mixyun remembers it for every track.
+- **Synced or Plain text:** above synced lyrics, this choice shows them as plain text instead, without following the song. MixYun remembers it for every track.
 - **When "synced" is offered:** only for lyrics whose lines can be followed in time. Lyrics of one timed line, or whose lines all have one time, count as plain, and another source's lyrics take their place when it has more of them.
 - **At another [speed](playing-music.md#speed),** synced lyrics keep the track's own time, so they still light as the words are sung.
 
@@ -104,14 +104,14 @@ Lines shown in Latin letters made on your computer light word by word too. Romaj
 
 ## Timing
 
-Some lyrics are timed a little early or late for the song that plays, and some headphones, as Bluetooth ones, sound late in ways your system doesn't tell Mixyun. Move the lyrics earlier or later, and keep it.
+Some lyrics are timed a little early or late for the song that plays, and some headphones, as Bluetooth ones, sound late in ways your system doesn't tell MixYun. Move the lyrics earlier or later, and keep it.
 
 - **This song:** open Lyrics source & timing on Now Playing. Use the arrows to move synced lyrics: ← (Earlier) shows the lyrics 0.05 s earlier, and → (Later) 0.05 s later, or 1 s with Shift. The line sung now changes at once. Between the arrows, the timing shows in words, as "0.35 s earlier" or "as timed"; click it, and type it in milliseconds: above 0 is earlier, below 0 later, and Enter or leaving it keeps it. **Reset** shows while the lyrics are moved. The arrows show only while the lyrics show synced.
-- **Kept for these lyrics:** the timing is kept for the track, for the lyrics of the source it was set for. When another source's lyrics show, as when one can't be reached, they show as timed. Each caption language of a video is lyrics of its own. Mixyun keeps the timings of 10,000 tracks in `lyrics-offsets/`, in the [data folder](data-and-privacy.md#the-data-folder), the least used going past that, and writes a change a few seconds after the last press, or as it quits.
+- **Kept for these lyrics:** the timing is kept for the track, for the lyrics of the source it was set for. When another source's lyrics show, as when one can't be reached, they show as timed. Each caption language of a video is lyrics of its own. MixYun keeps the timings of 10,000 tracks in `lyrics-offsets/`, in the [data folder](data-and-privacy.md#the-data-folder), the least used going past that, and writes a change a few seconds after the last press, or as it quits.
 - **Every song:** **Lyrics timing**, in Settings › Lyrics › Lyrics, moves the lyrics of every song, for an output that sounds late: the slider goes 10 s either way, earlier to the left and later to the right, in steps of 0.05 s, and its field takes one typed in milliseconds as far as 120 s, which the slider then shows at its end. **Reset** shows while it isn't 0. It adds to each song's timing. As it is a delay of the sound, it grows with the [speed](playing-music.md#speed): 0.2 s later is 0.3 s of the song at 1.5×. A song's own timing doesn't.
 - **As far as 120 s,** earlier or later, every control stops. A timing typed stays as it is, between the steps too.
 - **Everywhere the line sung shows:** Now Playing, the [full-screen lyrics](#full-screen-lyrics), the mini player, the [notch player](desktop.md#the-player-around-the-notch), the floating lyrics and the taskbar's lyrics follow the timing, and so do the words lit [word by word](#word-by-word). Clicking a line plays the song from its time less the timing, never before the start, so that it is the line sung then.
-- **Under the timing:** an LRC file's own `[offset:]` still applies, and the timing adds to how far Mixyun times a [music video's lyrics](#music-videos) to it. Lyrics that show without their times, as plain lyrics, have no timing.
+- **Under the timing:** an LRC file's own `[offset:]` still applies, and the timing adds to how far MixYun times a [music video's lyrics](#music-videos) to it. Lyrics that show without their times, as plain lyrics, have no timing.
 - **Plugins** get the timing with the lyrics, as `offsetMs`.
 
 ## Lyrics style
@@ -138,11 +138,11 @@ The full-screen lyrics cover the window with the lyrics of the track playing. [C
 | **Spotlight**, the default | Selawik Bold | Very big letters. Only the line sung is sharp: the others blur. |
 | **Glow** | Quicksand Bold | Round, bold letters with a soft glow on the words as they are sung. The other lines blur. |
 | **Focus** | Roboto Flex Bold | Bold, even letters. The farther a line is from the one sung, the more it fades and blurs. |
-| **Simple** | Selawik Semibold | Plain letters, as in the rest of Mixyun. No blur: the other lines only fade. |
+| **Simple** | Selawik Semibold | Plain letters, as in the rest of MixYun. No blur: the other lines only fade. |
 | **Bold** | Archivo SemiCondensed ExtraBold | Big, heavy, tight letters, like a poster. |
 | **Calm** | Roboto Flex Medium | Small, quiet letters, with a light fade and almost no blur, for a relaxed mood. |
 
-All six presets use fonts bundled with Mixyun. Choose [Custom](#lyrics-style) to set your own values.
+All six presets use fonts bundled with MixYun. Choose [Custom](#lyrics-style) to set your own values.
 
 ## Translate
 
@@ -174,9 +174,9 @@ Japanese lyrics can show in romaji, Japanese in Latin letters by the Hepburn sys
 
 For 今日はいい天気, the romaji is "kyō wa ii tenki".
 
-- **Made on your computer.** Mixyun reads the kanji with kagome, a Japanese morphological analyser, and its IPA dictionary. The lyrics aren't sent anywhere for it.
-- **The dictionary.** The first time you turn romaji on, Mixyun downloads the dictionary of the readings of kanji, 11.7 MB, from GitHub, and keeps it in its cache folder. Until it's there, or while it can't be downloaded, kana show in romaji and kanji as they are: Now Playing says "The readings of kanji are downloading: kanji show as they are until then.", or that they couldn't be downloaded, with try again.
-- **Memory.** While Japanese lyrics show in romaji, Mixyun uses some 90 MB more memory, which it gives back a few minutes after.
+- **Made on your computer.** MixYun reads the kanji with kagome, a Japanese morphological analyser, and its IPA dictionary. The lyrics aren't sent anywhere for it.
+- **The dictionary.** The first time you turn romaji on, MixYun downloads the dictionary of the readings of kanji, 11.7 MB, from GitHub, and keeps it in its cache folder. Until it's there, or while it can't be downloaded, kana show in romaji and kanji as they are: Now Playing says "The readings of kanji are downloading: kanji show as they are until then.", or that they couldn't be downloaded, with try again.
+- **Memory.** While Japanese lyrics show in romaji, MixYun uses some 90 MB more memory, which it gives back a few minutes after.
 - **It's remembered** for the next Japanese song.
 
 ## Other scripts in Latin letters
@@ -217,11 +217,11 @@ These are romanized on your computer, and nothing of them is sent, each by the o
 
 Arabic doesn't write its short vowels, which no rule can tell, so Arabic's romanization comes from Unison, which has Google romanize the lyrics with them. While Romanize is on, the lyrics of the track playing and its video ID go to Unison. Until its romanization comes, and when it can't, Arabic shows in Latin letters made on your computer, by ALA-LC's plain form.
 
-For lyrics in another script that Mixyun doesn't romanize itself, the Romanize switch shows once you turn on Translate and their translation from Unison comes with Latin letters.
+For lyrics in another script that MixYun doesn't romanize itself, the Romanize switch shows once you turn on Translate and their translation from Unison comes with Latin letters.
 
 ## Share lines
 
-Share lines, above the lyrics, saves lines you choose as an image card. Click Share lines, then click each line to choose it: it shows tinted, and a second click lets it go. Up to 12 lines fit a card. While you choose, a click on a line doesn't play the song from there. Save image saves a square card and Save for a story a tall one, as a PNG, where the system's dialog says. The card sets the lines large, with the song's cover, title and artist at its foot, in the colours of your theme, and ends with where the lyrics come from, as their licence asks. Mixyun's logo and name sit at its bottom right. Done stops choosing. What a line shows, in Latin letters or translated, is what the card holds: the line as the lyrics show it, with no line under it.
+Share lines, above the lyrics, saves lines you choose as an image card. Click Share lines, then click each line to choose it: it shows tinted, and a second click lets it go. Up to 12 lines fit a card. While you choose, a click on a line doesn't play the song from there. Save image saves a square card and Save for a story a tall one, as a PNG, where the system's dialog says. The card sets the lines large, with the song's cover, title and artist at its foot, in the colours of your theme, and ends with where the lyrics come from, as their licence asks. MixYun's logo and name sit at its bottom right. Done stops choosing. What a line shows, in Latin letters or translated, is what the card holds: the line as the lyrics show it, with no line under it.
 
 ## The notch player's line
 
@@ -229,4 +229,4 @@ On a MacBook with a notch, the [notch player's](desktop.md#the-player-around-the
 
 ## Credits
 
-Lyrics from [Better Lyrics](https://betterlyrics.org), whose service keeps lyrics timed word by word, and from [Unison](https://unison.betterlyrics.org), an open, crowdsourced database of lyrics, whose data is under the [Unison Community License](https://github.com/better-lyrics/unison/blob/main/LICENSE-DATA.md): Mixyun, an open-source project, may use it, and shows "Lyrics from Unison (https://unison.betterlyrics.org)" with its lyrics. As Unison asks, Now Playing ends Unison's lyrics with "lyrics from Unison · submitted by <name>": Unison links to the song's page there, and the name to the page of the person who submitted the lyrics. A lyrics card made from them names both too. Synced lyrics also come from [LRCLIB](https://lrclib.net), the open database of synced lyrics, and from the captions of the videos on YouTube. Romaji reads kanji with [kagome](https://github.com/ikawaha/kagome) and the IPA dictionary of [kagome-dict](https://github.com/ikawaha/kagome-dict), made from mecab-ipadic.
+Lyrics from [Better Lyrics](https://betterlyrics.org), whose service keeps lyrics timed word by word, and from [Unison](https://unison.betterlyrics.org), an open, crowdsourced database of lyrics, whose data is under the [Unison Community License](https://github.com/better-lyrics/unison/blob/main/LICENSE-DATA.md): MixYun, an open-source project, may use it, and shows "Lyrics from Unison (https://unison.betterlyrics.org)" with its lyrics. As Unison asks, Now Playing ends Unison's lyrics with "lyrics from Unison · submitted by <name>": Unison links to the song's page there, and the name to the page of the person who submitted the lyrics. A lyrics card made from them names both too. Synced lyrics also come from [LRCLIB](https://lrclib.net), the open database of synced lyrics, and from the captions of the videos on YouTube. Romaji reads kanji with [kagome](https://github.com/ikawaha/kagome) and the IPA dictionary of [kagome-dict](https://github.com/ikawaha/kagome-dict), made from mecab-ipadic.

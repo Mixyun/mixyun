@@ -10,17 +10,17 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"github.com/fzn0x/mixmusic/internal/media"
+	"github.com/mixyun/mixyun/internal/media"
 )
 
 // TestBilibiliPluginInIsolatedMock loads an externally provided Bilibili
-// plugin only when MIXMUSIC_BILIBILI_PLUGIN_DIR points at its folder, and
+// plugin only when MIXYUN_BILIBILI_PLUGIN_DIR points at its folder, and
 // replaces its public API with a local mock server. It never contacts
 // Bilibili or uses an account.
 func TestBilibiliPluginInIsolatedMock(t *testing.T) {
-	dir := os.Getenv("MIXMUSIC_BILIBILI_PLUGIN_DIR")
+	dir := os.Getenv("MIXYUN_BILIBILI_PLUGIN_DIR")
 	if dir == "" {
-		t.Skip("MIXMUSIC_BILIBILI_PLUGIN_DIR not set")
+		t.Skip("MIXYUN_BILIBILI_PLUGIN_DIR not set")
 	}
 	manifest, err := os.ReadFile(filepath.Join(dir, "plugin.json"))
 	if err != nil {

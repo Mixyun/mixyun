@@ -11,7 +11,7 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/fzn0x/mixmusic/internal/remote"
+	"github.com/mixyun/mixyun/internal/remote"
 )
 
 // Network is a network the computers of a test share.

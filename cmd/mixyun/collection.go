@@ -10,9 +10,9 @@ import (
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
-	"github.com/fzn0x/mixmusic/internal/media"
-	"github.com/fzn0x/mixmusic/internal/player"
-	"github.com/fzn0x/mixmusic/locales"
+	"github.com/mixyun/mixyun/internal/media"
+	"github.com/mixyun/mixyun/internal/player"
+	"github.com/mixyun/mixyun/locales"
 )
 
 // headProps are what the head of an album, a playlist or an artist shows.
@@ -832,7 +832,7 @@ func (s *shell) artistPage(id string) {
 			h.play = func() { s.playAll(a.TopTracks, false) }
 		}
 		s.artistPlay(&h, a)
-		// Signed out of the artist's service, they're followed in MixMusic.
+		// Signed out of the artist's service, they're followed in MixYun.
 		// An artist of the music on this computer has no releases to follow.
 		following := s.followsArtist(a)
 		if a.Source != media.SourceFile {

@@ -1,4 +1,4 @@
-// Package app wires MixMusic together: the services its windows call, the
+// Package app wires MixYun together: the services its windows call, the
 // player, and its place on the desktop: windows, the tray, media keys and
 // notifications.
 package app
@@ -18,34 +18,34 @@ import (
 
 	"github.com/egoist/mygo"
 
-	"github.com/fzn0x/mixmusic/internal/addons"
-	"github.com/fzn0x/mixmusic/internal/artwork"
-	"github.com/fzn0x/mixmusic/internal/audio"
-	"github.com/fzn0x/mixmusic/internal/cast"
-	"github.com/fzn0x/mixmusic/internal/clips"
-	"github.com/fzn0x/mixmusic/internal/diag"
-	"github.com/fzn0x/mixmusic/internal/downloads"
-	"github.com/fzn0x/mixmusic/internal/gitsync"
-	"github.com/fzn0x/mixmusic/internal/jellyfin"
-	"github.com/fzn0x/mixmusic/internal/library"
-	"github.com/fzn0x/mixmusic/internal/localfiles"
-	"github.com/fzn0x/mixmusic/internal/match"
-	"github.com/fzn0x/mixmusic/internal/media"
-	"github.com/fzn0x/mixmusic/internal/nowplaying"
-	"github.com/fzn0x/mixmusic/internal/online"
-	"github.com/fzn0x/mixmusic/internal/player"
-	"github.com/fzn0x/mixmusic/internal/pluginsources"
-	"github.com/fzn0x/mixmusic/internal/recommend"
-	"github.com/fzn0x/mixmusic/internal/romaji"
-	"github.com/fzn0x/mixmusic/internal/settings"
-	"github.com/fzn0x/mixmusic/internal/spotify"
-	"github.com/fzn0x/mixmusic/internal/store"
-	"github.com/fzn0x/mixmusic/internal/stream"
-	"github.com/fzn0x/mixmusic/internal/subsonic"
-	"github.com/fzn0x/mixmusic/internal/taskbar"
-	"github.com/fzn0x/mixmusic/internal/tools"
-	"github.com/fzn0x/mixmusic/internal/youtube"
-	"github.com/fzn0x/mixmusic/lyrics"
+	"github.com/mixyun/mixyun/internal/addons"
+	"github.com/mixyun/mixyun/internal/artwork"
+	"github.com/mixyun/mixyun/internal/audio"
+	"github.com/mixyun/mixyun/internal/cast"
+	"github.com/mixyun/mixyun/internal/clips"
+	"github.com/mixyun/mixyun/internal/diag"
+	"github.com/mixyun/mixyun/internal/downloads"
+	"github.com/mixyun/mixyun/internal/gitsync"
+	"github.com/mixyun/mixyun/internal/jellyfin"
+	"github.com/mixyun/mixyun/internal/library"
+	"github.com/mixyun/mixyun/internal/localfiles"
+	"github.com/mixyun/mixyun/internal/match"
+	"github.com/mixyun/mixyun/internal/media"
+	"github.com/mixyun/mixyun/internal/nowplaying"
+	"github.com/mixyun/mixyun/internal/online"
+	"github.com/mixyun/mixyun/internal/player"
+	"github.com/mixyun/mixyun/internal/pluginsources"
+	"github.com/mixyun/mixyun/internal/recommend"
+	"github.com/mixyun/mixyun/internal/romaji"
+	"github.com/mixyun/mixyun/internal/settings"
+	"github.com/mixyun/mixyun/internal/spotify"
+	"github.com/mixyun/mixyun/internal/store"
+	"github.com/mixyun/mixyun/internal/stream"
+	"github.com/mixyun/mixyun/internal/subsonic"
+	"github.com/mixyun/mixyun/internal/taskbar"
+	"github.com/mixyun/mixyun/internal/tools"
+	"github.com/mixyun/mixyun/internal/youtube"
+	"github.com/mixyun/mixyun/lyrics"
 )
 
 // artworkLimit bounds the artwork kept on disk, in bytes.
@@ -69,7 +69,7 @@ type Options struct {
 	// of the system, from the first scan on, not only once the app started:
 	// tests set it.
 	WatchMusic localfiles.WatchFolder
-	// Builtin holds the add-ons MixMusic ships with.
+	// Builtin holds the add-ons MixYun ships with.
 	Builtin fs.FS
 	// TrayIcon is the PNG of the tray icon.
 	TrayIcon []byte
@@ -156,7 +156,7 @@ type Options struct {
 	OverlayListen OverlayListen
 }
 
-// App is MixMusic.
+// App is MixYun.
 type App struct {
 	opts Options
 	// lastCrash is the crash report of the run before, until the user
@@ -167,7 +167,7 @@ type App struct {
 	// and the temporary audio handles prepared for them.
 	pluginSourcesOnce sync.Once
 	pluginSources     *pluginsources.Registry
-	// memory records how MixMusic uses its memory while the user asks, in
+	// memory records how MixYun uses its memory while the user asks, in
 	// the logs folder (memory.go): made at its first use.
 	memory      *diag.MemoryRecorder
 	memoryOnce  sync.Once
@@ -283,7 +283,7 @@ type App struct {
 	// watchtime reports the listening to YouTube Music's episodes to the
 	// history there.
 	watchtime watchtime
-	// native is MixMusic's own audio engine, made at its first use.
+	// native is MixYun's own audio engine, made at its first use.
 	native     *audio.Engine
 	nativeOnce sync.Once
 	// controls shows the engine's track in the system's media controls.
@@ -295,7 +295,7 @@ type App struct {
 	// listen hears what the player plays outside the engine, with the
 	// player.
 	listen atomic.Pointer[listener]
-	// here is MixMusic's own Spotify device, which the player plays
+	// here is MixYun's own Spotify device, which the player plays
 	// Spotify tracks on where it can.
 	here spotifyHere
 	// cast is the cast devices found, and the one the player plays on.
@@ -319,7 +319,7 @@ type App struct {
 	onNavigate *func(target string)
 	// updates keeps the user's choices of updates.
 	updates *store.File[updatePrefs]
-	// checkUpdates has MixMusic look for a new version at once.
+	// checkUpdates has MixYun look for a new version at once.
 	checkUpdates chan struct{}
 	// readingProfiles is set while the accounts' profiles are read in the
 	// background.
@@ -329,7 +329,7 @@ type App struct {
 	youtubeChecking atomic.Bool
 	// updating is held while an update installs.
 	updating sync.Mutex
-	// quitting is set once MixMusic starts to quit: its windows close then,
+	// quitting is set once MixYun starts to quit: its windows close then,
 	// even with close to the tray on.
 	quitting atomic.Bool
 	// trayHide hides the main window in the tray, out of full screen first
@@ -372,7 +372,7 @@ type App struct {
 	// flushers run on suspend and quit. quitHooks run only at shutdown.
 	flushers  []*func()
 	quitHooks []func()
-	// stopWatch stops the watch of settings.json, as MixMusic quits.
+	// stopWatch stops the watch of settings.json, as MixYun quits.
 	stopWatch context.CancelFunc
 
 	// fileMu guards file, what the windows are told of settings.json;
@@ -388,7 +388,7 @@ func New(opts Options) (*App, error) {
 	a.here.a = a
 	a.global.repeats = runtime.GOOS == "linux"
 	if err := applyPendingBackup(opts.DataDir); err != nil {
-		log.Printf("mixmusic: the imported backup wasn't put in place, and the data stays as it was: %v", err)
+		log.Printf("mixyun: the imported backup wasn't put in place, and the data stays as it was: %v", err)
 	}
 	// What the other computers pushed comes in before anything opens it.
 	if err := a.openSync(); err != nil {
@@ -402,7 +402,7 @@ func New(opts Options) (*App, error) {
 		return nil, fmt.Errorf("opening settings: %w", err)
 	}
 	if err := a.settings.Aside(); err != nil {
-		log.Printf("mixmusic: settings.json didn't read (%v): kept it as settings.json.broken, and started with the settings of a new install", err)
+		log.Printf("mixyun: settings.json didn't read (%v): kept it as settings.json.broken, and started with the settings of a new install", err)
 	}
 	if a.library, err = library.Open(filepath.Join(opts.DataDir, "library.json")); err != nil {
 		return nil, fmt.Errorf("opening the library: %w", err)
@@ -463,7 +463,7 @@ func New(opts Options) (*App, error) {
 	a.tokens = tokenStore{a.secretStore(opts.DataDir, tokenSecret, "spotify-token.json", "spotify-token.dpapi")}
 	a.spotify.OnToken = func(t spotify.Token) {
 		if err := a.tokens.Save(t); err != nil {
-			log.Printf("mixmusic: keeping the Spotify token: %v", err)
+			log.Printf("mixyun: keeping the Spotify token: %v", err)
 		}
 	}
 	if t, err := a.tokens.Load(); err == nil {
@@ -481,14 +481,14 @@ func New(opts Options) (*App, error) {
 	a.resolver = stream.NewResolver(a.tools, filepath.Join(opts.CacheDir, "yt-dlp"))
 	a.resolver.Told = a.surroundTold
 	a.resolver.Session = a.audioAsAccountSession
-	// MIXMUSIC_YTDLP_ONLY has yt-dlp find every stream, as before MixMusic
+	// MIXYUN_YTDLP_ONLY has yt-dlp find every stream, as before MixYun
 	// asked YouTube's player API: to time one against the other, or to
 	// tell which fails. The API still tells how loud tracks are.
 	direct := stream.NewDirect()
-	if os.Getenv("MIXMUSIC_YTDLP_ONLY") == "" {
+	if os.Getenv("MIXYUN_YTDLP_ONLY") == "" {
 		a.resolver.Direct = direct
 	} else {
-		log.Print("mixmusic: yt-dlp alone finds the streams (MIXMUSIC_YTDLP_ONLY)")
+		log.Print("mixyun: yt-dlp alone finds the streams (MIXYUN_YTDLP_ONLY)")
 	}
 	a.loudness = newLoudnessBook(direct.Loudness, loudness)
 	a.cache = stream.NewCache(filepath.Join(opts.CacheDir, "audio"), 0)
@@ -585,7 +585,7 @@ func (a *App) apply(s settings.Settings) {
 	a.retitle()
 }
 
-// Bind registers what the page of MixMusic's own Spotify device calls, and
+// Bind registers what the page of MixYun's own Spotify device calls, and
 // the stream scheme, at which the page of the picture of music videos
 // fetches it. It must run before mygo.App.Run.
 func (a *App) Bind() {
@@ -594,7 +594,7 @@ func (a *App) Bind() {
 }
 
 // needWebView tells why what, which takes a window showing a web page,
-// can't be done, or nil when it can: MixMusic's own windows need no
+// can't be done, or nil when it can: MixYun's own windows need no
 // webview, so it runs on systems without one, where opening such a window
 // would panic.
 func needWebView(what string) error {

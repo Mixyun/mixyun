@@ -6,9 +6,9 @@ import (
 	"errors"
 	"time"
 
-	"github.com/fzn0x/mixmusic/internal/core/control"
-	"github.com/fzn0x/mixmusic/internal/mcp"
-	"github.com/fzn0x/mixmusic/internal/media"
+	"github.com/mixyun/mixyun/internal/core/control"
+	"github.com/mixyun/mixyun/internal/mcp"
+	"github.com/mixyun/mixyun/internal/media"
 )
 
 type assistantSource struct {

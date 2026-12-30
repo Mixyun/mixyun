@@ -9,8 +9,8 @@ import (
 )
 
 // TestPlaceComesBack keeps the page the main window shows, and how far it
-// scrolled, as MixMusic goes to the background, and the window of the next
-// start, after the system ended MixMusic there, shows that page (#886).
+// scrolled, as MixYun goes to the background, and the window of the next
+// start, after the system ended MixYun there, shows that page (#886).
 // The page scrolls as far once it loaded as far: a playlist that loads a
 // few tracks first waits for the rest.
 func TestPlaceComesBack(t *testing.T) {

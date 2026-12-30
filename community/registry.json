@@ -1,12 +1,12 @@
 {
   "version": 1,
-  "baseUrl": "https://raw.githubusercontent.com/Mixyun/plugins/main/web/",
+  "baseUrl": "https://raw.githubusercontent.com/mixyun/plugins/main/web/",
   "themes": [
     {
       "id": "neon-nights",
       "name": "Neon Nights",
       "version": "1.0.0",
-      "author": "MixMusic community",
+      "author": "MixYun community",
       "description": "Electric magenta and violet tiles on deep indigo, with an optional neon edge on what is live.",
       "path": "themes/neon-nights",
       "files": [
@@ -38,7 +38,7 @@
       "id": "paper-mint",
       "name": "Paper Mint",
       "version": "1.0.0",
-      "author": "MixMusic community",
+      "author": "MixYun community",
       "description": "A quiet light theme: graphite ink, mint and coral tiles, rounded corners.",
       "path": "themes/paper-mint",
       "files": [
@@ -71,7 +71,7 @@
       "id": "sleep-timer",
       "name": "Sleep Timer",
       "version": "1.0.0",
-      "author": "MixMusic community",
+      "author": "MixYun community",
       "description": "Fades the music out and pauses it after a while, or at the end of the track.",
       "path": "plugins/sleep-timer",
       "files": [
@@ -87,7 +87,7 @@
       "id": "spectrum",
       "name": "Spectrum",
       "version": "1.0.0",
-      "author": "MixMusic community",
+      "author": "MixYun community",
       "description": "A radial spectrum of what plays, drawn in the accent colour on the now playing page.",
       "path": "plugins/spectrum",
       "files": [

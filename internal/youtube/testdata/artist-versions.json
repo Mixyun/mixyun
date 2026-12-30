@@ -1,5 +1,5 @@
 {
- "_fixture": "Written by hand from the shapes of YouTube Music's recorded answers (artist.json, and related.json's album cards with the explicit badge), with made-up names, not recorded: an artist page whose albums come explicit and clean, with a deluxe edition, two self-titled albums of different years, and a single named as an album. MIXMUSIC_LIVE=1 MIXMUSIC_YT_RECORD=dir go test ./internal/youtube -run TestLiveAlbumVersions -v records the page of an artist known for explicit and clean versions as artist-versions.json.",
+ "_fixture": "Written by hand from the shapes of YouTube Music's recorded answers (artist.json, and related.json's album cards with the explicit badge), with made-up names, not recorded: an artist page whose albums come explicit and clean, with a deluxe edition, two self-titled albums of different years, and a single named as an album. MIXYUN_LIVE=1 MIXYUN_YT_RECORD=dir go test ./internal/youtube -run TestLiveAlbumVersions -v records the page of an artist known for explicit and clean versions as artist-versions.json.",
  "header": {
   "musicImmersiveHeaderRenderer": {
    "title": {

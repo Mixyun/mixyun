@@ -7,7 +7,7 @@
 //     read (hreflang), its canonical address and Open Graph locale, and
 //     the language menus;
 //   - the sitemap, with those pages and their alternates;
-//   - llms.txt and llms-full.txt, for AI agents: what Mixyun is, and its
+//   - llms.txt and llms-full.txt, for AI agents: what MixYun is, and its
 //     docs.
 //
 // A piece of the page without a translation shows in English, and the

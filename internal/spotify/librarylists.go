@@ -7,11 +7,11 @@ import (
 	"strconv"
 	"sync"
 
-	"github.com/fzn0x/mixmusic/internal/media"
+	"github.com/mixyun/mixyun/internal/media"
 )
 
 // maxListOffset is the largest offset of a page that Spotify's lists of
-// the library take, 100,000 in its reference: MixMusic reads none past
+// the library take, 100,000 in its reference: MixYun reads none past
 // it. Tests lower it.
 var maxListOffset = 100_000
 

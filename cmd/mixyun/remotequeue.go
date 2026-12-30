@@ -11,10 +11,10 @@ import (
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
-	"github.com/fzn0x/mixmusic/internal/app"
-	"github.com/fzn0x/mixmusic/internal/media"
-	"github.com/fzn0x/mixmusic/internal/remote"
-	"github.com/fzn0x/mixmusic/locales"
+	"github.com/mixyun/mixyun/internal/app"
+	"github.com/mixyun/mixyun/internal/media"
+	"github.com/mixyun/mixyun/internal/remote"
+	"github.com/mixyun/mixyun/locales"
 )
 
 // remoteDrag is an entry of another computer's queue dragged, by its name
@@ -25,7 +25,7 @@ type remoteDrag struct{ entry string }
 // id: a click on one's cover, or a double click on it, plays it there; its
 // cross, or its menu, takes it out; dragging it onto another moves it to
 // that one's place; and Clear empties the queue there. Those of a
-// computer whose MixMusic is older only show.
+// computer whose MixYun is older only show.
 func (s *shell) remoteQueue(id string, v app.RemoteView) {
 	k := &s.lk
 	name := v.Computer.Name
@@ -138,7 +138,7 @@ func (s *shell) remoteQueueRow(id, name string, t remote.Track) {
 }
 
 // remoteOlder tells what the computer of v can't do from here, as its
-// MixMusic is older.
+// MixYun is older.
 func (s *shell) remoteOlder(v app.RemoteView) {
 	if v.CanQueue && v.CanHandOver {
 		return

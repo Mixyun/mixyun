@@ -9,11 +9,11 @@ import (
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
-	"github.com/fzn0x/mixmusic/internal/tools"
-	"github.com/fzn0x/mixmusic/locales"
+	"github.com/mixyun/mixyun/internal/tools"
+	"github.com/mixyun/mixyun/locales"
 )
 
-// toolStatus is what MixMusic knows of yt-dlp and the JavaScript runtime,
+// toolStatus is what MixYun knows of yt-dlp and the JavaScript runtime,
 // kept until an install changes it.
 func (s *shell) toolStatus() *loaded[tools.Status] {
 	return fetch(s, "tools", func(ctx context.Context) (tools.Status, error) { return s.svc.System.Tools(ctx), nil })
@@ -92,7 +92,7 @@ func (s *shell) toolProblems() {
 
 func init() { addSettings("storage", 40, (*shell).toolSettings) }
 
-// toolSettings show the tools MixMusic runs, and install yt-dlp. Phones
+// toolSettings show the tools MixYun runs, and install yt-dlp. Phones
 // have none of them: YouTube's player API alone finds the streams there
 // (#887).
 func (s *shell) toolSettings() {

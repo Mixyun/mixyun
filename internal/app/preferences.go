@@ -5,8 +5,8 @@ import (
 
 	"github.com/egoist/mygo"
 
-	"github.com/fzn0x/mixmusic/internal/settings"
-	"github.com/fzn0x/mixmusic/internal/store"
+	"github.com/mixyun/mixyun/internal/settings"
+	"github.com/mixyun/mixyun/internal/store"
 )
 
 // Preferences reads and changes the user's settings.
@@ -105,13 +105,13 @@ func (p *Preferences) Reset() (settings.Settings, error) {
 	return p.Get(), nil
 }
 
-// FirstRun reports whether there was no settings.json as MixMusic started:
+// FirstRun reports whether there was no settings.json as MixYun started:
 // a new install, which the guide of the first launch welcomes.
 func (p *Preferences) FirstRun() bool { return p.a.firstRun }
 
-// OpenAtLogin reports whether MixMusic starts when the user logs in.
+// OpenAtLogin reports whether MixYun starts when the user logs in.
 func (p *Preferences) OpenAtLogin() bool { return mygo.App.OpenAtLogin() }
 
-// SetOpenAtLogin makes MixMusic start when the user logs in, or not. In a
+// SetOpenAtLogin makes MixYun start when the user logs in, or not. In a
 // Flatpak, it waits for the desktop's answer, which may be the user's.
 func (p *Preferences) SetOpenAtLogin(open bool) error { return setLogin(open) }

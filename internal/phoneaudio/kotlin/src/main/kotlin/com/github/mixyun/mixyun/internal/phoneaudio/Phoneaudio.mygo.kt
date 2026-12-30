@@ -6,7 +6,7 @@
 
 @file:Suppress("unused", "UNUSED_PARAMETER", "UNUSED_VARIABLE", "RedundantVisibilityModifier", "FunctionName", "ClassName", "LocalVariableName")
 
-package com.github.fzn0x.mixmusic.internal.phoneaudio
+package com.github.mixyun.mixyun.internal.phoneaudio
 
 import dev.mygo.GoFunc
 import dev.mygo.NativeBuffer
@@ -45,7 +45,7 @@ interface Output : AutoCloseable {
 }
 
 /**
- * Session is the phone's media session, for MixMusic's own audio engine,
+ * Session is the phone's media session, for MixYun's own audio engine,
  * which plays through Output: the system shows what plays in its media
  * controls, and passes on what they ask. On Android it keeps a service of
  * media playback in the foreground while music plays, with its

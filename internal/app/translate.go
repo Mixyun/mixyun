@@ -18,8 +18,8 @@ import (
 
 	"github.com/egoist/mygo"
 
-	"github.com/fzn0x/mixmusic/internal/media"
-	"github.com/fzn0x/mixmusic/lyrics"
+	"github.com/mixyun/mixyun/internal/media"
+	"github.com/mixyun/mixyun/lyrics"
 )
 
 const (
@@ -248,11 +248,11 @@ func (c *Catalog) TranslateLyrics(ctx context.Context, track media.Track, l lyri
 		c.a.translations.answered(err)
 	}
 	if err != nil {
-		log.Printf("mixmusic: the translation of the lyrics of %s: %v", track.ID, err)
+		log.Printf("mixyun: the translation of the lyrics of %s: %v", track.ID, err)
 		return lyrics.Translation{}, translationError{err}
 	}
 	if err := c.a.translations.put(key, tr); err != nil {
-		log.Printf("mixmusic: keeping the translation of the lyrics of %s: %v", track.ID, err)
+		log.Printf("mixyun: keeping the translation of the lyrics of %s: %v", track.ID, err)
 	}
 	return tr, nil
 }
@@ -270,7 +270,7 @@ func (e translationError) Unwrap() error { return e.err }
 
 // Language returns the language the user reads, which lyrics translate to
 // unless they chose another: the system's first preferred language, as a
-// code to translate into, as "en" or "zh-Hant"; English before MixMusic
+// code to translate into, as "en" or "zh-Hant"; English before MixYun
 // runs.
 func (s *System) Language() string {
 	if !mygo.App.IsReady() {

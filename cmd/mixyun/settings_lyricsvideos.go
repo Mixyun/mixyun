@@ -6,7 +6,7 @@ package main
 // lyricsvideo.go), and show in place as they're timed.
 
 import (
-	"github.com/fzn0x/mixmusic/locales"
+	"github.com/mixyun/mixyun/locales"
 )
 
 func init() { addSettings(lyricsRows, 25, (*shell).timeVideosRow) }

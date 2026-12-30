@@ -31,7 +31,7 @@ func TestPrefix(t *testing.T) {
 	}
 }
 
-// TestSegmentsAsksByPrefix asks for the kinds MixMusic skips and the
+// TestSegmentsAsksByPrefix asks for the kinds MixYun skips and the
 // highlight, by the prefix of the video's hash, and keeps the parts of the
 // video asked for alone, in order.
 func TestSegmentsAsksByPrefix(t *testing.T) {

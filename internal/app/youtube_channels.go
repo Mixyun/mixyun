@@ -6,18 +6,18 @@ import (
 	"fmt"
 	"log"
 
-	"github.com/fzn0x/mixmusic/internal/settings"
-	"github.com/fzn0x/mixmusic/internal/youtube"
+	"github.com/mixyun/mixyun/internal/settings"
+	"github.com/mixyun/mixyun/internal/youtube"
 )
 
 // errUnswitchable refuses a brand channel the list of the session's
 // channels tells no page ID of.
-var errUnswitchable = errors.New("YouTube doesn't let Mixyun switch to this channel")
+var errUnswitchable = errors.New("YouTube doesn't let MixYun switch to this channel")
 
 // YouTubeChannels returns the channels the YouTube session can use YouTube
 // Music as: each Google account it is signed in to, and the brand channels
-// they manage. Current marks the one MixMusic uses; none is current when
-// that one is no longer of the session. A channel MixMusic can't switch to
+// they manage. Current marks the one MixYun uses; none is current when
+// that one is no longer of the session. A channel MixYun can't switch to
 // is never current.
 func (s *Accounts) YouTubeChannels(ctx context.Context) ([]youtube.AccountChannel, error) {
 	channels, err := s.a.youtube.Channels(ctx)
@@ -31,14 +31,14 @@ func (s *Accounts) YouTubeChannels(ctx context.Context) ([]youtube.AccountChanne
 	return channels, nil
 }
 
-// SetYouTubeChannel makes MixMusic use YouTube Music as ch, one of
+// SetYouTubeChannel makes MixYun use YouTube Music as ch, one of
 // YouTubeChannels: a Google account of the session, by its index
 // (AuthUser), and a brand channel of it, by its page ID, or the account
 // itself without one. The home, library and likes are theirs. The account
 // stays beside the session's cookies, the channel in the settings.
 //
 // Switched to a brand channel, YouTube Music may still answer as the
-// Google account itself, as the account list names it: MixMusic then goes
+// Google account itself, as the account list names it: MixYun then goes
 // back to the account and channel it used before, and says so. Any other
 // answer, or none, keeps the switch.
 func (s *Accounts) SetYouTubeChannel(ctx context.Context, ch youtube.AccountChannel) (AccountsStatus, error) {
@@ -67,12 +67,12 @@ func (s *Accounts) SetYouTubeChannel(ctx context.Context, ch youtube.AccountChan
 	case me == nil || ch.Name == "" || ch.Is(*me):
 	case itself != nil && itself.Is(*me):
 		if err := s.a.useYouTubeAccount(wasUser, wasPage); err != nil {
-			log.Printf("mixmusic: going back to the YouTube Music account used before: %v", err)
+			log.Printf("mixyun: going back to the YouTube Music account used before: %v", err)
 		}
 		notify()
-		return AccountsStatus{}, fmt.Errorf("YouTube Music answered as the account %s, not as its channel %s: Mixyun goes on as before", me.Name, ch.Name)
+		return AccountsStatus{}, fmt.Errorf("YouTube Music answered as the account %s, not as its channel %s: MixYun goes on as before", me.Name, ch.Name)
 	default:
-		log.Print("mixmusic: YouTube Music answers with another name than the account list gives the channel chosen")
+		log.Print("mixyun: YouTube Music answers with another name than the account list gives the channel chosen")
 	}
 	notify()
 	return status, nil

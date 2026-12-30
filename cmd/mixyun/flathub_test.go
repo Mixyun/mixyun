@@ -4,8 +4,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/fzn0x/mixmusic/internal/app"
-	"github.com/fzn0x/mixmusic/internal/tools"
+	"github.com/mixyun/mixyun/internal/app"
+	"github.com/mixyun/mixyun/internal/tools"
 )
 
 // Flathub's build updates through the software center: About names it, and
@@ -33,7 +33,7 @@ func TestFlathubUpdates(t *testing.T) {
 	}
 }
 
-// The yt-dlp of Flathub's build updates with MixMusic: Settings says so,
+// The yt-dlp of Flathub's build updates with MixYun: Settings says so,
 // and offers no download of another.
 func TestBundledYTDLPRow(t *testing.T) {
 	s := newTestShell(t)
@@ -41,10 +41,10 @@ func TestBundledYTDLPRow(t *testing.T) {
 	s.loads["tools"] = &loaded[tools.Status]{done: true, value: tools.Status{YTDLP: y}}
 	tt := testerOf(t, s, 1280, 2400)
 	show(s, tt, "/settings/storage")
-	if want := "yt-dlp 2026.10.26 at /app/bin/yt-dlp, which comes with Mixyun and updates with it"; !tt.HasText(want) {
+	if want := "yt-dlp 2026.10.26 at /app/bin/yt-dlp, which comes with MixYun and updates with it"; !tt.HasText(want) {
 		t.Errorf("Settings doesn't say %q: %q", want, tt.Texts())
 	}
-	for _, label := range []string{"install yt-dlp", "update yt-dlp", "use MixMusic's yt-dlp"} {
+	for _, label := range []string{"install yt-dlp", "update yt-dlp", "use MixYun's yt-dlp"} {
 		if tt.HasText(label) {
 			t.Errorf("Settings offers %q for the bundled yt-dlp", label)
 		}

@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/fzn0x/mixmusic/internal/app"
+	"github.com/mixyun/mixyun/internal/app"
 )
 
 // showAccounts shows Settings › Accounts with the accounts' state st.
@@ -84,8 +84,8 @@ func TestListenBrainzTexts(t *testing.T) {
 		name, got, want string
 	}{
 		{"other user", listenbrainzOtherText(two), "2 listens were heard as ann and not sent yet. Send them to bo's listens, or drop them."},
-		{"disconnect, two", listenbrainzDisconnectText(two), "Mixyun forgets your token; your listens stay on ListenBrainz. 2 listens not sent yet will be dropped."},
-		{"disconnect, own server", listenbrainzDisconnectText(mine), "Mixyun forgets your token; your listens stay on music.example.com."},
+		{"disconnect, two", listenbrainzDisconnectText(two), "MixYun forgets your token; your listens stay on ListenBrainz. 2 listens not sent yet will be dropped."},
+		{"disconnect, own server", listenbrainzDisconnectText(mine), "MixYun forgets your token; your listens stay on music.example.com."},
 		{"expired, own server", listenbrainzExpiredText(mine), "Paste a new user token to go on scrobbling."},
 		{"one waiting", waitingText(1, "listen", "ListenBrainz"), "1 listen waits to be sent, and will go once ListenBrainz answers."},
 	} {

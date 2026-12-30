@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fzn0x/mixmusic/internal/cast/casttest"
+	"github.com/mixyun/mixyun/internal/cast/casttest"
 )
 
 func init() {

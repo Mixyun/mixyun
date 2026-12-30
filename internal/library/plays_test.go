@@ -4,7 +4,7 @@ import (
 	"maps"
 	"testing"
 
-	"github.com/fzn0x/mixmusic/internal/media"
+	"github.com/mixyun/mixyun/internal/media"
 )
 
 func TestPlayCounts(t *testing.T) {

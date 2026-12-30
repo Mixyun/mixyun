@@ -1,4 +1,4 @@
-// Package sharecard draws the image cards MixMusic shares: a cover, a few
+// Package sharecard draws the image cards MixYun shares: a cover, a few
 // lines of text and the theme's colours, on a canvas of a size of its own.
 // It draws offscreen, with image/draw and the fonts it is given, so it
 // needs no window and no system fonts, and renders the same everywhere.

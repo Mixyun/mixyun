@@ -11,10 +11,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fzn0x/mixmusic/internal/media"
-	"github.com/fzn0x/mixmusic/internal/settings"
-	"github.com/fzn0x/mixmusic/internal/spotify"
-	"github.com/fzn0x/mixmusic/internal/store"
+	"github.com/mixyun/mixyun/internal/media"
+	"github.com/mixyun/mixyun/internal/settings"
+	"github.com/mixyun/mixyun/internal/spotify"
+	"github.com/mixyun/mixyun/internal/store"
 )
 
 // testPlayer returns a player whose Spotify client calls api, with the
@@ -63,7 +63,7 @@ func TestPlayHereAhead(t *testing.T) {
 		w.WriteHeader(http.StatusNoContent)
 	}), settings.Default())
 	sp := func(id string) media.Track { return media.Track{ID: "sp:" + id, Source: media.SourceSpotify} }
-	err := p.PlayHere(context.Background(), "mixmusic", sp("t1"), 1500, sp("t2"), sp("t3"),
+	err := p.PlayHere(context.Background(), "mixyun", sp("t1"), 1500, sp("t2"), sp("t3"),
 		media.Track{ID: "yt:v1", Source: media.SourceYouTube}, sp("t4"))
 	want := []string{"spotify:track:t1", "spotify:track:t2", "spotify:track:t3"}
 	if err != nil || !slices.Equal(body.URIs, want) || body.PositionMs != 1500 {
@@ -104,7 +104,7 @@ func TestPlayHereWaitsForTheDevice(t *testing.T) {
 	t.Cleanup(func() { playHereRetry = time.Second })
 	var calls atomic.Int32
 	p := testPlayer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != "/me/player/play" || r.URL.Query().Get("device_id") != "mixmusic" {
+		if r.URL.Path != "/me/player/play" || r.URL.Query().Get("device_id") != "mixyun" {
 			t.Errorf("asked %s %s", r.Method, r.URL)
 		}
 		// Spotify does not know a device that just connected, for a moment.
@@ -116,17 +116,17 @@ func TestPlayHereWaitsForTheDevice(t *testing.T) {
 		w.WriteHeader(http.StatusNoContent)
 	}), settings.Default())
 	track := media.Track{ID: "sp:t1", Source: media.SourceSpotify}
-	if err := p.PlayHere(context.Background(), "mixmusic", track, 0); err != nil || calls.Load() != 3 {
+	if err := p.PlayHere(context.Background(), "mixyun", track, 0); err != nil || calls.Load() != 3 {
 		t.Errorf("PlayHere = %v after %d calls, want nil after 3", err, calls.Load())
 	}
 
 	// It gives up on a device Spotify never knows.
 	calls.Store(-100)
-	if err := p.PlayHere(context.Background(), "mixmusic", track, 0); err == nil || calls.Load() != -95 {
+	if err := p.PlayHere(context.Background(), "mixyun", track, 0); err == nil || calls.Load() != -95 {
 		t.Errorf("PlayHere = %v after %d calls, want an error after 5", err, calls.Load()+100)
 	}
 	// And plays only Spotify tracks.
-	if err := p.PlayHere(context.Background(), "mixmusic", media.Track{ID: "yt:v1", Source: media.SourceYouTube}, 0); err == nil {
+	if err := p.PlayHere(context.Background(), "mixyun", media.Track{ID: "yt:v1", Source: media.SourceYouTube}, 0); err == nil {
 		t.Error("PlayHere played a YouTube track")
 	}
 }

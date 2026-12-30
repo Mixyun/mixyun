@@ -6,22 +6,22 @@ import (
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
-	"github.com/fzn0x/mixmusic/internal/app"
-	"github.com/fzn0x/mixmusic/locales"
+	"github.com/mixyun/mixyun/internal/app"
+	"github.com/mixyun/mixyun/locales"
 )
 
-// The groups of Settings › About: this copy of MixMusic and its licenses
+// The groups of Settings › About: this copy of MixYun and its licenses
 // here, the updates in desktop.go.
 
-func init() { addSettings("about", 10, (*shell).mixmusicSettings) }
+func init() { addSettings("about", 10, (*shell).mixyunSettings) }
 
-// mixmusicSettings tell of this copy of MixMusic, and of a newer one.
-func (s *shell) mixmusicSettings() {
+// mixyunSettings tell of this copy of MixYun, and of a newer one.
+func (s *shell) mixyunSettings() {
 	k := &s.lk
 	info := s.svc.System.Info()
 	u := s.svc.System.Updates()
-	s.group("Mixyun", func() {
-		version := "Mixyun " + info.Version + " · " + info.Platform + " " + info.Arch
+	s.group("MixYun", func() {
+		version := "MixYun " + info.Version + " · " + info.Platform + " " + info.Arch
 		if build, ok := buildName(u.Kind); ok {
 			version += " · " + build
 		}
@@ -29,12 +29,12 @@ func (s *shell) mixmusicSettings() {
 		s.releaseRow(u)
 		// Its links go under it, as they are many.
 		about := locales.AboutDescription(info.DataDir)
-		s.found("Mixyun", about+" source code, original project, upstream, contribute, report a problem, a bug, open logs folder", func() {
+		s.found("MixYun", about+" source code, original project, upstream, contribute, report a problem, a bug, open logs folder", func() {
 			ui.Column().Style(style.Gap(4), style.Padding(14, 0)).Children(func() {
 				ui.Text(about).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted)).Hidden(s.helpHidden)
 				ui.Row().Style(style.Gap(8), style.Wrap(true)).Children(func() {
-					// Mixyun's, and MixMusic, which it comes from and credits.
-					const repo, upstream = "https://github.com/Mixyun/mixyun", "https://github.com/fzn0x/mixmusic"
+					// MixYun's, and MixYun, which it comes from and credits.
+					const repo, upstream = "https://github.com/mixyun/mixyun", "https://github.com/mixyun/mixyun"
 					s.button("source", locales.AboutSourceCode(), false).OnClick(func() {
 						go s.svc.System.OpenExternal(repo)
 					})
@@ -62,7 +62,7 @@ func (s *shell) mixmusicSettings() {
 
 func init() { addSettings("about", 30, (*shell).licenseSettings) }
 
-// licenseSettings show the licenses of what MixMusic is made of: on a
+// licenseSettings show the licenses of what MixYun is made of: on a
 // phone, under a row that unfolds them, unless the search looks in them.
 func (s *shell) licenseSettings() {
 	k := &s.lk
@@ -143,7 +143,7 @@ var noticeNames = map[string]func() string{
 	"jfreymuth/vorbis, which decodes the Vorbis files on this computer":                          locales.AboutNoticeVorbis,
 	"Chromium's Web Audio, which shapes the sound":                                               locales.AboutNoticeWebAudio,
 	"Material Color Utilities, which make the Material themes' colours":                          locales.AboutNoticeMaterialColor,
-	"SponsorBlock's data, the parts of videos Mixyun skips":                                      locales.AboutNoticeSponsorBlock,
+	"SponsorBlock's data, the parts of videos MixYun skips":                                      locales.AboutNoticeSponsorBlock,
 	"Unihan, whose readings of Chinese characters write Chinese lyrics in pinyin":                locales.AboutNoticeUnihan,
 	"pinyin-data and phrase-pinyin-data, the readings of Chinese characters and words in pinyin": locales.AboutNoticePinyin,
 	"kagome, which reads the kanji of Japanese lyrics for their romaji":                          locales.AboutNoticeKagome,

@@ -1,5 +1,5 @@
 // Package catalog provides MyGo-free multi-service search and suggestion
-// merging shared between Mixyun's desktop app and mixyun-tui.
+// merging shared between MixYun's desktop app and mixyun-tui.
 package catalog
 
 import (
@@ -8,8 +8,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/fzn0x/mixmusic/internal/media"
-	"github.com/fzn0x/mixmusic/internal/settings"
+	"github.com/mixyun/mixyun/internal/media"
+	"github.com/mixyun/mixyun/internal/settings"
 )
 
 // SearchResponse holds search results across every queried service.

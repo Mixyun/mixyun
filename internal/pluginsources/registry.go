@@ -21,8 +21,8 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/fzn0x/mixmusic/internal/media"
-	"github.com/fzn0x/mixmusic/lyrics"
+	"github.com/mixyun/mixyun/internal/media"
+	"github.com/mixyun/mixyun/lyrics"
 )
 
 const (
@@ -1282,7 +1282,7 @@ func validateAudioMime(raw string) (string, error) {
 	}
 	base = strings.ToLower(base)
 	if !audioMimeTypes[base] {
-		return "", fmt.Errorf("MIME type %q is not an audio type Mixyun plays", base)
+		return "", fmt.Errorf("MIME type %q is not an audio type MixYun plays", base)
 	}
 	return base, nil
 }

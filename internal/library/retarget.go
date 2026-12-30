@@ -10,7 +10,7 @@ import (
 	"slices"
 	"time"
 
-	"github.com/fzn0x/mixmusic/internal/media"
+	"github.com/mixyun/mixyun/internal/media"
 )
 
 // Retarget gives what the library keeps of the tracks of the IDs of to

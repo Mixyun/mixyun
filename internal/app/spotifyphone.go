@@ -1,10 +1,10 @@
 package app
 
 // Signing in to Spotify on a phone (#899): the system's browser would take
-// the user out of MixMusic, which the phone may suspend meanwhile, and its
-// way back, Spotify's redirect to MixMusic's loopback address, would land
+// the user out of MixYun, which the phone may suspend meanwhile, and its
+// way back, Spotify's redirect to MixYun's loopback address, would land
 // in the browser. So a phone opens Spotify's sign-in page in a window of
-// MixMusic's own, which catches the redirect as it starts and hands it to
+// MixYun's own, which catches the redirect as it starts and hands it to
 // the listener of spotify.Auth.Login: the window never loads that page,
 // whose plain HTTP a phone's web view may refuse.
 
@@ -18,12 +18,12 @@ import (
 
 	"github.com/egoist/mygo"
 
-	"github.com/fzn0x/mixmusic/internal/spotify"
-	"github.com/fzn0x/mixmusic/locales"
+	"github.com/mixyun/mixyun/internal/spotify"
+	"github.com/mixyun/mixyun/locales"
 )
 
 // spotifySignInWindow opens url, Spotify's sign-in page, in a window of
-// MixMusic's own: back hears each navigation the page starts, which it
+// MixYun's own: back hears each navigation the page starts, which it
 // cancels when back returns true, and closed hears the window closing. It
 // returns what closes the window, or why it can't open one. Tests open
 // none.
@@ -47,7 +47,7 @@ var spotifySignInWindow = func(url string, back func(next string) bool, closed f
 }
 
 // spotifySignIn is how SpotifyLogin opens Spotify's sign-in page, and what
-// ends it: on a computer, the browser; on a phone, a window of MixMusic's
+// ends it: on a computer, the browser; on a phone, a window of MixYun's
 // own (spotifySignInWindow), whose closing before Spotify sends the user
 // back cancels the sign-in, with closedEarly set.
 type spotifySignIn struct {
@@ -72,7 +72,7 @@ func (in *spotifySignIn) open(url string) error {
 	return err
 }
 
-// back takes the navigation to next: Spotify's way back to MixMusic, which
+// back takes the navigation to next: Spotify's way back to MixYun, which
 // it hands to the listener once, beside the UI thread, and cancels.
 func (in *spotifySignIn) back(next string) bool {
 	if !strings.HasPrefix(next, spotify.RedirectURI) {
@@ -91,7 +91,7 @@ func (in *spotifySignIn) close() {
 	}
 }
 
-// loopback asks MixMusic's own listener, never through a proxy.
+// loopback asks MixYun's own listener, never through a proxy.
 var loopback = &http.Client{Transport: &http.Transport{Proxy: nil}, Timeout: 10 * time.Second}
 
 // handBack gives Spotify's way back, the address of the listener with the
@@ -99,7 +99,7 @@ var loopback = &http.Client{Transport: &http.Transport{Proxy: nil}, Timeout: 10 
 func handBack(url string) {
 	resp, err := loopback.Get(url)
 	if err != nil {
-		log.Printf("mixmusic: handing Spotify's sign-in back: %v", err)
+		log.Printf("mixyun: handing Spotify's sign-in back: %v", err)
 		return
 	}
 	resp.Body.Close()

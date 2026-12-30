@@ -1,5 +1,5 @@
 {
- "_fixture": "Recorded 2026-11-12 by collab_live_test.go (MIXMUSIC_YT_RECORD, collab-addto-liked): playlist/get_add_to_playlist of Liked Music (playlistId LM), as an account that made no playlist and collaborates on one sees it. Names, IDs, the title and tokens are replaced; tracking parameters are taken out.",
+ "_fixture": "Recorded 2026-11-12 by collab_live_test.go (MIXYUN_YT_RECORD, collab-addto-liked): playlist/get_add_to_playlist of Liked Music (playlistId LM), as an account that made no playlist and collaborates on one sees it. Names, IDs, the title and tokens are replaced; tracking parameters are taken out.",
  "contents": [
   {
    "addToPlaylistRenderer": {

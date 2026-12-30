@@ -361,7 +361,7 @@ func Check(program string) (State, error) {
 // AllowHere lets program in on private and domain networks: the rules
 // that block it there no longer cover them, and a rule named RuleName
 // lets it in. It changes the firewall's rules, which only an administrator
-// may: MixMusic runs it in the copy Allow starts.
+// may: MixYun runs it in the copy Allow starts.
 func AllowHere(program string) error { return allowHere(program, RuleName) }
 
 // allowHere is AllowHere, of a rule named name: tests give their own.
@@ -380,7 +380,7 @@ func allowHere(program, name string) error {
 		read := make([]Rule, len(rules))
 		for i, r := range rules {
 			read[i] = r.Rule
-			// plan knows MixMusic's own rule by RuleName: here, by name.
+			// plan knows MixYun's own rule by RuleName: here, by name.
 			read[i].Name = ""
 			if r.Name == name {
 				read[i].Name = RuleName
@@ -408,7 +408,7 @@ func allowHere(program, name string) error {
 }
 
 // addRule adds rule to the firewall fw: inbound, of any protocol, with
-// MixMusic's description.
+// MixYun's description.
 func addRule(fw *object, rule Rule) error {
 	r, err := create(&clsidNetFwRule, &iidINetFwRule)
 	if err != nil {
@@ -490,7 +490,7 @@ func run(program, verb string) error {
 	}
 	v, _ := syscall.UTF16PtrFromString(verb)
 	params, _ := syscall.UTF16PtrFromString(AllowFlag)
-	// The window in front, MixMusic's whose button was clicked, owns
+	// The window in front, MixYun's whose button was clicked, owns
 	// Windows' question, so that it shows in front of it.
 	owner, _, _ := procGetForegroundWindow.Call()
 	info := shellExecuteInfo{
@@ -507,10 +507,10 @@ func run(program, verb string) error {
 		if errno, isErrno := callErr.(syscall.Errno); isErrno && errno == errorCancelled {
 			return ErrDeclined
 		}
-		return fmt.Errorf("starting Mixyun as administrator: %w", callErr)
+		return fmt.Errorf("starting MixYun as administrator: %w", callErr)
 	}
 	if info.process == 0 {
-		return errors.New("starting Mixyun as administrator: no process")
+		return errors.New("starting MixYun as administrator: no process")
 	}
 	defer syscall.CloseHandle(info.process)
 	if _, err := syscall.WaitForSingleObject(info.process, syscall.INFINITE); err != nil {

@@ -5,7 +5,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/fzn0x/mixmusic/internal/sponsorblock"
+	"github.com/mixyun/mixyun/internal/sponsorblock"
 )
 
 // TestSkipParts has new installs, and the settings of earlier versions,

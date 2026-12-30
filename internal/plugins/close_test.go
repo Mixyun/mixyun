@@ -5,7 +5,7 @@ import (
 	"time"
 )
 
-// Close is how MixMusic stops its plugins as it quits: a plugin's stop
+// Close is how MixYun stops its plugins as it quits: a plugin's stop
 // function has run once it returns, and one that never ends keeps it
 // stopWait at most.
 

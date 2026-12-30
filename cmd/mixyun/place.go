@@ -9,7 +9,7 @@ import (
 )
 
 // The main window comes back to the page it showed, scrolled as far, after
-// the system ended MixMusic in the background (#886): a phone ends apps
+// the system ended MixYun in the background (#886): a phone ends apps
 // there without a word, and its user comes back to them as they left
 // them. MyGo asks what to keep as the app goes to the background
 // (App.OnSaveState), and gives it back at the next start
@@ -33,7 +33,7 @@ var (
 	restoredState = func() []byte { return mygo.App.RestoredState() }
 )
 
-// keepPlace has the main window keep its place as MixMusic goes to the
+// keepPlace has the main window keep its place as MixYun goes to the
 // background, and come back to the place kept, if the system ended it
 // there.
 func (s *shell) keepPlace() {

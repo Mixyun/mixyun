@@ -11,7 +11,7 @@ if [ "$RUNNER_OS" = Linux ]; then
 	sleep 2
 fi
 
-MIXMUSIC_AUDIO=1 go run ./tools/gotest ./internal/audio/... -run 'TestStream|TestStartStop|TestRenderPanic|TestEngineOnTheDevice' -count=1 -v | tee audio.log
+MIXYUN_AUDIO=1 go run ./tools/gotest ./internal/audio/... -run 'TestStream|TestStartStop|TestRenderPanic|TestEngineOnTheDevice' -count=1 -v | tee audio.log
 if grep -q -- '--- SKIP' audio.log; then
 	echo 'A test skipped: the runner has no audio device.'
 	exit 1

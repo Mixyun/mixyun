@@ -4,7 +4,7 @@ import (
 	"context"
 	"errors"
 
-	"github.com/fzn0x/mixmusic/internal/media"
+	"github.com/mixyun/mixyun/internal/media"
 )
 
 // ErrNoArtistSongs is why ArtistSongs can't read the songs of an artist of

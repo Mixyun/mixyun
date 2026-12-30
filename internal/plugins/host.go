@@ -1,4 +1,4 @@
-// Package plugins runs MixMusic's plugins: each in a JavaScript runtime of
+// Package plugins runs MixYun's plugins: each in a JavaScript runtime of
 // its own (sobek, an ECMAScript engine in Go), on a goroutine of its own,
 // with the API of docs/plugins.md. The native interface shows what they
 // add: sidebar items, pages, widgets, track actions and commands.
@@ -12,9 +12,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/fzn0x/mixmusic/internal/addons"
-	"github.com/fzn0x/mixmusic/internal/media"
-	"github.com/fzn0x/mixmusic/internal/player"
+	"github.com/mixyun/mixyun/internal/addons"
+	"github.com/mixyun/mixyun/internal/media"
+	"github.com/mixyun/mixyun/internal/player"
 )
 
 // UI is what the plugins show through: the native interface's main window.
@@ -206,7 +206,7 @@ func (h *Host) Retry() {
 	h.mu.Unlock()
 }
 
-// Close stops every plugin, as MixMusic quits, and waits for their
+// Close stops every plugin, as MixYun quits, and waits for their
 // cleanups to run, and for the work of the API they started to end, such
 // as what they keep in storage, stopWait at most in all: a plugin that
 // takes longer is interrupted, and Close returns without it.
@@ -281,7 +281,7 @@ func (h *Host) fail(pl *plugin, err error) {
 	h.stopLocked(pl, cause)
 	h.failures[pl.id] = failure{message, pl.version}
 	h.mu.Unlock()
-	log.Printf("mixmusic: the plugin %s failed: %s", pl.id, message)
+	log.Printf("mixyun: the plugin %s failed: %s", pl.id, message)
 	h.toast(fmt.Sprintf("The plugin %s %s: %s", pl.name, reason, message), "error")
 	h.changed()
 }

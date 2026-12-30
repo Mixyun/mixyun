@@ -10,8 +10,8 @@ import (
 	"sync"
 	"sync/atomic"
 
-	"github.com/fzn0x/mixmusic/internal/overlay"
-	"github.com/fzn0x/mixmusic/internal/settings"
+	"github.com/mixyun/mixyun/internal/overlay"
+	"github.com/mixyun/mixyun/internal/settings"
 )
 
 // overlayHost keeps the server of overlays, made at its first use.

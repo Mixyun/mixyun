@@ -1,7 +1,7 @@
 package main
 
 // llms.txt and llms-full.txt, for AI agents and the tools that read a
-// site for them, as llmstxt.org proposes: what Mixyun is, where to get
+// site for them, as llmstxt.org proposes: what MixYun is, where to get
 // it, and its docs, each a link with its description in llms.txt, and all
 // of them in Markdown in llms-full.txt. The docs are the pages
 // tools/sitedocs made in site/content/docs, from docs/*.md.
@@ -85,12 +85,12 @@ func readDocs(dir string) ([]docPage, error) {
 func llms(pages []docPage, canonical, description string) (index, full string) {
 	canonical = strings.TrimRight(canonical, "/") + "/"
 	var b strings.Builder
-	b.WriteString("# Mixyun\n\n")
+	b.WriteString("# MixYun\n\n")
 	fmt.Fprintf(&b, "> %s\n\n", description)
-	b.WriteString("Mixyun is a native music player for macOS, Windows, Linux, Android and the terminal: one search, one queue and one library across YouTube Music, Spotify, Navidrome, Jellyfin, WebDAV NAS, local files and music-source plugins, with synced lyrics, podcasts, downloads, themes and plugins. YouTube Music works with no account; Spotify needs Premium. It is free and open source, under the MIT license or the GNU GPL version 3.\n\n")
+	b.WriteString("MixYun is a native music player for macOS, Windows, Linux, Android and the terminal: one search, one queue and one library across YouTube Music, Spotify, Navidrome, Jellyfin, WebDAV NAS, local files and music-source plugins, with synced lyrics, podcasts, downloads, themes and plugins. YouTube Music works with no account; Spotify needs Premium. It is free and open source, under the MIT license or the GNU GPL version 3.\n\n")
 	b.WriteString("## Get it\n\n")
-	b.WriteString("- [Latest release](https://github.com/Mixyun/mixyun/releases/latest): installers and archives for macOS, Windows, Linux, Android and the terminal\n")
-	b.WriteString("- [Source code](https://github.com/Mixyun/mixyun): the repository, its README and its issues\n")
+	b.WriteString("- [Latest release](https://github.com/mixyun/mixyun/releases/latest): installers and archives for macOS, Windows, Linux, Android and the terminal\n")
+	b.WriteString("- [Source code](https://github.com/mixyun/mixyun): the repository, its README and its issues\n")
 	fmt.Fprintf(&b, "- [Website](%s): the landing page\n", canonical)
 	fmt.Fprintf(&b, "- [Docs](%sdocs/): every page below\n\n", canonical)
 	for i, p := range pages {
@@ -123,9 +123,9 @@ func llms(pages []docPage, canonical, description string) (index, full string) {
 	index = b.String()
 
 	var f strings.Builder
-	f.WriteString("# Mixyun docs\n\n")
+	f.WriteString("# MixYun docs\n\n")
 	fmt.Fprintf(&f, "> %s\n\n", description)
-	fmt.Fprintf(&f, "Every page of Mixyun's docs, in Markdown, from %sdocs/. Each starts with its title and its address.\n\n", canonical)
+	fmt.Fprintf(&f, "Every page of MixYun's docs, in Markdown, from %sdocs/. Each starts with its title and its address.\n\n", canonical)
 	for _, p := range pages {
 		fmt.Fprintf(&f, "---\n\n# %s\n\nSource: %s%s\n\n%s\n\n", p.title, canonical, p.path, p.body)
 	}

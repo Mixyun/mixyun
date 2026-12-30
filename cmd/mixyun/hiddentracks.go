@@ -4,9 +4,9 @@ import (
 	"context"
 	"errors"
 
-	"github.com/fzn0x/mixmusic/internal/media"
-	"github.com/fzn0x/mixmusic/internal/spotify"
-	"github.com/fzn0x/mixmusic/locales"
+	"github.com/mixyun/mixyun/internal/media"
+	"github.com/mixyun/mixyun/internal/spotify"
+	"github.com/mixyun/mixyun/locales"
 )
 
 // hiddenTracks reports whether err is Spotify's refusal to show apps the

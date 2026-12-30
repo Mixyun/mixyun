@@ -1,4 +1,4 @@
-# MixMusic built from source as Flathub builds apps: in the GNOME SDK, with
+# MixYun built from source as Flathub builds apps: in the GNOME SDK, with
 # the Go and Node.js extensions, without the network, from this
 # repository and the Go modules go.sum names (go-modules.json, which
 # go run ./tools/flathub writes). The flathub workflow builds it the way
@@ -6,13 +6,13 @@
 # on it (README.md).
 #
 # Flathub takes no manifest that is AI-generated or AI-assisted, which
-# this one is: it is MixMusic's own build and check of what Flathub needs,
+# this one is: it is MixYun's own build and check of what Flathub needs,
 # not the manifest to submit (README.md, "Submitting").
 #
-# Its MixMusic is this checkout. go run ./tools/flathub -o <dir> writes the
+# Its MixYun is this checkout. go run ./tools/flathub -o <dir> writes the
 # folder of Flathub's repository, with the release's tag (-tag) or a commit
 # (-commit) in its place.
-id: io.github.fzn0x.mixmusic
+id: io.github.mixyun.mixyun
 runtime: org.gnome.Platform
 # GNOME 51 has GTK 4.14+, libsecret, the PulseAudio client library and
 # WebKitGTK 6.0, which the YouTube Music sign-in shows. Its SDK is that of
@@ -22,7 +22,7 @@ sdk: org.gnome.Sdk
 sdk-extensions:
   - org.freedesktop.Sdk.Extension.golang
   - org.freedesktop.Sdk.Extension.node24
-command: mixmusic
+command: mixyun
 finish-args:
   - --share=ipc
   # YouTube Music, Spotify, lyrics, covers and casting.
@@ -37,17 +37,17 @@ finish-args:
   # the media keys, which MyGo, the UI toolkit, sends to the notification
   # server.
   - --talk-name=org.freedesktop.Notifications
-  # The tray icon, which close to the tray keeps MixMusic in.
+  # The tray icon, which close to the tray keeps MixYun in.
   - --talk-name=org.kde.StatusNotifierWatcher
   # The keyring, which keeps the YouTube Music, Spotify and Last.fm
   # sign-ins, where the desktop has no Secret portal; libsecret takes the
   # portal when there is one.
   - --talk-name=org.freedesktop.secrets
   # Discord's socket, which shows what plays on the user's profile when
-  # they turn it on: the app's, while it ran when MixMusic started, and
+  # they turn it on: the app's, while it ran when MixYun started, and
   # the folders where Discord, its Canary build and Vesktop put it when
   # they are Flatpaks themselves. The MPRIS player needs no permission:
-  # org.mpris.MediaPlayer2.io.github.fzn0x.mixmusic is the app's own.
+  # org.mpris.MediaPlayer2.io.github.mixyun.mixyun is the app's own.
   - --filesystem=xdg-run/discord-ipc-0
   - --filesystem=xdg-run/app/com.discordapp.Discord:create
   - --filesystem=xdg-run/app/com.discordapp.DiscordCanary:create
@@ -63,7 +63,7 @@ modules:
       - ln -s ../node/bin/node ${FLATPAK_DEST}/bin/node
 
   # yt-dlp, which finds the audio of the tracks YouTube won't give
-  # MixMusic itself, with its solver of YouTube's challenges: MixMusic
+  # MixYun itself, with its solver of YouTube's challenges: MixYun
   # runs this one, which Flathub's bot keeps up to date, and downloads
   # none (internal/app/flathub.go).
   - name: yt-dlp
@@ -86,7 +86,7 @@ modules:
           name: yt-dlp-ejs
           packagetype: bdist_wheel
 
-  - name: mixmusic
+  - name: mixyun
     buildsystem: simple
     build-options:
       append-path: /usr/lib/sdk/golang/bin

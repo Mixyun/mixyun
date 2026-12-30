@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-// As MixMusic quits, the app saves what waits to be saved, and stops the
+// As MixYun quits, the app saves what waits to be saved, and stops the
 // plugins first: their stop functions run, and what they keep is kept.
 func TestPluginsStopAtQuit(t *testing.T) {
 	s := newTestShell(t)
@@ -29,7 +29,7 @@ func TestPluginsStopAtQuit(t *testing.T) {
 	if !h.Running("bye") {
 		t.Fatalf("the plugin doesn't run: %s", h.Failure("bye"))
 	}
-	// What MixMusic saves as it quits, as the test's cleanup does again.
+	// What MixYun saves as it quits, as the test's cleanup does again.
 	s.a.Close()
 	if h.Running("bye") {
 		t.Error("the plugin runs after the quit")

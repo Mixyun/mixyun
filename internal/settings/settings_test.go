@@ -220,7 +220,7 @@ func TestRegistryURL(t *testing.T) {
 	if DefaultRegistryURL == GitHubRegistryURL || !strings.HasPrefix(DefaultRegistryURL, "https://") {
 		t.Errorf("the new-install registry is %q", DefaultRegistryURL)
 	}
-	if MarketplaceShareURL != "https://github.com/Mixyun/plugins/blob/main/README.md" {
+	if MarketplaceShareURL != "https://github.com/mixyun/plugins/blob/main/README.md" {
 		t.Errorf("the submission README is %q", MarketplaceShareURL)
 	}
 }

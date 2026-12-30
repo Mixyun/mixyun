@@ -1,13 +1,13 @@
 package main
 
 import (
-	"github.com/fzn0x/mixmusic/locales"
+	"github.com/mixyun/mixyun/locales"
 )
 
 // unwatchedFolders tells, in Settings › Storage › Music on this computer,
-// of each folder of music MixMusic can't watch for changes, as one on a
+// of each folder of music MixYun can't watch for changes, as one on a
 // network drive, and why: what changes in it shows after a rescan, or once
-// MixMusic starts again. The others are watched, and show what changes in
+// MixYun starts again. The others are watched, and show what changes in
 // them within a few seconds.
 func (s *shell) unwatchedFolders() {
 	for _, folder := range s.set.MusicFolders {
@@ -17,7 +17,7 @@ func (s *shell) unwatchedFolders() {
 	}
 }
 
-// unwatchedLine tells that MixMusic can't watch folder, and why.
+// unwatchedLine tells that MixYun can't watch folder, and why.
 func unwatchedLine(folder, why string) string {
 	return locales.ComputerUnwatched(folder, why)
 }

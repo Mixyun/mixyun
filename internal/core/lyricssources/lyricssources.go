@@ -1,4 +1,4 @@
-// Package lyricssources implements Mixyun's lyrics source ordering, ranking
+// Package lyricssources implements MixYun's lyrics source ordering, ranking
 // and local file lyrics reading without depending on MyGo.
 package lyricssources
 
@@ -16,14 +16,14 @@ import (
 
 	"golang.org/x/text/unicode/norm"
 
-	"github.com/fzn0x/mixmusic/internal/match"
-	"github.com/fzn0x/mixmusic/internal/media"
-	"github.com/fzn0x/mixmusic/internal/settings"
-	"github.com/fzn0x/mixmusic/internal/store"
-	"github.com/fzn0x/mixmusic/internal/stream"
-	"github.com/fzn0x/mixmusic/internal/tags"
-	"github.com/fzn0x/mixmusic/internal/youtube"
-	"github.com/fzn0x/mixmusic/lyrics"
+	"github.com/mixyun/mixyun/internal/match"
+	"github.com/mixyun/mixyun/internal/media"
+	"github.com/mixyun/mixyun/internal/settings"
+	"github.com/mixyun/mixyun/internal/store"
+	"github.com/mixyun/mixyun/internal/stream"
+	"github.com/mixyun/mixyun/internal/tags"
+	"github.com/mixyun/mixyun/internal/youtube"
+	"github.com/mixyun/mixyun/lyrics"
 )
 
 // ErrNotAsked indicates a source of lyrics was skipped for this track (e.g.
@@ -47,7 +47,7 @@ func Ask(ctx context.Context, track media.Track, q lyrics.Query, set settings.Ly
 		l, err := lookups[key](ctx, track, q)
 		if err != nil {
 			if !IsNone(err) && !errors.Is(err, lyrics.ErrNotFoundYet) {
-				log.Printf("mixmusic: the lyrics of %s, on %s: %v", track.ID, key, err)
+				log.Printf("mixyun: the lyrics of %s, on %s: %v", track.ID, key, err)
 			}
 			errs = append(errs, err)
 			return false

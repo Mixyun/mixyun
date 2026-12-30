@@ -3,7 +3,7 @@ package main
 // The music on a phone or a tablet (#902): its one folder, which the user
 // doesn't choose (internal/app/phonemusic.go). Library › On this device
 // shows its songs, or, while it has none, how they come there: Android
-// asks first to let Mixyun read them, and on iPhone and iPad the user
+// asks first to let MixYun read them, and on iPhone and iPad the user
 // adds them in the Files app, or with Add songs, which copies them in.
 // Settings › Storage shows the folder, with the same ways.
 
@@ -14,8 +14,8 @@ import (
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
-	"github.com/fzn0x/mixmusic/internal/localfiles"
-	"github.com/fzn0x/mixmusic/locales"
+	"github.com/mixyun/mixyun/internal/localfiles"
+	"github.com/mixyun/mixyun/locales"
 )
 
 // onThisDevice names the music the library reads from files: on this
@@ -28,7 +28,7 @@ func onThisDevice() string {
 }
 
 // phoneMusicText says where the phone's songs come from: Android's Music
-// folder, once the user lets Mixyun read it, or Mixyun's folder in the
+// folder, once the user lets MixYun read it, or MixYun's folder in the
 // Files app.
 func (s *shell) phoneMusicText() string {
 	switch {
@@ -44,7 +44,7 @@ func (s *shell) phoneMusicText() string {
 var phoneFilesApp = false
 
 // phoneMusicButtons are the ways the phone's songs come: Allow, while
-// Android hasn't let Mixyun read them, and on iPhone and iPad Add songs.
+// Android hasn't let MixYun read them, and on iPhone and iPad Add songs.
 func (s *shell) phoneMusicButtons(primary bool) {
 	if !s.svc.LocalFiles.PhoneAllowed() {
 		s.button("phone-music-allow", locales.PhoneMusicAllow(), primary).OnClick(func() {
@@ -59,7 +59,7 @@ func (s *shell) phoneMusicButtons(primary bool) {
 	}
 }
 
-// allowPhoneMusic asks Android to let Mixyun read the phone's songs, and
+// allowPhoneMusic asks Android to let MixYun read the phone's songs, and
 // says what to do where it doesn't.
 func (s *shell) allowPhoneMusic() {
 	go func() {

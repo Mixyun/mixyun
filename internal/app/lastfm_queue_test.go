@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fzn0x/mixmusic/internal/lastfm"
-	"github.com/fzn0x/mixmusic/internal/scrobble"
+	"github.com/mixyun/mixyun/internal/lastfm"
+	"github.com/mixyun/mixyun/internal/scrobble"
 )
 
 // fakeScrobbleAPI is a Last.fm that takes or refuses what it is sent.

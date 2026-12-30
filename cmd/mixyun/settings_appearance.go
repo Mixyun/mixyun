@@ -11,10 +11,10 @@ import (
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
-	"github.com/fzn0x/mixmusic/internal/addons"
-	"github.com/fzn0x/mixmusic/internal/colorfile"
-	"github.com/fzn0x/mixmusic/internal/settings"
-	"github.com/fzn0x/mixmusic/locales"
+	"github.com/mixyun/mixyun/internal/addons"
+	"github.com/mixyun/mixyun/internal/colorfile"
+	"github.com/mixyun/mixyun/internal/settings"
+	"github.com/mixyun/mixyun/locales"
 )
 
 // The groups of Settings › Appearance.
@@ -444,7 +444,7 @@ func (s *shell) colorControl(key, label string, current style.Color, set func(he
 }
 
 // keepColors saves at once the colours whose wells wait for the user to
-// stop a moment, as the window closes or MixMusic quits first.
+// stop a moment, as the window closes or MixYun quits first.
 func (s *shell) keepColors() {
 	waiting := false
 	for _, w := range s.wells {

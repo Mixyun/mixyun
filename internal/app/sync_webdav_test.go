@@ -4,7 +4,7 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/fzn0x/mixmusic/internal/gitsync"
+	"github.com/mixyun/mixyun/internal/gitsync"
 )
 
 func TestWebDAVCredentialScope(t *testing.T) {

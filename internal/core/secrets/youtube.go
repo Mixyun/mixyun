@@ -33,7 +33,7 @@ type ytSessionFile struct {
 	AuthUser int        `json:"authUser,omitempty"`
 }
 
-// LoadYouTubeSession reads the YouTube Music cookies stored by Mixyun (either
+// LoadYouTubeSession reads the YouTube Music cookies stored by MixYun (either
 // AES-GCM encrypted youtube-session.bin with key in the OS credential store,
 // or plain youtube-session.json).
 func LoadYouTubeSession(dir string, keep Keeper) (YouTubeSession, error) {

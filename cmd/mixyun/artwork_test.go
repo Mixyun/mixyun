@@ -10,7 +10,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	"github.com/fzn0x/mixmusic/internal/artwork"
+	"github.com/mixyun/mixyun/internal/artwork"
 )
 
 // scriptedArt is a source of images whose addresses fail as scripted, in

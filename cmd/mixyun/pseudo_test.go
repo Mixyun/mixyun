@@ -8,7 +8,7 @@ import (
 
 	"github.com/egoist/mygo/i18n"
 
-	"github.com/fzn0x/mixmusic/locales"
+	"github.com/mixyun/mixyun/locales"
 )
 
 // pseudoPages are the pages TestPseudoLocale reads under en-XA.
@@ -25,7 +25,7 @@ var english = regexp.MustCompile(`[A-Za-z]{2,} [A-Za-z]{2,}`)
 // brackets. A text of English words is written in the code, not the
 // catalogs, and a text of brackets side by side is a sentence made of
 // pieces, whose order a translation can't change. Words cut short don't
-// show in the texts: MIXMUSIC_RENDER gets each page, for a look.
+// show in the texts: MIXYUN_RENDER gets each page, for a look.
 func TestPseudoLocale(t *testing.T) {
 	// MyGo's own function is unexported, and App.Locale waits for a main
 	// loop the tests don't run: the tests after say what MYGO_LOCALE says.
@@ -59,7 +59,7 @@ func TestPseudoLocale(t *testing.T) {
 	}
 	tt := tester(t, s)
 	tt.SetLocale("en-XA")
-	dir := os.Getenv("MIXMUSIC_RENDER")
+	dir := os.Getenv("MIXYUN_RENDER")
 	for _, p := range pseudoPages {
 		show(s, tt, p)
 		if dir != "" {

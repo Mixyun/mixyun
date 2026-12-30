@@ -12,7 +12,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/fzn0x/mixmusic/internal/media"
+	"github.com/mixyun/mixyun/internal/media"
 )
 
 // TestYouTubeArtistSongs reads all the songs of a YouTube Music artist by
