@@ -17,6 +17,7 @@ import (
 	"github.com/mixyun/mixyun/internal/app"
 	"github.com/mixyun/mixyun/internal/media"
 	"github.com/mixyun/mixyun/internal/pluginsources"
+	"github.com/mixyun/mixyun/internal/youtube"
 	"github.com/mixyun/mixyun/locales"
 )
 
@@ -132,22 +133,25 @@ func TestYouTubeSignInFromPlugins(t *testing.T) {
 				return ctx.Err()
 			})
 			showProviderPlugin(s, "youtube-music")
-			tt := testerOf(t, s, 1280, 1400)
+			tt := testerOf(t, s, 1120, 720)
 			show(s, tt, path)
 			click(t, s, tt, locales.AccountSettingsYouTubeSignInButton())
-			for _, label := range []string{locales.AccountSettingsYouTubeImportTitle(), locales.AccountSettingsYouTubePasteTitle(), locales.YoutubeBrowserSignInWith("Firefox")} {
+			for _, label := range []string{locales.AccountSettingsYouTubeImportTitle(), locales.AccountSettingsYouTubeMore(), locales.YoutubeBrowserSignInWith("Firefox")} {
 				if !tt.HasText(label) || s.router.Path() != path {
 					t.Fatalf("missing %q on %s: %q", label, s.router.Path(), tt.Texts())
 				}
+			}
+			if tt.HasText(locales.AccountSettingsYouTubePasteTitle()) || tt.HasText(locales.AccountSettingsYouTubeProfileTitle()) || s.youtubeLogin.imports != nil {
+				t.Fatal("advanced fields opened on the first step")
 			}
 			click(t, s, tt, locales.YoutubeBrowserSignInWith("Firefox"))
 			if !tt.HasText(locales.YoutubeBrowserWaiting("Firefox")) || !tt.HasText(locales.LibraryCancel()) {
 				t.Fatalf("no live browser progress: %q", tt.Texts())
 			}
-			s.youtubeCookies.pasted = "discard this draft"
+			s.youtubeLogin.pasted = "discard this draft"
 			click(t, s, tt, locales.TrackInfoClose())
 			until(t, s, tt, "browser cancellation", func() bool { return s.signingIn == "" })
-			if s.router.Path() != path || s.youtubeCookies.pasted != "" || tt.HasText(locales.AccountSettingsYouTubePasteTitle()) {
+			if s.router.Path() != path || s.youtubeLogin.pasted != "" || tt.HasText(locales.AccountSettingsYouTubePasteTitle()) {
 				t.Fatal("closing login left the page, kept a draft or left the form open")
 			}
 		})
@@ -163,22 +167,27 @@ func TestYouTubePluginRetry(t *testing.T) {
 	show(s, tt, "/marketplace/plugins")
 	click(t, s, tt, locales.AccountSettingsYouTubeSignInButton())
 	click(t, s, tt, locales.YoutubeBrowserSignInWith("Firefox"))
-	waitText(t, s, tt, locales.YoutubeBrowserDidntSignIn())
+	waitText(t, s, tt, locales.AccountSettingsYouTubeDidntSignIn())
 	if s.router.Path() != "/marketplace/plugins" || s.signingIn != "" {
 		t.Fatal("a failed browser login left the plugin or blocked retry")
 	}
 	click(t, s, tt, locales.TrackInfoClose())
 	click(t, s, tt, locales.AccountSettingsYouTubeSignInButton())
 	registry := s.loads["registry"]
-	s.youtubeSignIn("youtube-import", func(context.Context) error { return nil })
+	s.youtubeSignIn("youtube-import", func(context.Context) (app.AccountsStatus, error) {
+		return app.AccountsStatus{YouTube: app.YouTubeAccount{SignedIn: true, Account: &youtube.Account{Name: "Ada"}}}, nil
+	})
 	until(t, s, tt, "the new account lookup", func() bool { return s.signingIn == "" && s.youtubePick })
 	if s.loads["registry"] != registry || s.router.Path() != "/marketplace/plugins" {
 		t.Fatal("sign-in discarded the plugin catalog")
 	}
+	if s.providerForm != "" || !tt.HasText(locales.AccountSettingsSignedInAs("Ada")) || tt.HasText(locales.AccountSettingsYouTubeMore()) {
+		t.Fatalf("login did not return to the signed-in card: %q", tt.Texts())
+	}
 }
 
 func TestYouTubePluginAccountDialog(t *testing.T) {
-	s := newTestShell(t)
+	s := browserShell(t, testBrowsers, func(context.Context) error { t.Error("unexpected browser"); return nil })
 	showProviderPlugin(s, "youtube-music")
 	s.loads["accounts"] = signedInTo(true, false)
 	tt := tester(t, s)
@@ -192,6 +201,13 @@ func TestYouTubePluginAccountDialog(t *testing.T) {
 	click(t, s, tt, locales.ShortcutsCancel())
 	if !s.accounts().YouTube.SignedIn || !tt.HasText(locales.AccountSettingsYouTubeHistoryTitle()) {
 		t.Fatal("canceling sign-out should keep the current account open")
+	}
+	// Simulate a completed logout without invoking the native webview.
+	s.loads["accounts"] = signedInTo(false, false)
+	s.refreshDialogs()
+	tt.Frame()
+	if !tt.HasText(locales.YoutubeBrowserSignInWith("Firefox")) {
+		t.Fatalf("no browser option after sign-out: %q", tt.Texts())
 	}
 	tt.Key(0, ui.KeyEscape)
 	tt.Frame()

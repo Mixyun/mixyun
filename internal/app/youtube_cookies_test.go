@@ -114,6 +114,34 @@ func TestYouTubeBrowsers(t *testing.T) {
 	}
 }
 
+func TestChromeImportDefault(t *testing.T) {
+	home := t.TempDir()
+	getenv := func(string) string { return "" }
+	if chromeProfileDir("linux", home, getenv) != "" {
+		t.Fatal("missing profile was selected")
+	}
+	for goos, folder := range map[string]string{"linux": ".config/google-chrome", "darwin": "Library/Application Support/Google/Chrome"} {
+		dir := filepath.Join(home, filepath.FromSlash(folder))
+		if err := os.MkdirAll(dir, 0700); err != nil {
+			t.Fatal(err)
+		}
+		if chromeProfileDir(goos, home, getenv) != dir {
+			t.Errorf("missed %s profile", goos)
+		}
+	}
+	if chromeProfileDir("windows", home, getenv) != "" {
+		t.Fatal("should not prefer Chrome on Windows")
+	}
+	if runtime.GOOS == "linux" || runtime.GOOS == "darwin" {
+		t.Setenv("HOME", home)
+		t.Setenv("XDG_CONFIG_HOME", "")
+		list := (&Accounts{}).YouTubeBrowsers()
+		if list[0].ID != "chrome" || list[1].ID != "firefox" {
+			t.Fatalf("unexpected order: %v", list)
+		}
+	}
+}
+
 func browserOf(t *testing.T, id string) cookieBrowser {
 	t.Helper()
 	for _, b := range cookieBrowsers {

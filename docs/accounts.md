@@ -19,16 +19,20 @@ encrypted for your Windows account.
 
 ## YouTube Music
 
-The YouTube Music dialog offers four ways to sign in on desktop. The
-first is the simplest; the others are for when it can't open, or Google
-refuses it.
+Choose **sign in to youtube music** on the plugin card or in Settings ›
+Accounts. On desktop, choose a browser to sign in with Google. If you
+already use YouTube Music in a browser, choose **Import from a browser**.
+The dialog closes after a successful sign-in. To switch channels, open
+**accounts** on the same card.
 
-![Settings › Accounts › YouTube Music, signed out: the sign in to youtube music button and a note on Google's own page, Import from a browser with Firefox chosen, Profile, "The browser's own", and the Import button, then Paste a cookie header, with its box and the sign in with it button](shots/accounts-youtube.webp)
+![YouTube Music sign-in dialog with Sign in with Firefox, Import from a browser and More sign-in options](shots/accounts-youtube.webp)
 
 ### The sign-in window
 
-Choose **sign in to youtube music**. A window of MixYun opens on Google's
-own sign-in page: sign in there as you would in a browser. What you type
+Choose **More sign-in options › Sign in with Google in MixYun**. If MixYun
+finds neither Firefox nor Zen, the Google button appears on the first screen.
+MixYun opens Google's sign-in page in a new window. Sign in there as
+you would in a browser. What you type
 goes to Google only, so MixYun never sees your password, and it keeps
 the session encrypted on your computer. The window closes once you're in.
 
@@ -39,8 +43,7 @@ again later or from another network, or use one of the ways below.
 
 ### Sign in with your browser
 
-**Sign in with your browser** lists the browsers MixYun finds on your
-computer: Firefox and Zen. Choose one, then **sign in with** it:
+Choose **sign in with Firefox** or **sign in with Zen** if available:
 
 1. The browser opens with a new, empty profile of its own, made for this
    sign-in alone, at YouTube Music's sign-in. Your own profiles, with
@@ -52,7 +55,7 @@ computer: Firefox and Zen. Choose one, then **sign in with** it:
    profile, keeps YouTube's cookies alone, encrypted on your computer, as
    the window does, closes the browser and deletes the profile.
 
-Closing the browser, or **cancel** beside the button, ends the sign-in, as
+Closing the browser or choosing **cancel** ends the sign-in, as
 do 10 minutes without one; the profile is deleted then too. On macOS,
 Firefox and Zen go on running once you close their last window: quit them
 to end it.
@@ -83,9 +86,9 @@ that session:
 1. Sign in to music.youtube.com in the browser, if you aren't.
 2. **Close the browser.** While it runs, it may hold its cookies, or not
    have saved a new sign-in yet.
-3. In Settings › Accounts › YouTube Music, choose the browser under
-   **Import from a browser**. For a profile other than the browser's own,
-   type its name or its folder under **Profile**.
+3. In the sign-in dialog, choose **Import from a browser** and confirm the
+   browser. To change the default profile, choose **Use another profile**
+   and enter its name or folder.
 4. Choose **import**.
 
 MixYun reads the browser's cookies with its yt-dlp, keeps YouTube's
@@ -103,7 +106,7 @@ alone, encrypted on your computer, and deletes the rest at once.
 - **Safari** on macOS needs Full Disk Access for MixYun, in System
   Settings › Privacy & Security, for its cookies to be read.
 - **Zen and Helium** are read from their profile folders. When MixYun
-  doesn't find them, give the folder of a profile under Profile.
+  doesn't find them, choose **Use another profile** and enter its folder.
 - **Flatpak browsers on Linux.** A browser installed from Flathub keeps its
   profiles in `~/.var/app`, so it shows in the list apart from the same
   browser installed otherwise, as "Chrome (Flatpak)", once its folder is
@@ -118,8 +121,8 @@ Where neither of the ways above works, paste the session yourself:
    tools and their Network panel.
 2. Reload the page, choose a request to music.youtube.com, and copy its
    **Cookie** request header. The text of a `cookies.txt` file works too.
-3. Paste it under **Paste a cookie header** in Settings › Accounts ›
-   YouTube Music, and choose **sign in with it**.
+3. In the sign-in dialog, choose **More sign-in options › Paste a cookie
+   header**. Paste it and choose **Sign in**.
 
 A cookie header is as good as your password: paste it there and nowhere
 else. YouTube may end a session that goes on being used in the browser;

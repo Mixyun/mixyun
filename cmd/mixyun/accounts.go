@@ -152,29 +152,20 @@ func (s *shell) signOutOfYouTube() {
 func (s *shell) youtubeAccount(yt app.YouTubeAccount) {
 	s.accountGroup("YouTube Music", yt.SignedIn, func() {
 		if !yt.SignedIn {
-			// Only one sign-in can be in progress.
-			busy := s.signingIn != ""
-			s.found(locales.AccountSettingsYouTubeSignInTitle(), locales.AccountSettingsYouTubeForm(), func() {
-				s.helpHint(locales.AccountSettingsYouTubeHint())
-				label := locales.AccountSettingsYouTubeSignInButton()
-				if s.signingIn == "youtube" {
-					label = locales.AccountSettingsWaitingWindow()
-				}
-				s.button("youtube-in", label, true).Disabled(busy).OnClick(func() {
-					s.youtubeCookies.problem, s.youtubePick = "", false
-					s.account("youtube", locales.AccountSettingsYouTubeSignedIn(), func(ctx context.Context) error {
-						_, err := s.svc.Accounts.YouTubeLogin(ctx)
-						return err
-					})
-				})
-				s.helpHint(locales.AccountSettingsYouTubeSession())
-			})
-			// A phone has no browser profiles to read, nor developer
-			// tools to copy a cookie header from.
+			words := locales.AccountSettingsYouTubeForm()
 			if !onPhone {
-				s.youtubeBrowserSignIn(busy)
-				s.youtubeCookieSignIn(busy)
+				words += " " + locales.YoutubeBrowserForm() + " " + locales.AccountSettingsYouTubeCookieForm()
 			}
+			s.found(locales.AccountSettingsYouTubeSignInTitle(), words, func() {
+				s.helpHint(locales.AccountSettingsYouTubeHint())
+				s.button("youtube-in", locales.AccountSettingsYouTubeSignInButton(), true).Disabled(s.signingIn != "").OnClick(func() {
+					if onPhone {
+						s.youtubeSignIn("youtube", s.svc.Accounts.YouTubeLogin)
+						return
+					}
+					s.openProviderAccount(media.YouTubeMusicSetting)
+				})
+			})
 			return
 		}
 		if yt.Error != "" {
@@ -199,117 +190,6 @@ func (s *shell) youtubeAccount(yt app.YouTubeAccount) {
 			})
 		})
 	})
-}
-
-// youtubeCookieSignIn signs in to YouTube Music with the session of a
-// browser the user signed in with, or with a Cookie header they paste:
-// where the sign-in window can't open, or Google refuses it. busy is set
-// while a sign-in waits. The search of the settings shows the two ways
-// whole, with why the last try failed: the buttons need the fields.
-func (s *shell) youtubeCookieSignIn(busy bool) {
-	k, yc := &s.lk, &s.youtubeCookies
-	if yc.browsers == nil {
-		yc.browsers = s.svc.Accounts.YouTubeBrowsers()
-		for _, b := range yc.browsers {
-			yc.names = append(yc.names, b.Name)
-		}
-		yc.browser = yc.names[0]
-		yc.words = strings.Join(yc.names, " ")
-	}
-	if !s.findable(locales.AccountSettingsYouTubeCookieTitle(), locales.AccountSettingsYouTubeCookieForm(), yc.words, yc.problem) {
-		return
-	}
-	browser := ui.NewSignal(yc.browser)
-	profile := ui.NewSignal(yc.profile)
-	pasted := ui.NewSignal(yc.pasted)
-	s.show(func() {
-		if yc.problem != "" {
-			s.alert(locales.AccountSettingsYouTubeDidntSignIn(), yc.problem, nil).Style(style.Margin(12, 0))
-		}
-		s.plainRow(locales.AccountSettingsYouTubeImportTitle(), locales.AccountSettingsYouTubeImportDesc(), func() {
-			// Wide enough for "Chromium (Flatpak)".
-			s.pointerKeys(ui.Select(browser, yc.names)).Style(style.Width(200)).Label(locales.AccountSettingsYouTubeBrowser()).OnChange(func() {
-				yc.browser = browser.Peek()
-			})
-		})
-		s.helpRow(locales.AccountSettingsYouTubeProfileTitle(), locales.AccountSettingsYouTubeProfileDesc(), func() {
-			keyboard(ui.TextInput(profile), fieldCode).Key("youtube-profile").Placeholder(k.sentence(locales.AccountSettingsYouTubeProfilePlaceholder())).Style(style.Width(260)).Label(locales.AccountSettingsYouTubeProfileTitle()).OnChange(func() {
-				yc.profile = profile.Peek()
-			})
-		})
-		ui.Row().Style(style.Padding(12, 0)).Children(func() {
-			label := locales.AccountSettingsYouTubeImportButton()
-			if s.signingIn == "youtube-import" {
-				label = locales.AccountSettingsYouTubeImporting()
-			}
-			s.button("youtube-import", label, false).Disabled(busy).OnClick(func() {
-				browserID, profileName := "", profile.Peek()
-				if i := slices.Index(yc.names, browser.Peek()); i >= 0 {
-					browserID = yc.browsers[i].ID
-				}
-				s.youtubeSignIn("youtube-import", func(ctx context.Context) error {
-					_, err := s.svc.Accounts.YouTubeImportCookies(ctx, browserID, profileName)
-					return err
-				})
-			})
-		})
-		s.hint(locales.AccountSettingsYouTubeImportHint())
-		ui.Column().Style(style.Gap(8), style.Padding(14, 0)).Children(func() {
-			ui.Text(locales.AccountSettingsYouTubePasteTitle()).Style(style.FontSize(k.bodySize()))
-			ui.Text(locales.AccountSettingsYouTubePasteDesc()).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted), style.MaxWidth(720)).Hidden(s.helpHidden)
-			keyboard(ui.TextArea(pasted), fieldCode).Key("youtube-cookies").Placeholder("SAPISID=…; SID=…").Style(style.Height(88), style.MaxWidth(720)).Label(locales.AccountSettingsYouTubeCookieLabel()).OnChange(func() {
-				yc.pasted = pasted.Peek()
-			}).OnScroll(s.scrollsInside)
-			label := locales.AccountSettingsYouTubePasteButton()
-			if s.signingIn == "youtube-paste" {
-				label = locales.AccountSettingsYouTubeSigningIn()
-			}
-			s.button("youtube-paste", label, false).Disabled(func() bool {
-				return busy || strings.TrimSpace(pasted.Get()) == ""
-			}).OnClick(func() {
-				session := pasted.Peek()
-				yc.pasted = ""
-				pasted.Set("") // it holds the session: it stays no longer than this try
-				s.youtubeSignIn("youtube-paste", func(ctx context.Context) error {
-					_, err := s.svc.Accounts.YouTubePasteCookies(ctx, session)
-					return err
-				})
-			})
-		})
-		s.hint(locales.AccountSettingsYouTubePasteHint())
-	})
-}
-
-// youtubeSignIn signs in to YouTube Music with cookies beside the main
-// thread, as do says, while kind says which way waits. A sign-in that
-// fails says why above the ways, until the next try; one that works asks
-// for the account and channel, when the session has more than one.
-func (s *shell) youtubeSignIn(kind string, do func(ctx context.Context) error) {
-	s.signingIn, s.youtubeCookies.problem = kind, ""
-	s.refreshDialogs()
-	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
-		defer cancel()
-		err := do(ctx)
-		s.update(func() {
-			if s.signingIn == kind {
-				s.signingIn = ""
-			}
-			if err != nil {
-				// A sentence of the alert, but yt-dlp's name as it is.
-				msg := err.Error()
-				if msg != "" && !strings.HasPrefix(msg, "yt-dlp") {
-					msg = strings.ToUpper(msg[:1]) + msg[1:]
-				}
-				s.youtubeCookies.problem = msg
-				s.forget("accounts")
-				return
-			}
-			s.youtubePick = true
-			s.pushNote(notice(locales.AccountSettingsYouTubeSignedIn()))
-			s.invalidateAccountViews()
-		})
-	}()
 }
 
 // youtubeChannels chooses the account and channel YouTube Music is used

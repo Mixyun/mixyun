@@ -1700,18 +1700,6 @@ func (msgs Messages) AccountSettingsYouTubeCookieLabel() string {
 	return Catalog.Format(msgs.locale, "accountSettingsYouTubeCookieLabel", nil)
 }
 
-// AccountSettingsYouTubeCookieTitle says "Sign in to YouTube Music with a browser's cookies"
-// in the language the app shows.
-func AccountSettingsYouTubeCookieTitle() string {
-	return Catalog.Say("accountSettingsYouTubeCookieTitle", nil)
-}
-
-// AccountSettingsYouTubeCookieTitle says "Sign in to YouTube Music with a browser's cookies"
-// in the language of msgs.
-func (msgs Messages) AccountSettingsYouTubeCookieTitle() string {
-	return Catalog.Format(msgs.locale, "accountSettingsYouTubeCookieTitle", nil)
-}
-
 // AccountSettingsYouTubeDidntSignIn says "MixYun didn't sign in to YouTube Music"
 // in the language the app shows.
 func AccountSettingsYouTubeDidntSignIn() string {
@@ -1796,25 +1784,25 @@ func (msgs Messages) AccountSettingsYouTubeImportButton() string {
 	return Catalog.Format(msgs.locale, "accountSettingsYouTubeImportButton", nil)
 }
 
-// AccountSettingsYouTubeImportDesc says "Sign in with the session of a browser you signed in to YouTube Music with."
+// AccountSettingsYouTubeImportDesc says "Already signed in to YouTube Music? Close that browser first, then import its session."
 // in the language the app shows.
 func AccountSettingsYouTubeImportDesc() string {
 	return Catalog.Say("accountSettingsYouTubeImportDesc", nil)
 }
 
-// AccountSettingsYouTubeImportDesc says "Sign in with the session of a browser you signed in to YouTube Music with."
+// AccountSettingsYouTubeImportDesc says "Already signed in to YouTube Music? Close that browser first, then import its session."
 // in the language of msgs.
 func (msgs Messages) AccountSettingsYouTubeImportDesc() string {
 	return Catalog.Format(msgs.locale, "accountSettingsYouTubeImportDesc", nil)
 }
 
-// AccountSettingsYouTubeImportHint says "MixYun reads the browser's cookies with yt-dlp, keeps YouTube's alone, encrypted on this computer, and deletes the re…"
+// AccountSettingsYouTubeImportHint says "MixYun reads browser cookies and saves only YouTube cookies, encrypted on this device."
 // in the language the app shows.
 func AccountSettingsYouTubeImportHint() string {
 	return Catalog.Say("accountSettingsYouTubeImportHint", nil)
 }
 
-// AccountSettingsYouTubeImportHint says "MixYun reads the browser's cookies with yt-dlp, keeps YouTube's alone, encrypted on this computer, and deletes the re…"
+// AccountSettingsYouTubeImportHint says "MixYun reads browser cookies and saves only YouTube cookies, encrypted on this device."
 // in the language of msgs.
 func (msgs Messages) AccountSettingsYouTubeImportHint() string {
 	return Catalog.Format(msgs.locale, "accountSettingsYouTubeImportHint", nil)
@@ -1844,6 +1832,18 @@ func (msgs Messages) AccountSettingsYouTubeImporting() string {
 	return Catalog.Format(msgs.locale, "accountSettingsYouTubeImporting", nil)
 }
 
+// AccountSettingsYouTubeMore says "More sign-in options"
+// in the language the app shows.
+func AccountSettingsYouTubeMore() string {
+	return Catalog.Say("accountSettingsYouTubeMore", nil)
+}
+
+// AccountSettingsYouTubeMore says "More sign-in options"
+// in the language of msgs.
+func (msgs Messages) AccountSettingsYouTubeMore() string {
+	return Catalog.Format(msgs.locale, "accountSettingsYouTubeMore", nil)
+}
+
 // AccountSettingsYouTubeMultiple says "Your session reaches more than one account or channel. MixYun uses the first account: choose another here."
 // in the language the app shows.
 func AccountSettingsYouTubeMultiple() string {
@@ -1868,13 +1868,13 @@ func (msgs Messages) AccountSettingsYouTubeNoAccount() string {
 	return Catalog.Format(msgs.locale, "accountSettingsYouTubeNoAccount", nil)
 }
 
-// AccountSettingsYouTubePasteButton says "sign in with it"
+// AccountSettingsYouTubePasteButton says "Sign in"
 // in the language the app shows.
 func AccountSettingsYouTubePasteButton() string {
 	return Catalog.Say("accountSettingsYouTubePasteButton", nil)
 }
 
-// AccountSettingsYouTubePasteButton says "sign in with it"
+// AccountSettingsYouTubePasteButton says "Sign in"
 // in the language of msgs.
 func (msgs Messages) AccountSettingsYouTubePasteButton() string {
 	return Catalog.Format(msgs.locale, "accountSettingsYouTubePasteButton", nil)
@@ -1892,13 +1892,13 @@ func (msgs Messages) AccountSettingsYouTubePasteDesc() string {
 	return Catalog.Format(msgs.locale, "accountSettingsYouTubePasteDesc", nil)
 }
 
-// AccountSettingsYouTubePasteHint says "A cookie header is as good as your password: paste it here alone. YouTube may end a session that goes on in the brows…"
+// AccountSettingsYouTubePasteHint says "Cookies grant access to your account. Never share them."
 // in the language the app shows.
 func AccountSettingsYouTubePasteHint() string {
 	return Catalog.Say("accountSettingsYouTubePasteHint", nil)
 }
 
-// AccountSettingsYouTubePasteHint says "A cookie header is as good as your password: paste it here alone. YouTube may end a session that goes on in the brows…"
+// AccountSettingsYouTubePasteHint says "Cookies grant access to your account. Never share them."
 // in the language of msgs.
 func (msgs Messages) AccountSettingsYouTubePasteHint() string {
 	return Catalog.Format(msgs.locale, "accountSettingsYouTubePasteHint", nil)
@@ -1916,13 +1916,13 @@ func (msgs Messages) AccountSettingsYouTubePasteTitle() string {
 	return Catalog.Format(msgs.locale, "accountSettingsYouTubePasteTitle", nil)
 }
 
-// AccountSettingsYouTubeProfileDesc says "Another profile than the browser's own, by its name or its folder. MixYun finds those of Zen, Helium and the browsers…"
+// AccountSettingsYouTubeProfileDesc says "Enter a profile name or folder."
 // in the language the app shows.
 func AccountSettingsYouTubeProfileDesc() string {
 	return Catalog.Say("accountSettingsYouTubeProfileDesc", nil)
 }
 
-// AccountSettingsYouTubeProfileDesc says "Another profile than the browser's own, by its name or its folder. MixYun finds those of Zen, Helium and the browsers…"
+// AccountSettingsYouTubeProfileDesc says "Enter a profile name or folder."
 // in the language of msgs.
 func (msgs Messages) AccountSettingsYouTubeProfileDesc() string {
 	return Catalog.Format(msgs.locale, "accountSettingsYouTubeProfileDesc", nil)
@@ -1940,13 +1940,13 @@ func (msgs Messages) AccountSettingsYouTubeProfilePlaceholder() string {
 	return Catalog.Format(msgs.locale, "accountSettingsYouTubeProfilePlaceholder", nil)
 }
 
-// AccountSettingsYouTubeProfileTitle says "Profile"
+// AccountSettingsYouTubeProfileTitle says "Use another profile"
 // in the language the app shows.
 func AccountSettingsYouTubeProfileTitle() string {
 	return Catalog.Say("accountSettingsYouTubeProfileTitle", nil)
 }
 
-// AccountSettingsYouTubeProfileTitle says "Profile"
+// AccountSettingsYouTubeProfileTitle says "Use another profile"
 // in the language of msgs.
 func (msgs Messages) AccountSettingsYouTubeProfileTitle() string {
 	return Catalog.Format(msgs.locale, "accountSettingsYouTubeProfileTitle", nil)
@@ -1964,13 +1964,13 @@ func (msgs Messages) AccountSettingsYouTubeRefused() string {
 	return Catalog.Format(msgs.locale, "accountSettingsYouTubeRefused", nil)
 }
 
-// AccountSettingsYouTubeSession says "You sign in on Google's own page, in a window of MixYun: MixYun never sees your password, and keeps the session encry…"
+// AccountSettingsYouTubeSession says "Sign in on Google’s page. MixYun saves the session encrypted on this device."
 // in the language the app shows.
 func AccountSettingsYouTubeSession() string {
 	return Catalog.Say("accountSettingsYouTubeSession", nil)
 }
 
-// AccountSettingsYouTubeSession says "You sign in on Google's own page, in a window of MixYun: MixYun never sees your password, and keeps the session encry…"
+// AccountSettingsYouTubeSession says "Sign in on Google’s page. MixYun saves the session encrypted on this device."
 // in the language of msgs.
 func (msgs Messages) AccountSettingsYouTubeSession() string {
 	return Catalog.Format(msgs.locale, "accountSettingsYouTubeSession", nil)
@@ -2094,6 +2094,18 @@ func AccountSettingsYouTubeUsingAs(name string) string {
 // in the language of msgs.
 func (msgs Messages) AccountSettingsYouTubeUsingAs(name string) string {
 	return Catalog.Format(msgs.locale, "accountSettingsYouTubeUsingAs", map[string]any{"name": name})
+}
+
+// AccountSettingsYouTubeWindow says "Sign in with Google in MixYun"
+// in the language the app shows.
+func AccountSettingsYouTubeWindow() string {
+	return Catalog.Say("accountSettingsYouTubeWindow", nil)
+}
+
+// AccountSettingsYouTubeWindow says "Sign in with Google in MixYun"
+// in the language of msgs.
+func (msgs Messages) AccountSettingsYouTubeWindow() string {
+	return Catalog.Format(msgs.locale, "accountSettingsYouTubeWindow", nil)
 }
 
 // AccountsClientID says "Client ID"
@@ -31460,40 +31472,16 @@ func (msgs Messages) WidgetsTryAgain() string {
 	return Catalog.Format(msgs.locale, "widgetsTryAgain", nil)
 }
 
-// YoutubeBrowserAbout says "MixYun opens the browser with a new, empty profile of its own, at YouTube Music's sign-in. Sign in there as in any br…"
+// YoutubeBrowserAbout says "Sign in to Google in a temporary browser window. It closes automatically when you’re done."
 // in the language the app shows.
 func YoutubeBrowserAbout() string {
 	return Catalog.Say("youtubeBrowserAbout", nil)
 }
 
-// YoutubeBrowserAbout says "MixYun opens the browser with a new, empty profile of its own, at YouTube Music's sign-in. Sign in there as in any br…"
+// YoutubeBrowserAbout says "Sign in to Google in a temporary browser window. It closes automatically when you’re done."
 // in the language of msgs.
 func (msgs Messages) YoutubeBrowserAbout() string {
 	return Catalog.Format(msgs.locale, "youtubeBrowserAbout", nil)
-}
-
-// YoutubeBrowserChoose says "Browser to sign in with"
-// in the language the app shows.
-func YoutubeBrowserChoose() string {
-	return Catalog.Say("youtubeBrowserChoose", nil)
-}
-
-// YoutubeBrowserChoose says "Browser to sign in with"
-// in the language of msgs.
-func (msgs Messages) YoutubeBrowserChoose() string {
-	return Catalog.Format(msgs.locale, "youtubeBrowserChoose", nil)
-}
-
-// YoutubeBrowserDidntSignIn says "MixYun didn't sign in to YouTube Music"
-// in the language the app shows.
-func YoutubeBrowserDidntSignIn() string {
-	return Catalog.Say("youtubeBrowserDidntSignIn", nil)
-}
-
-// YoutubeBrowserDidntSignIn says "MixYun didn't sign in to YouTube Music"
-// in the language of msgs.
-func (msgs Messages) YoutubeBrowserDidntSignIn() string {
-	return Catalog.Format(msgs.locale, "youtubeBrowserDidntSignIn", nil)
 }
 
 // YoutubeBrowserForm says "MixYun opens the browser with a new, empty profile of its own, at YouTube Music's sign-in. Sign in there as in any br…"
@@ -31508,25 +31496,25 @@ func (msgs Messages) YoutubeBrowserForm() string {
 	return Catalog.Format(msgs.locale, "youtubeBrowserForm", nil)
 }
 
-// YoutubeBrowserHint says "Closing the browser, or cancel, ends the sign-in, as do 10 minutes without one. MixYun reads the new profile alone, n…"
+// YoutubeBrowserHint says "Your session is encrypted on this device. Sign-in times out after 10 minutes."
 // in the language the app shows.
 func YoutubeBrowserHint() string {
 	return Catalog.Say("youtubeBrowserHint", nil)
 }
 
-// YoutubeBrowserHint says "Closing the browser, or cancel, ends the sign-in, as do 10 minutes without one. MixYun reads the new profile alone, n…"
+// YoutubeBrowserHint says "Your session is encrypted on this device. Sign-in times out after 10 minutes."
 // in the language of msgs.
 func (msgs Messages) YoutubeBrowserHint() string {
 	return Catalog.Format(msgs.locale, "youtubeBrowserHint", nil)
 }
 
-// YoutubeBrowserNone says "MixYun signs in through Firefox or Zen, and found neither. Google refuses a sign-in in Chrome, Edge and the others ma…"
+// YoutubeBrowserNone says "Sign in on Google’s page in MixYun, or import an existing browser session."
 // in the language the app shows.
 func YoutubeBrowserNone() string {
 	return Catalog.Say("youtubeBrowserNone", nil)
 }
 
-// YoutubeBrowserNone says "MixYun signs in through Firefox or Zen, and found neither. Google refuses a sign-in in Chrome, Edge and the others ma…"
+// YoutubeBrowserNone says "Sign in on Google’s page in MixYun, or import an existing browser session."
 // in the language of msgs.
 func (msgs Messages) YoutubeBrowserNone() string {
 	return Catalog.Format(msgs.locale, "youtubeBrowserNone", nil)
@@ -31554,30 +31542,6 @@ func YoutubeBrowserSignInWith(browser string) string {
 // in the language of msgs.
 func (msgs Messages) YoutubeBrowserSignInWith(browser string) string {
 	return Catalog.Format(msgs.locale, "youtubeBrowserSignInWith", map[string]any{"browser": browser})
-}
-
-// YoutubeBrowserSignedIn says "Signed in to YouTube Music"
-// in the language the app shows.
-func YoutubeBrowserSignedIn() string {
-	return Catalog.Say("youtubeBrowserSignedIn", nil)
-}
-
-// YoutubeBrowserSignedIn says "Signed in to YouTube Music"
-// in the language of msgs.
-func (msgs Messages) YoutubeBrowserSignedIn() string {
-	return Catalog.Format(msgs.locale, "youtubeBrowserSignedIn", nil)
-}
-
-// YoutubeBrowserTitle says "Sign in with your browser"
-// in the language the app shows.
-func YoutubeBrowserTitle() string {
-	return Catalog.Say("youtubeBrowserTitle", nil)
-}
-
-// YoutubeBrowserTitle says "Sign in with your browser"
-// in the language of msgs.
-func (msgs Messages) YoutubeBrowserTitle() string {
-	return Catalog.Format(msgs.locale, "youtubeBrowserTitle", nil)
 }
 
 // YoutubeBrowserWaiting says "waiting for {browser}…"

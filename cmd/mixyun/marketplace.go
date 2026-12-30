@@ -13,6 +13,7 @@ import (
 
 	"github.com/mixyun/mixyun/internal/addons"
 	"github.com/mixyun/mixyun/internal/app"
+	"github.com/mixyun/mixyun/internal/media"
 	"github.com/mixyun/mixyun/internal/pluginsources"
 	"github.com/mixyun/mixyun/internal/settings"
 	"github.com/mixyun/mixyun/locales"
@@ -429,7 +430,7 @@ func (s *shell) installedPlugin(e addons.Entry) (addons.Plugin, bool) {
 func (s *shell) pluginAccountActions(p addons.Plugin, market bool) {
 	if slices.Contains(p.Permissions, "sources.provider") {
 		if sourceAccount(p.Source) {
-			s.providerAccountActions(p)
+			s.providerAccountActions(p, market)
 		}
 		return
 	}
@@ -467,7 +468,7 @@ func (s *shell) pluginAccountActions(p addons.Plugin, market bool) {
 }
 
 // Provider sessions are managed by the host.
-func (s *shell) providerAccountActions(p addons.Plugin) {
+func (s *shell) providerAccountActions(p addons.Plugin, market bool) {
 	label := locales.SettingsTabAccounts()
 	if (p.Source == settings.SourceYouTubeMusic || p.Source == "youtube-music") && !s.accounts().YouTube.SignedIn {
 		label = locales.AccountSettingsYouTubeSignInButton()
@@ -482,8 +483,16 @@ func (s *shell) providerAccountActions(p addons.Plugin) {
 			s.button(key, locales.AccountSettingsSignOut(), false).Disabled(busy).OnClick(s.signOutOfSpotify)
 		}
 	case settings.SourceYouTubeMusic, "youtube-music":
-		if s.accounts().YouTube.SignedIn {
+		if yt := s.accounts().YouTube; yt.SignedIn {
 			s.button(key, locales.AccountSettingsSignOut(), false).Disabled(busy).OnClick(s.signOutOfYouTube)
+			if market && yt.Account != nil && yt.Account.Name != "" {
+				ui.Row().Style(style.Width(style.Fill), style.Align(style.Center), style.Gap(6)).Children(func() {
+					if photo := yt.Account.Photo; strings.HasPrefix(photo, "https://") {
+						s.cover("youtube-account-photo", []media.Image{{URL: photo}}, 22, true)
+					}
+					ui.Text(locales.AccountSettingsSignedInAs(yt.Account.Name)).Style(style.MinWidth(0), style.SingleLine(true), style.FontSize(s.lk.captionSize()), style.TextColor(s.lk.muted))
+				})
+			}
 		}
 	case settings.SourceNavidrome:
 		if s.accounts().Navidrome.SignedIn {
@@ -522,10 +531,10 @@ func (s *shell) openProviderAccount(source string) {
 func (s *shell) closeProviderAccount() {
 	switch s.providerForm {
 	case settings.SourceYouTubeMusic, "youtube-music":
-		s.youtubeCookies.pasted = ""
-		if cancel := s.youtubeBrowser.cancel; cancel != nil {
+		if cancel := s.youtubeLogin.cancel; cancel != nil {
 			cancel()
 		}
+		s.youtubeLogin = youtubeLoginForm{}
 	case settings.SourceNavidrome:
 		s.navidromePassword = ""
 	case settings.SourceJellyfin:
@@ -547,7 +556,16 @@ func (s *shell) providerAccountDialog() {
 			s.closeProviderAccount()
 		}
 	})
-	s.dialog(open, dialogOptions{key: "provider-account", title: locales.SettingsTabAccounts(), width: 760}, func() {
+	options := dialogOptions{key: "provider-account", title: locales.SettingsTabAccounts(), width: 760}
+	login := s.youtubeFormOpen() && !s.accounts().YouTube.SignedIn
+	if login {
+		options.title, options.width = locales.AccountSettingsYouTubeSignInTitle(), 460
+	}
+	s.dialog(open, options, func() {
+		if login {
+			s.youtubeLoginBody()
+			return
+		}
 		switch source {
 		case settings.SourceYouTubeMusic, "youtube-music":
 			s.youtubeAccount(s.accounts().YouTube)
@@ -561,6 +579,15 @@ func (s *shell) providerAccountDialog() {
 			s.nasSettings()
 		}
 	}, func() {
+		if login && s.youtubeLogin.page != "" && s.signingIn == "" {
+			s.dialogButton("youtube-back", locales.WelcomeBack(), false).OnClick(func() {
+				if s.youtubeLogin.page == "paste" {
+					s.youtubeLoginPage("more")
+				} else {
+					s.youtubeLoginPage("")
+				}
+			})
+		}
 		s.dialogButton("provider-close", locales.TrackInfoClose(), false).OnClick(func() { open.Set(false) })
 	})
 }

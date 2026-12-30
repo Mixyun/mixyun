@@ -1,4 +1,4 @@
 {
-  "prompt": "Origin: a capture of MixYun 0.5.9 (main at 7b51689) in its default look (the Blend layout, the Mix theme), at 125% zoom in a 1920-wide window, playing YouTube Music silently in a demo profile, signed out: Settings › Accounts › YouTube Music, signed out, with its three ways to sign in.",
-  "createdAt": "2026-11-07T00:00:00.000Z"
+  "prompt": "Origin: MixYun's UI tester rendering Settings › Accounts › Sign in to YouTube Music in a 1280 by 820 window with the Blend layout, Mix theme and simulated Firefox detection. No account or browser session was used.",
+  "createdAt": "2026-12-30T00:00:00.000Z"
 }
