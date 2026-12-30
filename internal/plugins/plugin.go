@@ -51,8 +51,9 @@ type plugin struct {
 	readyOnce   sync.Once
 	// work counts the calls of the API at work beside the loop, which only
 	// the loop starts.
-	work  sync.WaitGroup
-	stats callStats
+	work     sync.WaitGroup
+	qqStream *qrStream
+	stats    callStats
 	// Loop-owned counters include completed work awaiting delivery. Calls
 	// originate on arbitrary host goroutines and use a nonblocking semaphore.
 	asyncCount, networkCount int
@@ -255,6 +256,9 @@ func (pl *plugin) globals() {
 	performance.Set("now", func() float64 { return float64(time.Since(pl.start).Microseconds()) / 1000 })
 	vm.Set("performance", performance)
 	vm.Set("fetch", pl.fetch)
+	if pl.id == "qqmusic" {
+		vm.Set("qqMusicQR", pl.qqMusicQR)
+	}
 	vm.Set("atob", func(call sobek.FunctionCall) sobek.Value {
 		if len(call.Arguments) == 0 {
 			panic(vm.NewTypeError("atob requires 1 argument"))
