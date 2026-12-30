@@ -107,7 +107,6 @@
     <symbol id="i-search" viewBox="0 0 24 24"><path d="M10.5 17a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13ZM15.2 15.2 20.5 20.5" /></symbol>
     <symbol id="i-queue" viewBox="0 0 24 24"><path d="M3.5 6h11M3.5 11h11M3.5 16h7M17 13.5v7l4.5-3.5z" /></symbol>
     <symbol id="i-library" viewBox="0 0 24 24"><path d="M4 20V4M8 20V4M12.5 20 11 4.5M16 20l3.5-15" /></symbol>
-    <symbol id="i-compass" viewBox="0 0 24 24"><path d="M12 20.5a8.5 8.5 0 1 0 0-17 8.5 8.5 0 0 0 0 17ZM15.5 8.5l-2 5-5 2 2-5z" /></symbol>
     <symbol id="i-lyrics" viewBox="0 0 24 24"><path d="M4.5 5h15v10.5H11l-4.5 4v-4h-2zM8 9h8M8 12h5" /></symbol>
     <symbol id="i-keyboard" viewBox="0 0 24 24"><path d="M3 6.5h18v11H3zM6.5 10h.01M10 10h.01M13.5 10h.01M17 10h.01M7.5 14h9" /></symbol>
     <symbol id="i-account" viewBox="0 0 24 24"><path d="M12 11.5a3.75 3.75 0 1 0 0-7.5 3.75 3.75 0 0 0 0 7.5ZM4.5 20.5c.9-3.6 3.9-5.8 7.5-5.8s6.6 2.2 7.5 5.8" /></symbol>
@@ -134,7 +133,6 @@
     <!-- MixYun's own icons, as the app draws them (icons.go). -->
     <symbol id="a-home" viewBox="0 0 24 24"><path d="M3.5 11 12 3.5l8.5 7.5M5.5 9.5V20h5v-6h3v6h5V9.5" /></symbol>
     <symbol id="a-search" viewBox="0 0 24 24"><path d="M10.5 17a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13ZM15.2 15.2 20.5 20.5" /></symbol>
-    <symbol id="a-compass" viewBox="0 0 24 24"><path d="M12 20.5a8.5 8.5 0 1 0 0-17 8.5 8.5 0 0 0 0 17ZM15.5 8.5l-2 5-5 2 2-5z" /></symbol>
     <symbol id="a-library" viewBox="0 0 24 24"><path d="M4 20V4M8 20V4M12.5 20 11 4.5M16 20l3.5-15" /></symbol>
     <symbol id="a-stats" viewBox="0 0 24 24"><path d="M4 20V12M9.33 20V6M14.67 20v-9M20 20V4M3 20.5h18" /></symbol>
     <symbol id="a-store" viewBox="0 0 24 24"><path d="M3.5 3.5h7v7h-7zM13.5 3.5h7v7h-7zM3.5 13.5h7v7h-7zM13.5 13.5h7v7h-7z" /></symbol>
@@ -248,7 +246,6 @@
               <ul class="app-nav">
                 <li><svg width="22" height="22"><use href="#a-home" /></svg>Home</li>
                 <li data-rail-search><svg width="22" height="22"><use href="#a-search" /></svg>Search</li>
-                <li><svg width="22" height="22"><use href="#a-compass" /></svg>Explore</li>
                 <li><svg width="22" height="22"><use href="#a-library" /></svg>Library</li>
                 <li><svg width="22" height="22"><use href="#a-stats" /></svg>Stats</li>
                 <li><svg width="22" height="22"><use href="#a-store" /></svg>Marketplace</li>
@@ -490,7 +487,6 @@
           <button class="tab" role="tab" id="tab-search" aria-controls="panel-search" aria-selected="true" data-accent="#d671a1"><svg class="icon" width="20" height="20" aria-hidden="true"><use href="#i-search" /></svg>Search</button>
           <button class="tab" role="tab" id="tab-queue" aria-controls="panel-queue" aria-selected="false" tabindex="-1" data-accent="#edc45a"><svg class="icon" width="20" height="20" aria-hidden="true"><use href="#i-queue" /></svg>Queue</button>
           <button class="tab" role="tab" id="tab-library" aria-controls="panel-library" aria-selected="false" tabindex="-1" data-accent="#d86ea1"><svg class="icon" width="20" height="20" aria-hidden="true"><use href="#i-library" /></svg>Library</button>
-          <button class="tab" role="tab" id="tab-explore" aria-controls="panel-explore" aria-selected="false" tabindex="-1" data-accent="#edc55a"><svg class="icon" width="20" height="20" aria-hidden="true"><use href="#i-compass" /></svg>Explore</button>
           <button class="tab" role="tab" id="tab-lyrics" aria-controls="panel-lyrics" aria-selected="false" tabindex="-1" data-accent="#5ebde8"><svg class="icon" width="20" height="20" aria-hidden="true"><use href="#i-lyrics" /></svg>Lyrics and sound</button>
           <button class="tab" role="tab" id="tab-keyboard" aria-controls="panel-keyboard" aria-selected="false" tabindex="-1" data-accent="#d671a1"><svg class="icon" width="20" height="20" aria-hidden="true"><use href="#i-keyboard" /></svg>Keyboard</button>
           <button class="tab" role="tab" id="tab-accounts" aria-controls="panel-accounts" aria-selected="false" tabindex="-1" data-accent="#d671a1"><svg class="icon" width="20" height="20" aria-hidden="true"><use href="#i-account" /></svg>Accounts</button>
@@ -521,12 +517,6 @@
             <h3>Liked songs, mixes, podcasts and downloads</h3>
             <p>Like songs from either service and keep them together. Mixes hold tracks of both, and a Spotify or YouTube Music playlist imports into one. Library › Podcasts keeps the shows you follow, and Library › Downloads what plays without the network.</p>
             <p class="note">Your history and listening stats, day by day, sit beside them. Playlists of up to 20,000 tracks load in full.</p>
-          </div>
-
-          <div class="panel" role="tabpanel" id="panel-explore" aria-labelledby="tab-explore" data-shot="explore" data-alt="MixYun's Explore page: new albums and singles, and what's trending, in rows of covers." hidden>
-            <h3>Find what you have not heard yet</h3>
-            <p>New albums and singles, the charts of your country, and dozens of moods and genres, each opening its playlists. Under now playing, songs, playlists and artists like what you hear.</p>
-            <p class="note">Explore comes from YouTube Music, so it needs no account. YouTube's live radio channels play too.</p>
           </div>
 
           <div class="panel" role="tabpanel" id="panel-lyrics" aria-labelledby="tab-lyrics" data-shot="lyrics" data-alt="The lyrics panel beside the library, following アイドル line by line, with its Synced, Translate and Romaji switches." hidden>

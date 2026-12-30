@@ -214,7 +214,7 @@ func TestReturnPlaylistFilter(t *testing.T) {
 	if s.searching("playlist:"+p.ID) != "Midnight" || !tt.HasText("Midnight City 0") {
 		t.Errorf("first filter not restored: %q", s.searching("playlist:"+p.ID))
 	}
-	s.navigate("/explore")
+	s.navigate("/library")
 	settle(tt)
 	if s.router.CanGoForward() {
 		t.Fatal("new page kept forward history")

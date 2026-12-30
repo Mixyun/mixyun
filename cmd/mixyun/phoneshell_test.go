@@ -222,8 +222,9 @@ func TestPhoneTabs(t *testing.T) {
 		if !tt.Focused(locales.TopbarSearch()) {
 			t.Error("tapping search did not focus the keyboard")
 		}
-		tapOn(t, s, tt, s.lk.words(locales.ExploreTitle()))
-		check("/explore", 0, true)
+		if tt.HasText(s.lk.words("Explore")) {
+			t.Error("YouTube Music added Explore to phone search")
+		}
 		tapTab(s, tt, w, h, 0, 3)
 		check("/settings/playback", 3, true)
 		tapOn(t, s, tt, locales.TopbarBack())
@@ -269,11 +270,6 @@ func TestPhoneDrawerDestinations(t *testing.T) {
 		tapTab(s, tt, w, h, 24, 2)
 		if _, ok := tt.Find(s.lk.words(locales.LibraryPodcasts())); ok {
 			t.Error("disabled podcasts shown")
-		}
-		tapTab(s, tt, w, h, 24, 0)
-		tapOn(t, s, tt, locales.TopbarSearch())
-		if _, ok := tt.Find(s.lk.words(locales.ExploreTitle())); ok {
-			t.Error("disabled explore shown")
 		}
 	}
 }

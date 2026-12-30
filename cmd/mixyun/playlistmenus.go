@@ -2,143 +2,15 @@ package main
 
 import (
 	"context"
-	"net/url"
 	"slices"
 	"time"
 
-	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
-	"github.com/mixyun/mixyun/internal/app"
 	"github.com/mixyun/mixyun/internal/media"
 	"github.com/mixyun/mixyun/internal/player"
 	"github.com/mixyun/mixyun/locales"
 )
-
-// exploreTabs are the tabs of Explore, by their ids; exploreTabLabels are
-// their names, in the language the app shows.
-var exploreTabs = []string{"new", "charts", "moods"}
-
-func exploreTabLabels() []string {
-	return []string{locales.ExploreTabNew(), locales.ExploreTabCharts(), locales.ExploreTabMoods()}
-}
-
-// moodPath is the page of a mood or a genre.
-func moodPath(params string) string { return "/mood/" + url.PathEscape(params) }
-
-// explorePage shows what is new on YouTube Music, its charts, and its
-// moods and genres, each opening on playlists of its own.
-func (s *shell) explorePage(tab string) {
-	selected := 0
-	for i, t := range exploreTabs {
-		if t == tab {
-			selected = i
-		}
-	}
-	sel := ui.NewSignal(selected)
-	ui.Watch(sel.Get, func(v, prev int) {
-		if v != prev && v >= 0 && v < len(exploreTabs) {
-			s.router.Replace("/explore/" + exploreTabs[v])
-		}
-	})
-	s.pageScroll(func() {
-		s.pageHeader(locales.ExploreTitle(), exploreTabLabels(), sel)
-		switch exploreTabs[selected] {
-		case "new":
-			s.shelvesOf("explore", "what is new", s.svc.Catalog.Explore)
-		case "charts":
-			s.shelvesOf("charts", "the charts", s.svc.Catalog.Charts)
-		case "moods":
-			s.moods()
-		}
-	})
-}
-
-// shelvesOf shows the shelves load gives.
-func (s *shell) shelvesOf(key, what string, load func(ctx context.Context) ([]media.Shelf, error)) {
-	res := fetch(s, key, load)
-	switch {
-	case !res.done:
-		s.loading()
-	case res.err != nil:
-		s.problem(res.err, func() { s.forget(key) })
-	case len(res.value) == 0:
-		s.emptyLine(locales.ExploreNothingHere())
-	default:
-		s.shelves(key, res.value)
-	}
-	_ = what
-}
-
-// moods shows the moods and genres as flat tiles, by group.
-func (s *shell) moods() {
-	res := fetch(s, "moods", s.svc.Catalog.Moods)
-	switch {
-	case !res.done:
-		s.loading()
-		return
-	case res.err != nil:
-		s.problem(res.err, func() { s.forget("moods") })
-		return
-	}
-	n := 0
-	for gi, g := range res.value {
-		s.sectionTitle(g.Title)
-		ui.Box().Key("moods-"+count(gi)).Style(style.Columns(style.Repeat(s.moodColumns(), style.Fr(1))), style.GapX(8), style.GapY(8), style.Margin(0, 0, 48)).Children(func() {
-			for mi, m := range g.Moods {
-				tone := n % 4
-				n++
-				params := m.Params
-				s.moodTile("mood-"+count(gi)+"-"+count(mi), tone, m.Title, locales.ExploreMoodPlaylists(m.Title), func() {
-					s.navigate(moodPath(params))
-				})
-			}
-		})
-	}
-}
-
-func (s *shell) moodColumns() int {
-	return max(2, int(s.paneWidth()-2*s.lk.gutter)/180)
-}
-
-// moodTile is a flat tile of title, label telling what it opens.
-func (s *shell) moodTile(key string, tone int, title, label string, open func()) {
-	k := &s.lk
-	attrs := []style.Attr{
-		style.Height(96), style.Padding(12), style.Align(style.Start), style.Justify(style.Start),
-		style.Background(k.tile(tone)), style.Radius(k.radius), style.Cursor(style.CursorPointer),
-		style.Pressed(style.Scale(0.97)),
-	}
-	if k.moves() {
-		attrs = append(attrs, ui.Animate(&ui.Transition{Animation: k.spring(true), Pose: true}))
-	}
-	t := s.buttonBase().Style(attrs...).Label(label)
-	t.OnClick(open)
-	t.Children(func() {
-		ui.Text(k.words(title)).Style(style.FontSize(k.size(1.375)), style.FontWeight(style.Weight(k.titleWeight())), style.Font(k.display), style.TextColor(k.tileText), style.MaxLines(2))
-	})
-}
-
-// moodPage shows the playlists of a mood or a genre.
-func (s *shell) moodPage(params string) {
-	key := "mood:" + params
-	res := fetch(s, key, func(ctx context.Context) (app.MoodPage, error) { return s.svc.Catalog.Mood(ctx, params) })
-	s.pageScroll(func() {
-		title := locales.ExploreMood()
-		if res.done && res.err == nil && res.value.Title != "" {
-			title = res.value.Title
-		}
-		s.pageHeader(title, nil, nil)
-		switch {
-		case !res.done:
-			s.loading()
-		case res.err != nil:
-			s.problem(res.err, func() { s.forget(key) })
-		default:
-			s.shelves(key, res.value.Shelves)
-		}
-	})
-}
 
 // listOnYouTube lists the playlists of the user's library on YouTube
 // Music; tests answer for YouTube.

@@ -16,14 +16,13 @@ import (
 	"github.com/mixyun/mixyun/internal/app"
 	"github.com/mixyun/mixyun/internal/media"
 	"github.com/mixyun/mixyun/internal/player"
-	"github.com/mixyun/mixyun/internal/youtube"
 	"github.com/mixyun/mixyun/locales"
 	"github.com/mixyun/mixyun/lyrics"
 )
 
 // The tests refresh pages whose asks stay on the computer, or fail before
 // they leave it: a mix of the user's, an album of a malformed ID. Home,
-// Search, Explore and Settings › About and Playback ask the services, run
+// Search and Settings › About and Playback ask the services, run
 // yt-dlp or ask GitHub.
 
 // waitRefreshed draws frames until the refresh ended, and what it asked
@@ -267,7 +266,6 @@ func TestRefreshShown(t *testing.T) {
 	for path, want := range map[string][]string{
 		"/":               {"home:spotify", "home:youtube", "releases", "tools"},
 		"/settings/about": {"release"},
-		"/explore/charts": {"charts"},
 	} {
 		show(s, tt, path)
 		tt.Frame()
@@ -333,13 +331,13 @@ func TestPhonePagesRest(t *testing.T) {
 func TestRefreshShownPageOnly(t *testing.T) {
 	s := newTestShell(t)
 	tt := tester(t, s)
-	s.loads["moods"] = &loaded[[]youtube.MoodGroup]{done: true}
-	show(s, tt, "/explore")
-	s.navigate("/explore/moods")
+	badAlbum(s)
+	show(s, tt, "/")
+	s.navigate("/album/al-x")
 	s.drain()
-	tt.Frame() // the new releases slide away, the moods come over them
-	if !s.shown["moods"] || s.shown["explore"] {
-		t.Errorf("the moods, as the new releases slide away, refresh %v", s.shown)
+	tt.Frame()
+	if !s.shown["album:al-x"] || s.shown["home:youtube"] {
+		t.Errorf("the album, as Home slides away, refreshes %v", s.shown)
 	}
 }
 

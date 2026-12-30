@@ -4,7 +4,7 @@ package main
 // The lists the services make leave out the songs, videos and albums
 // marked explicit, one filter for each kind of list, as the pages read
 // them: what a search found and what the search box suggests, the shelves
-// (of Home, Explore, the moods and genres and the now playing page), an
+// (of Home and the now playing page), an
 // artist's page, the playlists and mixes that aren't the user's own, the
 // new releases of the artists they follow and the songs suggested for a
 // playlist. The user's own lists, the library and the queue list them,

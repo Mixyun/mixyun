@@ -544,13 +544,8 @@ func (s *shell) recentSearches() {
 			ui.Text(locales.SearchIntro()).Style(style.FontSize(k.subtitleSize()), style.FontWeight(style.Weight(k.leadWeight())), style.MaxWidth(640))
 			s.button("start-typing", locales.SearchStartTyping(), true).OnClick(s.focusSearch)
 		})
-	} else {
-		if s.sourceOn(media.SourceYouTube) {
-			s.listGroup(func() { s.listRow("explore", locales.ExploreTitle(), icon("compass"), "/explore") })
-		}
-		if len(searches) == 0 {
-			s.emptyLine(locales.SearchIntro())
-		}
+	} else if len(searches) == 0 {
+		s.emptyLine(locales.SearchIntro())
 	}
 	if len(searches) == 0 {
 		return

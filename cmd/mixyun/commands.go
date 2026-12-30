@@ -101,7 +101,6 @@ func (s *shell) builtinCommands() []command {
 		{"player.openFiles", locales.CmdPlayerOpenFiles(), "Mod+O", locales.CmdGroupPlayback(), s.openMusicFiles},
 		{"go.home", locales.CmdGoHome(), "Alt+1", locales.CmdGroupGoTo(), func() { s.navigate("/") }},
 		{"go.search", locales.RailSearch(), "Mod+F", locales.CmdGroupGoTo(), s.focusSearch},
-		{"go.explore", locales.ExploreTitle(), "Alt+5", locales.CmdGroupGoTo(), func() { s.navigate("/explore") }},
 		{"go.library", locales.RailLibrary(), "Alt+2", locales.CmdGroupGoTo(), func() { s.navigate("/library") }},
 		{"go.liked", locales.RailLikedSongs(), "Alt+3", locales.CmdGroupGoTo(), func() { s.navigate("/library/liked") }},
 		{"go.downloads", locales.RailDownloads(), "", locales.CmdGroupGoTo(), func() { s.navigate("/library/downloads") }},

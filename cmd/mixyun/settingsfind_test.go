@@ -145,7 +145,7 @@ func TestSettingsFindLocation(t *testing.T) {
 	if s.find.query != "tray" || !tt.HasText("Close to the tray") || tt.HasText("Crossfade") {
 		t.Fatalf("the box holds %q; the page shows %q", s.find.query, tt.Texts())
 	}
-	show(s, tt, "/explore")
+	show(s, tt, "/library")
 	click(t, s, tt, "Back")
 	tt.Advance(time.Second)
 	if got := s.router.Location(); got != "/settings/playback?q=tray" || s.find.query != "tray" {
@@ -572,7 +572,7 @@ func TestSettingsSearchCommand(t *testing.T) {
 	s := newTestShell(t)
 	tt := testerOf(t, s, 1280, 2400)
 	show(s, tt, settingsPath("", "tray"))
-	show(s, tt, "/explore")
+	show(s, tt, "/library")
 	runCommand(t, s, tt, "go.settingsSearch")
 	if got := s.router.Location(); got != "/settings" || s.find.query != "" {
 		t.Errorf("the command went to %q, the box holding %q", got, s.find.query)

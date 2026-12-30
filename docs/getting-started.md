@@ -56,15 +56,14 @@ In the Flatpak, start at login goes through your desktop, which may ask you firs
 
 Use the floating tabs for **Home**, **Roam**, **Library** and **Settings**. Each tab remembers the page you left. Tap the selected tab again to return to its start.
 
-Tap the search field on Home or the empty player bar to search. Swipe through result categories. **Explore** appears before you type when YouTube Music is enabled. In Library, tap **+** to create a mix or scroll down to Stats, Marketplace and plugin pages.
+Tap the search field on Home or the empty player bar to search. Swipe through result categories. In Library, tap **+** to create a mix or scroll down to Stats, Marketplace and plugin pages.
 
 ### The sidebar
 
-The sidebar on the left has the search field above MixYun's pages: Home, Explore, Roam, Library, Stats, [Marketplace](marketplace.md), then any custom pages plugins add, with [Settings](settings.md) at the foot. Under them, Your mixes lists your liked songs, your downloads once you have some, and each [mix](library.md#mixes) you made, with how many tracks each holds; its + button makes a new mix. The button beside MixYun's name folds the sidebar to its icons, as Ctrl+B (⌘B on macOS) does; in a narrow window it folds by itself. When the sidebar is folded, the search field shows as a magnifier that opens over the page when clicked or focused with Ctrl+F (⌘F on macOS).
+The sidebar on the left has the search field above MixYun's pages: Home, Roam, Library, Stats, [Marketplace](marketplace.md), then any custom pages plugins add, with [Settings](settings.md) at the foot. Under them, Your mixes lists your liked songs, your downloads once you have some, and each [mix](library.md#mixes) you made, with how many tracks each holds; its + button makes a new mix. The button beside MixYun's name folds the sidebar to its icons, as Ctrl+B (⌘B on macOS) does; in a narrow window it folds by itself. When the sidebar is folded, the search field shows as a magnifier that opens over the page when clicked or focused with Ctrl+F (⌘F on macOS).
 
 - **Home** has your own tiles first (Jump back in, Liked songs, Your mixes), then your shelves (Recently played, [New from artists you follow](library.md#new-releases)), and shelves from YouTube Music, Spotify, and enabled music-source plugins. The pivots at the top filter by source, and [Edit home](home.md#arrange-home) moves, hides and adds shelves.
 - **Roam** is MixYun's built-in multi-source recommendation player: pick **Familiar**, **Balanced**, or **Explore** mode, browse era/language/genre tags and plugin tags, see recommendation reasons, and manage your local taste profile — see [Roam](playing-music.md#roam).
-- **Explore** has YouTube Music's new albums, singles and trending songs, its charts, and its moods and genres, each with playlists of its own.
 - **Library** has your liked songs, mixes, podcasts, downloads and history, plus source tabs for Spotify, YouTube Music, Navidrome, Jellyfin, WebDAV NAS, local files, and enabled music-source plugins: see [Your library](library.md).
 - **Stats** shows what you listened to, day by day: see [Stats](library.md#stats).
 
@@ -103,7 +102,7 @@ The command palette, Ctrl+K (⌘K on macOS), finds every command by its name, pl
 | Ctrl+L, Ctrl+D | Like or dislike what plays |
 | Ctrl+F | Search |
 | Ctrl+J | Show or hide the queue |
-| Alt+1 to Alt+5 (⌥ on macOS) | Home, Library, Liked songs, Now playing, Explore |
+| Alt+1 to Alt+4 (⌥ on macOS) | Home, Library, Liked songs, Now playing |
 | Ctrl+M | Mini player |
 | Ctrl+B | Fold or unfold the sidebar |
 | Ctrl+, | Settings |
@@ -116,7 +115,7 @@ On macOS, ⌘ takes the place of Ctrl in every one of them. The [media keys](des
 
 With no account at all, MixYun:
 
-- searches YouTube Music (and local files) and plays them, with Home shelves, Roam, Explore, artists, albums, playlists, [podcasts](podcasts.md) and [radios](playing-music.md#autoplay-and-radios);
+- searches YouTube Music (and local files) and plays them, with Home shelves, Roam, artists, albums, playlists, [podcasts](podcasts.md) and [radios](playing-music.md#autoplay-and-radios);
 - keeps your liked songs, dislikes, mixes, history and stats on your computer, in [your library](library.md);
 - shows [lyrics](lyrics.md), [downloads tracks](library.md#downloads) to play without the network, and keeps the tracks you played in its [offline cache](library.md#the-offline-cache);
 - shows what plays on your [Discord profile](desktop.md#discord), from the Discord app on your computer, with nothing to set up (Settings › Desktop turns it off).

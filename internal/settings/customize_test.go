@@ -10,7 +10,7 @@ import (
 func TestCustomizeAllowsNoSources(t *testing.T) {
 	var s Settings
 	s.SourcesOff = append(slices.Clone(MusicSources), "nope", SourceSpotify)
-	s.SidebarHidden = []string{"home", "stats", "stats"}
+	s.SidebarHidden = []string{"home", "stats", "stats", "explore"}
 	s.HomePivot = "nope"
 	got := s.Clean()
 	if got.SourceOn(MusicSources[0]) || len(got.SourcesOff) != len(MusicSources) {

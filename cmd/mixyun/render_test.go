@@ -22,7 +22,6 @@ import (
 	"github.com/mixyun/mixyun/internal/player/playertest"
 	"github.com/mixyun/mixyun/internal/settings"
 	"github.com/mixyun/mixyun/internal/tools"
-	"github.com/mixyun/mixyun/internal/youtube"
 	"github.com/mixyun/mixyun/lyrics"
 )
 
@@ -316,13 +315,6 @@ func TestRender(t *testing.T) {
 		Spotify: media.SearchResults{Tracks: testTracks[3:]}, SpotifySignedIn: true}}
 	s.navigate(searchPath("midnight"))
 	renderTo(t, s, tt, dir, "search")
-
-	s.loads["moods"] = &loaded[[]youtube.MoodGroup]{done: true, value: []youtube.MoodGroup{
-		{Title: "Moods & moments", Moods: []youtube.Mood{{Title: "Chill", Params: "a"}, {Title: "Commute", Params: "b"}, {Title: "Energy boosters", Params: "c"}, {Title: "Feel good", Params: "d"}, {Title: "Focus", Params: "e"}, {Title: "Party", Params: "f"}}},
-		{Title: "Genres", Moods: []youtube.Mood{{Title: "Ambient", Params: "g"}, {Title: "Electronic", Params: "h"}, {Title: "Hip-hop", Params: "i"}}},
-	}}
-	s.navigate("/explore/moods")
-	renderTo(t, s, tt, dir, "explore-moods")
 
 	s.navigate("/settings/playback")
 	renderTo(t, s, tt, dir, "settings-playback")

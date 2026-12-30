@@ -2183,24 +2183,10 @@
   "exploreFinding": "Finding the tracks on YouTube Music…",
   "exploreLoadPlaylistsFailed": "Couldn't load your playlists",
   "exploreLoadingPlaylists": "Loading your playlists…",
-  "exploreMood": "Mood",
-  "exploreMoodPlaylists": "Playlists for {title}",
-  "@exploreMoodPlaylists": {
-    "placeholders": {
-      "title": {
-        "type": "String"
-      }
-    }
-  },
   "exploreNewMixItem": "New mix…",
   "exploreNewPlaylist": "New playlist…",
   "exploreNewYouTubePlaylist": "New playlist on YouTube Music",
   "exploreNoPlaylists": "No playlists of yours",
-  "exploreNothingHere": "YouTube Music shows nothing here right now.",
-  "exploreTabCharts": "Charts",
-  "exploreTabMoods": "Moods & genres",
-  "exploreTabNew": "New",
-  "exploreTitle": "Explore",
   "exportButton": "export",
   "exportFailed": "Couldn't export {title}: {error}",
   "@exportFailed": {
@@ -6305,7 +6291,7 @@
     }
   },
   "shortcutsSet": "set",
-  "sidebarAbout": "Home, Search, Library and Settings always show. Explore shows YouTube Music's alone, and leaves while it's off.",
+  "sidebarAbout": "Home, Search, Roam, Library and Settings always show.",
   "sidebarGroup": "Sidebar",
   "sidebarResetAbout": "Shows every page in the sidebar.",
   "skipAIDesc": "Skips the tracks YouTube labels as made with AI. YouTube labels only some of them, so others still play.",

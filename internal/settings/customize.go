@@ -36,7 +36,7 @@ var MusicSources = []string{SourceSpotify, SourceYouTubeMusic, SourceYouTube, So
 
 // SidebarPages are the sidebar's pages the user may hide, by their ids;
 // Home, Search, Library and Settings always show.
-var SidebarPages = []string{"explore", "stats", "marketplace"}
+var SidebarPages = []string{"stats", "marketplace"}
 
 // Customize is what the user chose the window shows: the music sources,
 // Home's pivot and the sidebar's pages.
