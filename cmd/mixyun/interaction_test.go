@@ -30,7 +30,7 @@ func tester(t *testing.T, s *shell) *ui.Tester { return testerOf(t, s, 1280, 820
 // testerOf is a window of the shell of a size.
 func testerOf(t testing.TB, s *shell, w, h int) *ui.Tester {
 	t.Helper()
-	for _, key := range []string{"home:spotify", "home:youtube", "explore", "charts"} {
+	for _, key := range []string{"home:spotify", "home:youtube"} {
 		s.loads[key] = &loaded[[]media.Shelf]{done: true}
 	}
 	// About asks GitHub for the newest release, unless the test tells it.
@@ -72,7 +72,7 @@ func TestNavigation(t *testing.T) {
 	s := newTestShell(t)
 	tt := tester(t, s)
 	for _, n := range []struct{ label, path string }{
-		{"library", "/library"}, {"stats", "/stats"}, {"settings", "/settings"}, {"explore", "/explore"}, {"home", "/"},
+		{"library", "/library"}, {"stats", "/stats"}, {"settings", "/settings"}, {"roam", "/roam"}, {"home", "/"},
 	} {
 		click(t, s, tt, n.label)
 		if got := s.router.Path(); got != n.path {
@@ -80,7 +80,7 @@ func TestNavigation(t *testing.T) {
 		}
 	}
 	click(t, s, tt, "Back")
-	if got := s.router.Path(); got != "/explore" {
+	if got := s.router.Path(); got != "/roam" {
 		t.Errorf("back went to %q", got)
 	}
 }

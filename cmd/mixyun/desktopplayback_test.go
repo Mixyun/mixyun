@@ -13,8 +13,8 @@ import (
 // Watch a different shelf from the tracks being played. A cache hit alone
 // isn't enough: the cover must be present on the very first frame.
 func TestDesktopTransportKeepsShelf(t *testing.T) {
-	for _, path := range []string{"/", "/explore"} {
-		t.Run(path, func(t *testing.T) {
+	for _, key := range []string{"home:youtube", "home:spotify"} {
+		t.Run(key, func(t *testing.T) {
 			s := newTestShell(t)
 			const url = "fixture:shelf"
 			src := &scriptedArt{}
@@ -30,12 +30,8 @@ func TestDesktopTransportKeepsShelf(t *testing.T) {
 			s.settle(t, func(st player.State) bool { return st.Playing && !st.Loading })
 			tt := testerOf(t, s, 1280, 1350)
 			defer tt.Close()
-			key := "home:youtube"
-			if path != "/" {
-				key = "explore"
-			}
 			s.loads[key] = &loaded[[]media.Shelf]{done: true, value: []media.Shelf{{Title: "Other shelf", Items: itemsOfTracks(tracks...)}}}
-			show(s, tt, path)
+			show(s, tt, "/")
 			settle(tt)
 			r, ok := tt.Find(tracks[1].Title)
 			if !ok {

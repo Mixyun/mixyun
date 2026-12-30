@@ -9856,30 +9856,6 @@ func (msgs Messages) ExploreLoadingPlaylists() string {
 	return Catalog.Format(msgs.locale, "exploreLoadingPlaylists", nil)
 }
 
-// ExploreMood says "Mood"
-// in the language the app shows.
-func ExploreMood() string {
-	return Catalog.Say("exploreMood", nil)
-}
-
-// ExploreMood says "Mood"
-// in the language of msgs.
-func (msgs Messages) ExploreMood() string {
-	return Catalog.Format(msgs.locale, "exploreMood", nil)
-}
-
-// ExploreMoodPlaylists says "Playlists for {title}"
-// in the language the app shows.
-func ExploreMoodPlaylists(title string) string {
-	return Catalog.Say("exploreMoodPlaylists", map[string]any{"title": title})
-}
-
-// ExploreMoodPlaylists says "Playlists for {title}"
-// in the language of msgs.
-func (msgs Messages) ExploreMoodPlaylists(title string) string {
-	return Catalog.Format(msgs.locale, "exploreMoodPlaylists", map[string]any{"title": title})
-}
-
 // ExploreNewMixItem says "New mix…"
 // in the language the app shows.
 func ExploreNewMixItem() string {
@@ -9926,66 +9902,6 @@ func ExploreNoPlaylists() string {
 // in the language of msgs.
 func (msgs Messages) ExploreNoPlaylists() string {
 	return Catalog.Format(msgs.locale, "exploreNoPlaylists", nil)
-}
-
-// ExploreNothingHere says "YouTube Music shows nothing here right now."
-// in the language the app shows.
-func ExploreNothingHere() string {
-	return Catalog.Say("exploreNothingHere", nil)
-}
-
-// ExploreNothingHere says "YouTube Music shows nothing here right now."
-// in the language of msgs.
-func (msgs Messages) ExploreNothingHere() string {
-	return Catalog.Format(msgs.locale, "exploreNothingHere", nil)
-}
-
-// ExploreTabCharts says "Charts"
-// in the language the app shows.
-func ExploreTabCharts() string {
-	return Catalog.Say("exploreTabCharts", nil)
-}
-
-// ExploreTabCharts says "Charts"
-// in the language of msgs.
-func (msgs Messages) ExploreTabCharts() string {
-	return Catalog.Format(msgs.locale, "exploreTabCharts", nil)
-}
-
-// ExploreTabMoods says "Moods & genres"
-// in the language the app shows.
-func ExploreTabMoods() string {
-	return Catalog.Say("exploreTabMoods", nil)
-}
-
-// ExploreTabMoods says "Moods & genres"
-// in the language of msgs.
-func (msgs Messages) ExploreTabMoods() string {
-	return Catalog.Format(msgs.locale, "exploreTabMoods", nil)
-}
-
-// ExploreTabNew says "New"
-// in the language the app shows.
-func ExploreTabNew() string {
-	return Catalog.Say("exploreTabNew", nil)
-}
-
-// ExploreTabNew says "New"
-// in the language of msgs.
-func (msgs Messages) ExploreTabNew() string {
-	return Catalog.Format(msgs.locale, "exploreTabNew", nil)
-}
-
-// ExploreTitle says "Explore"
-// in the language the app shows.
-func ExploreTitle() string {
-	return Catalog.Say("exploreTitle", nil)
-}
-
-// ExploreTitle says "Explore"
-// in the language of msgs.
-func (msgs Messages) ExploreTitle() string {
-	return Catalog.Format(msgs.locale, "exploreTitle", nil)
 }
 
 // ExportButton says "export"
@@ -25652,13 +25568,13 @@ func (msgs Messages) ShortcutsSet() string {
 	return Catalog.Format(msgs.locale, "shortcutsSet", nil)
 }
 
-// SidebarAbout says "Home, Search, Library and Settings always show. Explore shows YouTube Music's alone, and leaves while it's off."
+// SidebarAbout says "Home, Search, Roam, Library and Settings always show."
 // in the language the app shows.
 func SidebarAbout() string {
 	return Catalog.Say("sidebarAbout", nil)
 }
 
-// SidebarAbout says "Home, Search, Library and Settings always show. Explore shows YouTube Music's alone, and leaves while it's off."
+// SidebarAbout says "Home, Search, Roam, Library and Settings always show."
 // in the language of msgs.
 func (msgs Messages) SidebarAbout() string {
 	return Catalog.Format(msgs.locale, "sidebarAbout", nil)

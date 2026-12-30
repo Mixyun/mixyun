@@ -21,7 +21,6 @@ import (
 	"github.com/mixyun/mixyun/internal/media"
 	"github.com/mixyun/mixyun/internal/player"
 	"github.com/mixyun/mixyun/internal/settings"
-	"github.com/mixyun/mixyun/internal/youtube"
 	"github.com/mixyun/mixyun/lyrics"
 )
 
@@ -177,10 +176,6 @@ func renderDesign(t *testing.T, dir string, layout settings.Layout, theme string
 		YouTube: media.SearchResults{Tracks: tracks[:3], Albums: []media.Album{album, *albums[0].Album, *albums[1].Album},
 			Artists: []media.Artist{{ID: "ar-m83", Name: "M83", Source: media.SourceYouTube, Artwork: art(3)}}},
 		Spotify: media.SearchResults{Tracks: tracks[3:]}, SpotifySignedIn: true}}
-	s.loads["moods"] = &loaded[[]youtube.MoodGroup]{done: true, value: []youtube.MoodGroup{
-		{Title: "Moods & moments", Moods: []youtube.Mood{{Title: "Chill", Params: "a"}, {Title: "Commute", Params: "b"}, {Title: "Energy boosters", Params: "c"}, {Title: "Feel good", Params: "d"}, {Title: "Focus", Params: "e"}, {Title: "Party", Params: "f"}}},
-		{Title: "Genres", Moods: []youtube.Mood{{Title: "Ambient", Params: "g"}, {Title: "Electronic", Params: "h"}, {Title: "Hip-hop", Params: "i"}}},
-	}}
 
 	// A new tester has no layout until the first frame. Wait for visible
 	// covers from the fixture server before comparing the pixels.
@@ -209,7 +204,7 @@ func renderDesign(t *testing.T, dir string, layout settings.Layout, theme string
 	s.settle(t, func(st player.State) bool { return st.Playing })
 	for _, page := range []struct{ name, path string }{
 		{"home", "/"}, {"album", "/album/al-1"}, {"artist", "/artist/ar-m83"}, {"now-playing", "/now-playing"},
-		{"library-liked", "/library/liked"}, {"library-mixes", "/library/mixes"}, {"search", searchPath("midnight")}, {"explore-moods", "/explore/moods"},
+		{"library-liked", "/library/liked"}, {"library-mixes", "/library/mixes"}, {"search", searchPath("midnight")},
 		{"stats", "/stats"}, {"settings-appearance", "/settings/appearance"}, {"settings-playback", "/settings/playback"},
 	} {
 		s.navigate(page.path)

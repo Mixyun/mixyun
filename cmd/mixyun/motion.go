@@ -83,7 +83,7 @@ func (s *shell) setLeaving(on bool) {
 
 // detailPages are the first parts of the paths of pages one level deeper
 // than those the sidebar chooses: they slide in, the others rise.
-var detailPages = map[string]bool{"album": true, "artist": true, "playlist": true, "podcast": true, "mood": true, "remote": true}
+var detailPages = map[string]bool{"album": true, "artist": true, "playlist": true, "podcast": true, "remote": true}
 
 // pageEntry is where the page at path to starts, coming from the page at
 // from: across from the side it sits on going deeper, and back from the

@@ -34,12 +34,11 @@ func sourceAccount(key string) bool {
 	return false
 }
 
-// railPages are the pages of nav the sidebar shows: not those the user
-// hid, nor Explore, which is YouTube Music's alone, while it's off.
+// railPages leaves the pages the user hid off the sidebar.
 func (s *shell) railPages() []navItem {
 	var out []navItem
 	for _, n := range nav {
-		if slices.Contains(s.set.SidebarHidden, n.id) || n.id == "explore" && !s.set.SourceOn(settings.SourceYouTubeMusic) {
+		if slices.Contains(s.set.SidebarHidden, n.id) {
 			continue
 		}
 		out = append(out, n)

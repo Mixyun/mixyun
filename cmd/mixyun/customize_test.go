@@ -87,20 +87,25 @@ func TestHomePivotKept(t *testing.T) {
 	}
 }
 
-// TestRailPages leaves the pages the user hid off the sidebar, and
-// Explore while YouTube Music is off; Home, Roam, Library and
-// Settings stay.
+// Enabling YouTube Music must not add a page or shortcut.
 func TestRailPages(t *testing.T) {
 	s := newTestShell(t)
-	customize(t, s, func(c *settings.Customize) {
-		c.SidebarHidden = []string{"stats", "home"}
-		c.SourcesOff = []string{settings.SourceYouTubeMusic}
-	})
-	var ids []string
-	for _, n := range s.railPages() {
-		ids = append(ids, n.id)
-	}
-	if want := []string{"home", "roam", "library", "marketplace", "settings"}; !slices.Equal(ids, want) {
-		t.Errorf("the sidebar shows %v, want %v", ids, want)
+	for _, off := range [][]string{{settings.SourceYouTubeMusic}, {}} {
+		customize(t, s, func(c *settings.Customize) {
+			c.SidebarHidden = []string{"stats", "home"}
+			c.SourcesOff = off
+		})
+		var ids []string
+		for _, n := range s.railPages() {
+			ids = append(ids, n.id)
+		}
+		if want := []string{"home", "roam", "library", "marketplace", "settings"}; !slices.Equal(ids, want) {
+			t.Errorf("sources off %v: sidebar shows %v, want %v", off, ids, want)
+		}
+		for _, c := range s.builtinCommands() {
+			if c.id == "go.explore" {
+				t.Error("retired Explore command remains available")
+			}
+		}
 	}
 }

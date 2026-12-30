@@ -22,8 +22,8 @@ keep them, dimmed.
   kind of list, where the pages read it, while the setting is on, so that
   turning it on or off shows at once, without asking the services again:
   `shownResults` for a search, `shownItems` for what the search box
-  suggests and `shownShelf` in `itemShelf`, which Home, Explore, the moods
-  and the now playing page's shelves go through, `shownArtist` for an
+  suggests and `shownShelf` in `itemShelf`, which Home and the now playing
+  page's shelves go through, `shownArtist` for an
   artist's page, and `shownPlaylist` for a playlist that isn't the user's
   own (not a mix, nor one they may edit), kept in the loads beside the
   page's so that its track tools' view stays. Home's tile of what played

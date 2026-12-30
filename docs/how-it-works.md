@@ -66,8 +66,7 @@ compares them.
 MixYun reads YouTube Music through the API YouTube Music's own website
 uses. It needs no account and no API key:
 
-- **Signed out**, it reads search and its suggestions, the home and
-  explore pages, the charts, moods and genres, albums, artists,
+- **Signed out**, it reads search and its suggestions, the home page, albums, artists,
   playlists, radios, podcasts and plain lyrics.
 - **Signed in**, with the cookies of a Google session, it signs its
   requests as the website does, and reads and changes your library:

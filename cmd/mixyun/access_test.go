@@ -54,7 +54,7 @@ func TestPhoneControlsHaveNames(t *testing.T) {
 		s.p.PlayTracks(testTracks[:3], 0)
 		s.settle(t, func(st player.State) bool { return st.Playing })
 		tt := testerOf(t, s, w, 4000)
-		paths := []string{"/", "/search", "/explore", "/library", "/library/liked", "/library/mixes",
+		paths := []string{"/", "/search", "/library", "/library/liked", "/library/mixes",
 			"/library/artists", "/library/downloads", "/library/podcasts", "/library/youtube", "/library/spotify",
 			"/library/computer", "/library/disliked", "/library/tags", "/album/al-x", "/artist/ar-x",
 			"/playlist/pl-road", "/stats", "/now-playing", morePath, "/nowhere"}

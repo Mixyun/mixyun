@@ -360,7 +360,7 @@ track, from a browser or another app:
 |---|---|
 | `mixyun://search?q=lofi+piano` | searches for "lofi piano" |
 | `mixyun://album/<id>`, `mixyun://artist/<id>`, `mixyun://playlist/<id>` | opens an album, an artist or a playlist |
-| `mixyun://library`, `mixyun://explore`, `mixyun://stats`, `mixyun://marketplace`, `mixyun://settings` | opens that page |
+| `mixyun://library`, `mixyun://stats`, `mixyun://marketplace`, `mixyun://settings` | opens that page |
 | `mixyun://play/<track id>` | plays a track |
 | `mixyun://toggle`, `mixyun://play`, `mixyun://pause` | plays or pauses, plays, pauses, with no window coming forward |
 | `mixyun://next`, `mixyun://previous` | skips to the next track, goes back, with no window coming forward |

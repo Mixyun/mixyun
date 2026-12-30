@@ -465,15 +465,6 @@ func (s *shell) page(r *ui.Route) {
 		// Named by its header: on a phone, the section's.
 		s.settingsPage(r.Param("tab"), r.Query("q"))
 		s.titleByHead(r)
-	case r.Match("/explore"):
-		r.Title(locales.ExploreTitle())
-		s.explorePage("")
-	case r.Match("/explore/{tab}"):
-		r.Title(locales.ExploreTitle())
-		s.explorePage(r.Param("tab"))
-	case r.Match("/mood/{params}"):
-		s.moodPage(r.Param("params"))
-		s.titleByHead(r)
 	case r.Match("/roam"), r.Match("/roam/styles"), r.Match("/roam/styles/{id}"):
 		r.Title(locales.RoamTitle())
 		s.roamPage()

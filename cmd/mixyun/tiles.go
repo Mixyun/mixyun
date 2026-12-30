@@ -398,14 +398,6 @@ func (s *shell) playCollection(load func(ctx context.Context) ([]media.Track, er
 	}()
 }
 
-// shelves shows shelves, each a row of tiles; a shelf's tracks play as one
-// queue.
-func (s *shell) shelves(key string, shelves []media.Shelf) {
-	for i, sh := range shelves {
-		s.itemShelf(key+"-"+count(i), sh)
-	}
-}
-
 // itemShelf shows the shelf sh, keyed key: a row of its tiles, whose
 // tracks play as one queue.
 func (s *shell) itemShelf(key string, sh media.Shelf) {

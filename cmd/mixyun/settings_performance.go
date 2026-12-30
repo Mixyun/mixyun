@@ -93,7 +93,7 @@ func performancePage(path string, sheet bool) string {
 				return first + "/" + sub
 			}
 		}
-	case "home", "search", "album", "artist", "playlist", "podcast", "now-playing", "remote", "explore", "roam", "stats", "more", "plugin", "marketplace":
+	case "home", "search", "album", "artist", "playlist", "podcast", "now-playing", "remote", "roam", "stats", "more", "plugin", "marketplace":
 		return first
 	default:
 		return "other"

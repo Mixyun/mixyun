@@ -24,7 +24,6 @@ type navItem struct {
 
 var nav = []navItem{
 	{"home", locales.RailHome, "home", "/"},
-	{"explore", locales.ExploreTitle, "compass", "/explore"},
 	{"roam", locales.RoamTitle, "shuffle", "/roam"},
 	{"library", locales.RailLibrary, "library", "/library"},
 	{"stats", locales.RailStats, "stats", "/stats"},
@@ -32,15 +31,11 @@ var nav = []navItem{
 	{"settings", locales.RailSettings, "settings", "/settings"},
 }
 
-// section is the rail's item of path: its first part, with a mood's page
-// in explore's.
+// section is the rail's item of path: its first part.
 func section(path string) string {
 	first, _, _ := strings.Cut(strings.TrimPrefix(path, "/"), "/")
-	switch first {
-	case "":
+	if first == "" {
 		return "home"
-	case "mood":
-		return "explore"
 	}
 	return first
 }

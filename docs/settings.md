@@ -46,7 +46,7 @@ How MixYun looks; [Look and feel](look-and-feel.md) tells all of it.
 | [Theme](look-and-feel.md#themes) | **Follow the computer**, with **In light mode** and **In dark mode**; a card for each theme; **get more themes**, which opens the marketplace, and **open themes folder**. Themes that didn't load are listed with the reason. |
 | [*Theme* options](look-and-feel.md#theme-options) | The options of a built-in theme that has some, as Aurora's drifting lights and glass blur. |
 | Colour and type | **[Colours from a file](look-and-feel.md#colours-from-a-file)** (pywal, matugen or a file of your own) and its **Colour file**, **[Follow the artwork](look-and-feel.md#the-accent-and-the-artwork)**, **Accent colour**, **[Zoom](look-and-feel.md#density-text-size-and-zoom)**, **Text size**, **Density**, **Icons only in the sidebar** and **Wavy progress bar**. |
-| Sidebar | A switch for each of Explore, Roam, Stats and Marketplace, kept in `sidebarHidden`; Home, Search, Library and Settings always show. **Reset to default** shows them all. |
+| Sidebar | A switch for each of Stats and Marketplace, kept in `sidebarHidden`; Home, Search, Roam, Library and Settings always show. **Reset to default** shows them all. |
 
 ### Playback
 
@@ -120,8 +120,7 @@ with the reason. **Music sources** lists each built-in source with its
 switch, accounts link and **Reset to default**; the same area is in the
 marketplace's **sources** pivot. A source turned off leaves Home, whose
 shelves of it aren't even fetched, Search's All and its services, the
-library's tabs, the pivots and the sign-ins of Accounts; Explore, YouTube
-Music's alone, leaves the sidebar with it. One source stays on. Its account
+library's tabs, the pivots and the sign-ins of Accounts. One source stays on. Its account
 stays signed in, and what you liked, added or downloaded of it comes back
 once it's on again. They're kept in `sourcesOff`. [Marketplace](marketplace.md)
 tells more.
@@ -296,7 +295,7 @@ and forward arrows. It's in the command palette and macOS's View menu too.
 - The page keeps showing what it has until the answers come, with a spinner
   in the button meanwhile. If the refresh fails, as offline, the page keeps
   what it showed, and a toast says why.
-- Home, searches, albums, artists, playlists, Explore, your Spotify and
+- Home, searches, albums, artists, playlists, your Spotify and
   YouTube Music libraries, the lyrics, the marketplace and Settings' checks
   refresh. Plugins' pages and widgets render again.
 - A playlist, an album or a mix you downloaded downloads the
@@ -360,7 +359,6 @@ while you're not typing in a text field. The ID is the command's name in
 | Library | <kbd>Alt</kbd> <kbd>2</kbd> | <kbd>⌥</kbd> <kbd>2</kbd> | `go.library` |
 | Liked songs | <kbd>Alt</kbd> <kbd>3</kbd> | <kbd>⌥</kbd> <kbd>3</kbd> | `go.liked` |
 | Now playing | <kbd>Alt</kbd> <kbd>4</kbd> | <kbd>⌥</kbd> <kbd>4</kbd> | `go.nowPlaying` |
-| Explore | <kbd>Alt</kbd> <kbd>5</kbd> | <kbd>⌥</kbd> <kbd>5</kbd> | `go.explore` |
 | Search | <kbd>Ctrl</kbd> <kbd>F</kbd> | <kbd>⌘</kbd> <kbd>F</kbd> | `go.search` |
 | Settings | <kbd>Ctrl</kbd> <kbd>,</kbd> | <kbd>⌘</kbd> <kbd>,</kbd> | `go.settings` |
 | Downloads | none | none | `go.downloads` |
