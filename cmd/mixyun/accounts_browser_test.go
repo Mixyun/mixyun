@@ -1,15 +1,16 @@
 package main
 
 import (
-	"github.com/mixyun/mixyun/locales"
-
 	"context"
+	"errors"
 	"net/http"
-	"strings"
 	"testing"
+
+	"github.com/egoist/mygo/ui"
 
 	"github.com/mixyun/mixyun/internal/app"
 	"github.com/mixyun/mixyun/internal/browser"
+	"github.com/mixyun/mixyun/locales"
 )
 
 // browserShell is a test shell whose computer has the browsers found, and
@@ -31,16 +32,9 @@ var testBrowsers = []browser.Browser{
 	{ID: "zen", Name: "Zen", Engine: browser.Firefox, Path: "zen"},
 }
 
-// TestBrowserSignIn offers the browsers found, signed out, beside the
-// sign-in window; waits for the one chosen with a way to cancel it, which
-// says nothing more; and says why a sign-in the user ended by closing the
-// browser didn't sign in.
 func TestBrowserSignIn(t *testing.T) {
-	t.Skip("YouTube Music is replaced in the UI")
-	started := make(chan struct{}, 4)
 	closed := false
 	s := browserShell(t, testBrowsers, func(ctx context.Context) error {
-		started <- struct{}{}
 		if closed {
 			return browser.ErrClosed
 		}
@@ -49,14 +43,14 @@ func TestBrowserSignIn(t *testing.T) {
 	})
 	tt := testerOf(t, s, 1280, 2600)
 	show(s, tt, "/settings/accounts")
-	for _, want := range []string{"sign in to youtube music", locales.YoutubeBrowserTitle(), locales.YoutubeBrowserAbout(), "Firefox", "sign in with Firefox", "Paste a cookie header"} {
+	click(t, s, tt, locales.AccountSettingsYouTubeSignInButton())
+	for _, want := range []string{locales.YoutubeBrowserAbout(), locales.YoutubeBrowserSignInWith("Firefox"), locales.YoutubeBrowserSignInWith("Zen")} {
 		if !tt.HasText(want) {
 			t.Errorf("the accounts don't show %q: %q", want, tt.Texts())
 		}
 	}
 
 	click(t, s, tt, "sign in with Firefox")
-	<-started
 	if !tt.HasText("waiting for Firefox…") || !tt.HasText("cancel") || s.signingIn != "youtube-browser" {
 		t.Fatalf("a sign-in in Firefox waits as %q: %q", s.signingIn, tt.Texts())
 	}
@@ -68,40 +62,105 @@ func TestBrowserSignIn(t *testing.T) {
 
 	closed = true
 	click(t, s, tt, "sign in with Firefox")
-	<-started
 	waitText(t, s, tt, "Firefox closed before you signed in to YouTube Music")
 	if !tt.HasText("MixYun didn't sign in to YouTube Music") || s.signingIn != "" {
 		t.Errorf("the closed browser isn't told: %q", tt.Texts())
 	}
 }
 
-// TestBrowserSignInNone says which browsers MixYun looked for, where it
-// found none, and offers no button.
+// A machine without Firefox or Zen still offers Google and import.
 func TestBrowserSignInNone(t *testing.T) {
-	t.Skip("YouTube Music is replaced in the UI")
 	s := browserShell(t, nil, func(context.Context) error { t.Error("a browser opened"); return nil })
-	tt := testerOf(t, s, 1280, 2600)
-	show(s, tt, "/settings/accounts")
-	if !tt.HasText(locales.YoutubeBrowserNone()) {
+	showProviderPlugin(s, "youtube-music")
+	tt := tester(t, s)
+	show(s, tt, "/marketplace/plugins")
+	click(t, s, tt, locales.AccountSettingsYouTubeSignInButton())
+	if !tt.HasText(locales.YoutubeBrowserNone()) || !tt.HasText(locales.AccountSettingsYouTubeWindow()) || tt.HasText(locales.YoutubeBrowserSignInWith("Firefox")) {
 		t.Errorf("no browser shows %q", tt.Texts())
 	}
-	for _, text := range tt.Texts() {
-		if strings.HasPrefix(text, "sign in with ") && text != "sign in with it" {
-			t.Errorf("no browser offers %q", text)
-		}
+	click(t, s, tt, locales.AccountSettingsYouTubeImportTitle())
+	if !tt.HasText(locales.AccountSettingsYouTubeImportButton()) || tt.HasText(locales.AccountSettingsYouTubeProfileDesc()) {
+		t.Fatal("import should start with the default profile")
+	}
+	click(t, s, tt, locales.AccountSettingsYouTubeProfileTitle())
+	if !tt.HasText(locales.AccountSettingsYouTubeProfileDesc()) {
+		t.Fatal("profile field did not open")
+	}
+	click(t, s, tt, locales.WelcomeBack())
+	if !tt.HasText(locales.AccountSettingsYouTubeWindow()) {
+		t.Fatal("import did not return to sign-in options")
 	}
 }
 
-// TestSettingsFindBrowserSignIn finds the sign-in through a browser by
-// its words, whole, with the browsers to choose from.
-func TestSettingsFindBrowserSignIn(t *testing.T) {
-	t.Skip("YouTube Music is replaced in the UI")
-	s := browserShell(t, testBrowsers, func(context.Context) error { return nil })
-	tt := testerOf(t, s, 1280, 6000)
-	for _, q := range []string{"your browser", "temporary profile", "zen", "google refuses"} {
-		show(s, tt, settingsPath("", q))
-		showsOnly(t, tt, "searching "+q, []string{locales.YoutubeBrowserTitle(), "sign in with Firefox"}, nil)
+func TestYouTubeAdvancedSignIn(t *testing.T) {
+	s := browserShell(t, testBrowsers[:1], func(context.Context) error { t.Error("unexpected browser"); return nil })
+	showProviderPlugin(s, "youtube-music")
+	tt := tester(t, s)
+	show(s, tt, "/marketplace/plugins")
+	click(t, s, tt, locales.AccountSettingsYouTubeSignInButton())
+	click(t, s, tt, locales.AccountSettingsYouTubeMore())
+	if !tt.HasText(locales.AccountSettingsYouTubeWindow()) || tt.HasText(locales.AccountSettingsYouTubePasteHint()) {
+		t.Fatal("expected window and paste choices only")
 	}
-	show(s, tt, settingsPath("", "crossfade"))
-	showsOnly(t, tt, "searching crossfade", nil, []string{locales.YoutubeBrowserTitle()})
+	click(t, s, tt, locales.AccountSettingsYouTubePasteTitle())
+	if !tt.HasText(locales.AccountSettingsYouTubePasteHint()) {
+		t.Fatal("missing privacy warning")
+	}
+	click(t, s, tt, locales.AccountSettingsYouTubeCookieLabel())
+	tt.Type("PREF=invalid")
+	tt.Frame()
+	click(t, s, tt, locales.AccountSettingsYouTubePasteButton())
+	waitText(t, s, tt, locales.AccountSettingsYouTubeDidntSignIn())
+	if s.youtubeLogin.pasted != "" || s.signingIn != "" {
+		t.Fatal("a rejected header must be cleared before retry")
+	}
+	click(t, s, tt, locales.AccountSettingsYouTubeCookieLabel())
+	tt.Type("discard on back")
+	tt.Frame()
+	if s.youtubeLogin.pasted == "" {
+		t.Fatal("missing draft")
+	}
+	click(t, s, tt, locales.WelcomeBack())
+	if s.youtubeLogin.pasted != "" || !tt.HasText(locales.AccountSettingsYouTubeWindow()) || tt.HasText(locales.AccountSettingsYouTubeDidntSignIn()) {
+		t.Fatal("back did not return to more options with a clean form")
+	}
+	tt.Key(0, ui.KeyEscape)
+	tt.Frame()
+	if s.providerForm != "" || s.youtubeLogin.page != "" {
+		t.Fatal("escape kept the form open")
+	}
+}
+
+func TestYouTubeImportRetry(t *testing.T) {
+	s := browserShell(t, testBrowsers, func(context.Context) error { t.Error("unexpected browser"); return nil })
+	showProviderPlugin(s, "youtube-music")
+	tt := tester(t, s)
+	show(s, tt, "/marketplace/plugins")
+	click(t, s, tt, locales.AccountSettingsYouTubeSignInButton())
+	click(t, s, tt, locales.AccountSettingsYouTubeImportTitle())
+	browser := s.youtubeLogin.browser
+	click(t, s, tt, locales.AccountSettingsYouTubeProfileTitle())
+	click(t, s, tt, locales.AccountSettingsYouTubeProfileTitle())
+	tt.Type("Profile 2")
+	tt.Frame()
+	// Exercise the import callback without accessing a desktop browser.
+	s.youtubeSignIn("youtube-import", func(context.Context) (app.AccountsStatus, error) {
+		return app.AccountsStatus{}, errors.New("fixture import failed")
+	})
+	waitText(t, s, tt, "fixture import failed")
+	if s.youtubeLogin.browser != browser || s.youtubeLogin.profile != "Profile 2" || !tt.HasText(locales.AccountSettingsYouTubeImportButton()) {
+		t.Fatalf("import retry lost the selection: %q", tt.Texts())
+	}
+}
+
+func TestYouTubePhoneSignIn(t *testing.T) {
+	asDevice(t, "android", 360, 720)
+	s := browserShell(t, testBrowsers, func(context.Context) error { t.Error("unexpected desktop login"); return nil })
+	showProviderPlugin(s, "youtube-music")
+	tt := testerOf(t, s, 360, 720)
+	show(s, tt, "/marketplace/plugins")
+	click(t, s, tt, locales.AccountSettingsYouTubeSignInButton())
+	if !tt.HasText(locales.AccountSettingsYouTubeWindow()) || tt.HasText(locales.AccountSettingsYouTubeImportTitle()) || tt.HasText(locales.AccountSettingsYouTubeMore()) || s.youtubeLogin.checkedBrowsers {
+		t.Fatalf("unexpected phone sign-in: %q", tt.Texts())
+	}
 }

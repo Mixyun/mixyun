@@ -196,8 +196,7 @@ func TestPhoneNoCastButton(t *testing.T) {
 
 // TestPhoneSettingsLeaveOut leaves out of a phone's settings what a phone
 // has no use for: the zoom and the density, which the system and a finger
-// set, the sidebar's pages, the YouTube Music sign-ins
-// that need a computer's browser, the downloads' folder no other app
+// set, the sidebar's pages, the downloads' folder no other app
 // shows, and the keyboard in the lyrics sources' hint; the licenses fold
 // into a row. A computer shows them all.
 func TestPhoneSettingsLeaveOut(t *testing.T) {
@@ -210,13 +209,16 @@ func TestPhoneSettingsLeaveOut(t *testing.T) {
 		for _, c := range []struct{ section, text string }{
 			{"appearance", locales.MenuZoomLabel()}, {"appearance", locales.AppearanceDensity()},
 			{"appearance", s.lk.words(locales.SidebarGroup())},
-			{"accounts", locales.AccountSettingsYouTubeImportTitle()}, {"accounts", locales.AccountSettingsYouTubePasteTitle()},
 			{"storage", s.kept.Status().Folder}, {"lyrics", locales.LyricsSourcesAbout()}, {"about", notice},
 		} {
 			show(s, tt, settingsPath(c.section, ""))
 			if got := tt.HasText(c.text); got == phone {
 				t.Errorf("on a phone %v, %s shows %q %v", phone, c.section, c.text, got)
 			}
+		}
+		show(s, tt, settingsPath("accounts", ""))
+		if tt.HasText(locales.AccountSettingsYouTubeImportTitle()) || tt.HasText(locales.AccountSettingsYouTubePasteTitle()) {
+			t.Error("account settings exposed desktop login methods outside the dialog")
 		}
 		if phone {
 			show(s, tt, settingsPath("about", ""))

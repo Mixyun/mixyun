@@ -1,7 +1,6 @@
 package main
 
 import (
-	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -10,6 +9,7 @@ import (
 
 	"github.com/mixyun/mixyun/internal/app"
 	"github.com/mixyun/mixyun/internal/youtube"
+	"github.com/mixyun/mixyun/locales"
 )
 
 // TestRefreshKeepsAccounts goes on showing the accounts while the shell
@@ -91,46 +91,10 @@ func waitText(t *testing.T, s *shell, tt *ui.Tester, text string) {
 	}
 }
 
-// TestYouTubeCookieSignIn offers, signed out, to import a browser's
-// YouTube Music session or to paste a cookie header, and says above them
-// why a try failed. No browser is read: the yt-dlp the app has is not
-// there.
-func TestYouTubeCookieSignIn(t *testing.T) {
-	t.Skip("YouTube Music is replaced in the UI")
-	s := newTestShell(t)
-	s.set.YTDLPPath = filepath.Join(t.TempDir(), "no-yt-dlp")
-	s.save()
-	tt := testerOf(t, s, 1280, 2600)
-	show(s, tt, "/settings/accounts")
-	for _, want := range []string{"sign in to youtube music", "Import from a browser", "Firefox", "Paste a cookie header"} {
-		if !tt.HasText(want) {
-			t.Errorf("the accounts don't show %q: %q", want, tt.Texts())
-		}
-	}
-
-	s.youtubeCookies.pasted = "PREF=f6=40000000; VISITOR_INFO1_LIVE=v"
-	tt.Frame()
-	click(t, s, tt, "sign in with it")
-	if s.youtubeCookies.pasted != "" {
-		t.Error("the pasted header stayed in the field")
-	}
-	waitText(t, s, tt, "That isn't a signed-in YouTube Music cookie header: copy the Cookie header of a request to music.youtube.com, from a tab signed in to it")
-	if !tt.HasText("MixYun didn't sign in to YouTube Music") || s.signingIn != "" {
-		t.Errorf("the failure isn't told: %q, waiting for %q", tt.Texts(), s.signingIn)
-	}
-
-	click(t, s, tt, "import")
-	waitText(t, s, tt, "yt-dlp not found at "+s.set.YTDLPPath)
-	if tt.HasText("That isn't a signed-in YouTube Music cookie header") {
-		t.Error("the failure of the try before stayed")
-	}
-}
-
 // TestYouTubeAccountPicker asks for the account and channel of a session
 // signed in to several Google accounts, naming each by its address, and
 // again when the one used is no longer of the session.
 func TestYouTubeAccountPicker(t *testing.T) {
-	t.Skip("YouTube Music is replaced in the UI")
 	s := newTestShell(t)
 	s.loads["accounts"] = &loaded[app.AccountsStatus]{done: true, value: app.AccountsStatus{YouTube: app.YouTubeAccount{
 		SignedIn: true, Account: &youtube.Account{Name: "Ada"},
@@ -151,35 +115,26 @@ func TestYouTubeAccountPicker(t *testing.T) {
 
 	// The channel used is gone: what remains is offered, even alone.
 	s.loads["channels"] = &loaded[[]youtube.AccountChannel]{done: true, value: []youtube.AccountChannel{{Name: "Ada", Email: "ada@example.com"}}}
+	s.refreshPageView()
 	tt.Frame()
 	if !tt.HasText("The account or channel MixYun used is no longer one of this session: choose one.") || !tt.HasText("Channel") {
 		t.Errorf("a channel gone isn't told: %q", tt.Texts())
 	}
 	s.loads["channels"] = &loaded[[]youtube.AccountChannel]{done: true, value: []youtube.AccountChannel{{Name: "Ada", Current: true}}}
+	s.refreshPageView()
 	tt.Frame()
 	if tt.HasText("Channel") || tt.HasText("Account and channel") {
 		t.Errorf("a session of one channel offers a choice: %q", tt.Texts())
 	}
 }
 
-// TestSettingsFindCookieSignIn finds the sign-in with a browser's cookies
-// by typing, whole, with why the last try failed; and the account picker
-// by what it says, whichever it says.
-func TestSettingsFindCookieSignIn(t *testing.T) {
-	t.Skip("YouTube Music is replaced in the UI")
+func TestSettingsFindYouTubeSignIn(t *testing.T) {
 	s := newTestShell(t)
 	tt := testerOf(t, s, 1280, 6000)
-	form := []string{"Import from a browser", "Profile", "import", "Paste a cookie header", "sign in with it"}
-	for _, q := range []string{"cookie", "firefox", "import"} {
+	for _, q := range []string{"cookie", "firefox", "import", "paste"} {
 		show(s, tt, settingsPath("", q))
-		showsOnly(t, tt, "searching "+q, form, nil)
+		showsOnly(t, tt, "searching "+q, []string{locales.AccountSettingsYouTubeSignInButton()}, []string{locales.AccountSettingsYouTubePasteTitle()})
 	}
-	s.youtubeCookies.problem = "Firefox has no signed-in YouTube Music session"
-	show(s, tt, settingsPath("", "paste"))
-	showsOnly(t, tt, "searching paste after a failure", append([]string{"MixYun didn't sign in to YouTube Music", s.youtubeCookies.problem}, form...), nil)
-	show(s, tt, settingsPath("", "crossfade"))
-	showsOnly(t, tt, "searching crossfade", nil, form)
-
 	s.loads["accounts"] = &loaded[app.AccountsStatus]{done: true, value: app.AccountsStatus{YouTube: app.YouTubeAccount{SignedIn: true}}}
 	s.loads["channels"] = &loaded[[]youtube.AccountChannel]{done: true, value: []youtube.AccountChannel{
 		{Name: "Ada", Email: "ada@example.com", Current: true},

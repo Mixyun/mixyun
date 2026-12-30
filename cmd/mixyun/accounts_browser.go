@@ -1,130 +1,224 @@
 package main
 
-// The sign-in to YouTube Music through a browser of the user's, opened
-// with a profile of its own, made for the sign-in alone (#472): where
-// Google refuses the sign-in window, a browser of the user's is one it
-// knows.
-
 import (
 	"context"
 	"errors"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/mixyun/mixyun/internal/app"
+	"github.com/mixyun/mixyun/internal/settings"
 	"github.com/mixyun/mixyun/locales"
 )
 
-// youtubeBrowserSignIn is the state of the sign-in through a browser: the
-// browsers found, once looked for, and their names; the one chosen; while
-// a sign-in waits, the browser's name and what cancels it; and why the
-// last try failed.
-type youtubeBrowserSignIn struct {
-	looked   bool
-	browsers []app.YouTubeBrowser
-	names    []string
-	chosen   string
-	waiting  string
-	cancel   context.CancelFunc
-	problem  string
+// The host owns the form and its drafts. No browser session is read until
+// the user explicitly starts a sign-in or confirms an import.
+type youtubeLoginForm struct {
+	page, problem, waiting         string
+	browsers, imports              []app.YouTubeBrowser
+	browser, profile, pasted       string
+	checkedBrowsers, customProfile bool
+	cancel                         context.CancelFunc
 }
 
-// youtubeBrowserSignIn offers to sign in to YouTube Music in a browser of
-// the user's, of those found; busy is set while a sign-in of YouTube Music
-// waits. While this one waits, it can be cancelled.
-func (s *shell) youtubeBrowserSignIn(busy bool) {
-	yb := &s.youtubeBrowser
-	if !yb.looked {
-		yb.looked = true
-		yb.browsers = s.svc.Accounts.YouTubeSignInBrowsers()
-		for _, b := range yb.browsers {
-			yb.names = append(yb.names, b.Name)
+func (s *shell) youtubeFormOpen() bool {
+	return s.providerForm == settings.SourceYouTubeMusic || s.providerForm == "youtube-music"
+}
+
+func (s *shell) youtubeLoginPage(page string) {
+	f := &s.youtubeLogin
+	f.page, f.problem, f.pasted = page, "", ""
+	s.refreshDialogs()
+}
+
+func (s *shell) youtubeLoginButton(key, label string, primary bool) ui.Element {
+	return s.dialogButton(key, label, primary).Style(style.AlignSelf(style.Stretch), style.Justify(style.Center))
+}
+
+func (s *shell) youtubeLoginNote(text string) {
+	ui.Text(text).Style(style.FontSize(s.lk.smallSize()), style.TextColor(s.lk.muted))
+}
+
+func (s *shell) youtubeLoginBody() {
+	f := &s.youtubeLogin
+	if s.signingIn != "" {
+		switch s.signingIn {
+		case "youtube-browser":
+			ui.Text(locales.YoutubeBrowserWaiting(f.waiting))
+			s.youtubeLoginNote(locales.YoutubeBrowserHint())
+		case "youtube-import":
+			ui.Text(locales.AccountSettingsYouTubeImporting())
+		case "youtube":
+			ui.Text(locales.AccountSettingsWaitingWindow())
+		default:
+			ui.Text(locales.AccountSettingsYouTubeSigningIn())
 		}
-		if len(yb.names) > 0 {
-			yb.chosen = yb.names[0]
+		if f.cancel != nil {
+			s.dialogButton("youtube-cancel", locales.LibraryCancel(), false).OnClick(f.cancel)
 		}
-	}
-	if !s.findable(locales.YoutubeBrowserTitle(), locales.YoutubeBrowserForm(), yb.problem) {
 		return
 	}
-	s.show(func() {
-		if yb.problem != "" {
-			s.alert(locales.YoutubeBrowserDidntSignIn(), yb.problem, nil).Style(style.Margin(12, 0))
-		}
-		if len(yb.names) == 0 {
-			s.row(locales.YoutubeBrowserTitle(), locales.YoutubeBrowserNone(), func() {})
-			return
-		}
-		s.helpRow(locales.YoutubeBrowserTitle(), locales.YoutubeBrowserAbout(), func() {
-			chosen := ui.NewSignal(yb.chosen)
-			s.pointerKeys(ui.Select(chosen, yb.names)).Style(style.Width(200)).Label(locales.YoutubeBrowserChoose()).OnChange(func() {
-				yb.chosen = chosen.Peek()
-			})
+	if f.problem != "" {
+		s.alert(locales.AccountSettingsYouTubeDidntSignIn(), f.problem, nil)
+	}
+	window := func(primary bool) {
+		s.youtubeLoginButton("youtube-window", locales.AccountSettingsYouTubeWindow(), primary).OnClick(func() {
+			s.youtubeSignIn("youtube", s.svc.Accounts.YouTubeLogin)
 		})
-		ui.Row().Style(style.Gap(8), style.Padding(12, 0)).Children(func() {
-			waiting := s.signingIn == "youtube-browser"
-			label := locales.YoutubeBrowserSignInWith(yb.chosen)
-			if waiting {
-				label = locales.YoutubeBrowserWaiting(yb.waiting)
-			}
-			s.button("youtube-browser-in", label, false).Disabled(busy).OnClick(func() {
-				s.signInWithBrowser()
-			})
-			if waiting && yb.cancel != nil {
-				s.button("youtube-browser-cancel", locales.LibraryCancel(), false).OnClick(func() {
-					if yb.cancel != nil {
-						yb.cancel()
-					}
+	}
+	if onPhone {
+		s.youtubeLoginNote(locales.AccountSettingsYouTubeSession())
+		window(true)
+		return
+	}
+	// The same dialog can switch from account management to sign-in on logout.
+	if !f.checkedBrowsers {
+		f.browsers = s.svc.Accounts.YouTubeSignInBrowsers()
+		f.checkedBrowsers = true
+	}
+	switch f.page {
+	case "import":
+		s.youtubeImportForm()
+	case "more":
+		if len(f.browsers) > 0 {
+			window(false)
+		}
+		s.youtubeLoginButton("youtube-cookie-form", locales.AccountSettingsYouTubePasteTitle(), false).OnClick(func() { s.youtubeLoginPage("paste") })
+	case "paste":
+		s.youtubePasteForm()
+	default:
+		if len(f.browsers) == 0 {
+			s.youtubeLoginNote(locales.YoutubeBrowserNone())
+			window(true)
+		} else {
+			s.youtubeLoginNote(locales.YoutubeBrowserAbout())
+			for i, b := range f.browsers {
+				s.youtubeLoginButton("youtube-"+b.ID, locales.YoutubeBrowserSignInWith(b.Name), i == 0).OnClick(func() {
+					f.waiting = b.Name
+					s.pushNote(notice(locales.YoutubeBrowserSignInNotice(b.Name)))
+					s.youtubeSignIn("youtube-browser", func(ctx context.Context) (app.AccountsStatus, error) {
+						return s.svc.Accounts.YouTubeBrowserLogin(ctx, b.ID)
+					})
 				})
 			}
+		}
+		s.youtubeLoginButton("youtube-import-form", locales.AccountSettingsYouTubeImportTitle(), false).OnClick(func() {
+			if f.imports == nil {
+				f.imports = s.svc.Accounts.YouTubeBrowsers()
+				if len(f.imports) > 0 {
+					f.browser = f.imports[0].Name
+				}
+			}
+			s.youtubeLoginPage("import")
 		})
-		s.helpHint(locales.YoutubeBrowserHint())
+		s.link("youtube-more", locales.AccountSettingsYouTubeMore()).OnClick(func() { s.youtubeLoginPage("more") })
+	}
+}
+
+func (s *shell) youtubeImportForm() {
+	f := &s.youtubeLogin
+	s.youtubeLoginNote(locales.AccountSettingsYouTubeImportDesc())
+	names := make([]string, len(f.imports))
+	for i, b := range f.imports {
+		names[i] = b.Name
+	}
+	browser := ui.NewSignal(f.browser)
+	s.selectOf(browser, names).Label(locales.AccountSettingsYouTubeBrowser()).Style(style.Width(style.Fill)).OnChange(func() {
+		f.browser, f.profile, f.customProfile, f.problem = browser.Peek(), "", false, ""
+		s.refreshDialogs()
+	})
+	if f.customProfile {
+		profile := ui.NewSignal(f.profile)
+		s.youtubeLoginNote(locales.AccountSettingsYouTubeProfileDesc())
+		keyboard(ui.TextInput(profile), fieldCode).Key("youtube-profile").Label(locales.AccountSettingsYouTubeProfileTitle()).Placeholder(locales.AccountSettingsYouTubeProfilePlaceholder()).OnChange(func() {
+			f.profile = profile.Peek()
+		})
+	} else if f.browser != "Safari" {
+		s.link("youtube-custom-profile", locales.AccountSettingsYouTubeProfileTitle()).OnClick(func() {
+			f.customProfile = true
+			s.refreshDialogs()
+		})
+	}
+	s.youtubeLoginNote(locales.AccountSettingsYouTubeImportHint())
+	s.youtubeLoginButton("youtube-import", locales.AccountSettingsYouTubeImportButton(), true).Disabled(len(names) == 0).OnClick(func() {
+		i := slices.Index(names, f.browser)
+		if i < 0 {
+			return
+		}
+		id, profile := f.imports[i].ID, f.profile
+		s.youtubeSignIn("youtube-import", func(ctx context.Context) (app.AccountsStatus, error) {
+			return s.svc.Accounts.YouTubeImportCookies(ctx, id, profile)
+		})
 	})
 }
 
-// signInWithBrowser signs in to YouTube Music in the browser chosen,
-// beside the main thread. A sign-in that fails says why above the way,
-// until the next try, but one the user cancelled; one that works asks for
-// the account and channel, when the session has more than one.
-func (s *shell) signInWithBrowser() {
-	yb := &s.youtubeBrowser
-	i := slices.Index(yb.names, yb.chosen)
-	if i < 0 {
+func (s *shell) youtubePasteForm() {
+	f := &s.youtubeLogin
+	s.youtubeLoginNote(locales.AccountSettingsYouTubePasteDesc())
+	pasted := ui.NewSignal(f.pasted)
+	keyboard(ui.TextArea(pasted), fieldCode).Key("youtube-cookies").Placeholder("SAPISID=…; SID=…").Style(style.Height(88)).Label(locales.AccountSettingsYouTubeCookieLabel()).OnChange(func() {
+		f.pasted = pasted.Peek()
+	}).OnScroll(s.scrollsInside)
+	s.youtubeLoginNote(locales.AccountSettingsYouTubePasteHint())
+	s.youtubeLoginButton("youtube-paste", locales.AccountSettingsYouTubePasteButton(), true).Disabled(func() bool {
+		return strings.TrimSpace(pasted.Get()) == ""
+	}).OnClick(func() {
+		text := pasted.Peek()
+		pasted.Set("")
+		f.pasted = ""
+		s.youtubeSignIn("youtube-paste", func(ctx context.Context) (app.AccountsStatus, error) {
+			return s.svc.Accounts.YouTubePasteCookies(ctx, text)
+		})
+	})
+}
+
+// All four paths finish in the same place. Keep the form on errors and
+// let the user retry without losing their browser or profile selection.
+func (s *shell) youtubeSignIn(kind string, do func(context.Context) (app.AccountsStatus, error)) {
+	if s.signingIn != "" {
 		return
 	}
-	b := yb.browsers[i]
-	ctx, cancel := context.WithCancel(context.Background())
-	s.signingIn = "youtube-browser"
-	yb.waiting, yb.cancel, yb.problem = b.Name, cancel, ""
-	s.youtubeCookies.problem, s.youtubePick = "", false
-	s.pushNote(notice(locales.YoutubeBrowserSignInNotice(b.Name)))
+	// The browser and embedded window enforce their own sign-in deadlines.
+	var ctx context.Context
+	var cancel context.CancelFunc
+	if kind == "youtube-import" || kind == "youtube-paste" {
+		ctx, cancel = context.WithTimeout(context.Background(), 5*time.Minute)
+	} else {
+		ctx, cancel = context.WithCancel(context.Background())
+	}
+	s.signingIn, s.youtubePick = kind, false
+	s.youtubeLogin.cancel, s.youtubeLogin.problem = cancel, ""
 	s.refreshDialogs()
 	go func() {
 		defer cancel()
-		_, err := s.svc.Accounts.YouTubeBrowserLogin(ctx, b.ID)
+		status, err := do(ctx)
+		canceled := errors.Is(ctx.Err(), context.Canceled) || errors.Is(err, context.Canceled)
 		s.update(func() {
-			if s.signingIn == "youtube-browser" {
+			if s.signingIn == kind {
 				s.signingIn = ""
 			}
-			yb.cancel = nil
-			switch {
-			case errors.Is(err, context.Canceled):
-				// The user cancelled, which tells itself.
-			case err != nil:
-				msg := err.Error()
-				if msg != "" {
-					msg = strings.ToUpper(msg[:1]) + msg[1:]
+			s.youtubeLogin.cancel = nil
+			if err != nil {
+				if !canceled {
+					if s.youtubeFormOpen() {
+						s.youtubeLogin.problem = err.Error()
+					} else {
+						s.pushNote(noticeOf(err))
+					}
 				}
-				yb.problem = msg
-				s.forget("accounts")
-			default:
-				s.youtubePick = true
-				s.pushNote(notice(locales.YoutubeBrowserSignedIn()))
-				s.invalidateAccountViews()
+				return
 			}
+			s.youtubePick = true
+			s.invalidateAccountViews()
+			s.loads["accounts"] = &loaded[app.AccountsStatus]{done: true, value: status}
+			if s.youtubeFormOpen() {
+				s.closeProviderAccount()
+			}
+			s.pushNote(notice(locales.AccountSettingsYouTubeSignedIn()))
 		})
 	}()
 }
