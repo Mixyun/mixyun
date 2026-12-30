@@ -326,25 +326,25 @@ same name, given to Mixyun's program.
 
 The program is in a place of its own on each system:
 
-- **Windows**: `MixMusic.exe`, which the installer puts in
-  `%LocalAppData%\Programs\MixMusic`, as in
-  `"%LocalAppData%\Programs\MixMusic\MixMusic.exe" --next`. A batch file
+- **Windows**: `Mixyun.exe`, which the installer puts in
+  `%LocalAppData%\Programs\Mixyun`, as in
+  `"%LocalAppData%\Programs\Mixyun\Mixyun.exe" --next`. A batch file
   waits for it, and finds its status in `%ERRORLEVEL%`.
 - **macOS**: the program inside the app, as in
-  `/Applications/MixMusic.app/Contents/MacOS/MixMusic --next`: `open`
+  `/Applications/Mixyun.app/Contents/MacOS/Mixyun --next`: `open`
   gives an app its flags only as it starts it. A script opens a link
   with `open -g mixmusic://next`, which leaves Mixyun in the
   background.
 - **Linux**: `mixmusic --next` with the `.deb` or the `.rpm`, or the
   AppImage itself with `--next` after it.
 
-With no Mixyun running, a flag prints `MixMusic isn't running` and ends
+With no Mixyun running, a flag prints `Mixyun isn't running` and ends
 with status 1, without starting Mixyun. A link starts it, as any link
 does.
 
 A Stream Deck key needs no plugin. On Windows, its **Open** action takes
 the program and a flag as its App / File:
-`"C:\Users\you\AppData\Local\Programs\MixMusic\MixMusic.exe" --next`. On
+`"C:\Users\you\AppData\Local\Programs\Mixyun\Mixyun.exe" --next`. On
 Windows and macOS, its **Website** action takes a link as its URL:
 `mixmusic://next`.
 

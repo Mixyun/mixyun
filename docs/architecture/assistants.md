@@ -6,7 +6,7 @@ first.
 
 ## How an assistant connects
 
-The assistant starts a command, `MixMusic --mcp`, and speaks MCP's stdio
+The assistant starts a command, `Mixyun --mcp`, and speaks MCP's stdio
 transport with it: one JSON-RPC message per line on its standard input
 and output. The command passes those lines, as they are, to the Mixyun
 that runs, over a TCP connection to `127.0.0.1`, and its answers back, and

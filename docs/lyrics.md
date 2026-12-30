@@ -7,7 +7,7 @@ Lyrics come from Better Lyrics, Unison, LRCLIB, YouTube Music, YouTube captions,
 
 ## Where lyrics show
 
-- **Now Playing** shows lyrics beside the cover. Open it from the cover in the player bar, the card at the foot of the sidebar, or Alt+4 (⌥4). On desktop, move the pointer over the right side of the lyrics or use Tab to reveal the lyrics tools. Choose a [lyrics style](#lyrics-style) to change the text.
+- **Now Playing** shows lyrics beside the cover. Open it from the cover in the player bar or Alt+4 (⌥4). On desktop, move the pointer anywhere over the page or use Tab to reveal the lyrics tools; they hide again when the pointer leaves or stays still for three seconds. Choose a [lyrics style](#lyrics-style) to change the text.
 - **[Full-screen lyrics](#full-screen-lyrics)** are available in wide mobile layouts, including tablets and unfolded foldables.
 - **Floating lyrics** (macOS and Windows): a frameless, transparent, always-on-top window with optional click-through lock (`FloatLocked`) and hover transport/unlock controls.
 - **The [notch player](desktop.md#the-player-around-the-notch)** (macOS MacBooks with a notch): shows the active lyric line around the camera housing.

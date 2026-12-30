@@ -319,7 +319,7 @@ func TestLLMS(t *testing.T) {
 	}
 	index, full := llms(pages, "https://example.test", "One player.")
 	for _, want := range []string{
-		"# MixMusic\n\n> One player.\n",
+		"# Mixyun\n\n> One player.\n",
 		"## Getting started\n\n- [Install](https://example.test/docs/install/): Get MixMusic.\n- [Accounts](https://example.test/docs/accounts/)\n\n## Using MixMusic\n\n- [Lyrics](https://example.test/docs/lyrics/): Synced \"lyrics\".\n\n## Languages",
 		"- [Русский](https://example.test/ru/)",
 		"- [All the docs in one file](https://example.test/llms-full.txt)",

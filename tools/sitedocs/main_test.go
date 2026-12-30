@@ -288,8 +288,8 @@ func TestGroups(t *testing.T) {
 	out := filepath.Join(root, "site", "content", "docs")
 	for slug, want := range map[string][]string{
 		"start":   {"weight = 10\n", "group = \"start\"\ngroup_title = \"Getting started\"\ngroup_first = true\n"},
-		"playing": {"weight = 20\n", "group = \"using\"\ngroup_title = \"Using MixMusic\"\ngroup_first = true\n"},
-		"lyrics":  {"weight = 30\n", "group = \"using\"\ngroup_title = \"Using MixMusic\"\n+++\n\nLyrics.\n"},
+		"playing": {"weight = 20\n", "group = \"using\"\ngroup_title = \"Using Mixyun\"\ngroup_first = true\n"},
+		"lyrics":  {"weight = 30\n", "group = \"using\"\ngroup_title = \"Using Mixyun\"\n+++\n\nLyrics.\n"},
 		"inside":  {"group = \"inside\"\ngroup_title = \"How it works\"\ngroup_first = true\n", "+++\n\nInside.\n"},
 		"notes":   {"group = \"project\"\n", "## A {#a}\n\nA part names no place of its own.\n"},
 	} {
@@ -424,7 +424,7 @@ func TestImages(t *testing.T) {
 		t.Fatal(err)
 	}
 	page := readFile(t, filepath.Join(root, "site", "content", "docs", "look", "index.md"))
-	if s := "group = \"using\"\ngroup_title = \"Using MixMusic\"\ngroup_first = true\n\n[extra.images]\n\"shots/home%20page.png\" = [3, 2]\n+++\n"; !strings.Contains(page, s) {
+	if s := "group = \"using\"\ngroup_title = \"Using Mixyun\"\ngroup_first = true\n\n[extra.images]\n\"shots/home%20page.png\" = [3, 2]\n+++\n"; !strings.Contains(page, s) {
 		t.Errorf("look page lacks %q:\n%s", s, page)
 	}
 	if strings.Contains(page, "notes.txt\" =") {

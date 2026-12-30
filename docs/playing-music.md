@@ -7,7 +7,7 @@ This page covers finding music, recording groups, Roam, the queue, the sound set
 
 ## Search
 
-The search box at the top of the window searches every enabled playable source concurrently (YouTube Music, Spotify, Navidrome, Jellyfin, WebDAV NAS, local files, and enabled music-source plugins). Ctrl+F (⌘F on macOS) puts the cursor in it. As you type, it suggests searches, songs, albums, artists, and playlists; Enter, or a suggestion, opens the results. With nothing typed, the Search page lists your recent searches, which its clear link forgets.
+The search field above Mixyun's pages in the sidebar searches every enabled playable source concurrently (YouTube Music, Spotify, Navidrome, Jellyfin, WebDAV NAS, local files, and enabled music-source plugins). Ctrl+F (⌘F on macOS) puts the cursor in it. As you type, it suggests searches, songs, albums, artists, and playlists; Enter, or a suggestion, opens the results. With nothing typed, the Search page lists your recent searches, which its clear link forgets.
 
 - **Progressive per-source results:** sources run in parallel and stream into the page as each finishes, so fast sources are playable right away without waiting for slower ones. A status strip shows each source's loading or error state with individual **Retry** buttons while keeping your current playback selection stable.
 - **Expandable recording groups (All scope):** high-confidence cross-platform matches for the same studio recording fold into a single expandable row showing available source badges, version tags (`Live`, `Remaster`, `Cover`, `Instrumental`, `Remix`, `Acoustic`, `Sped up`, `Mashup`, `Edit`, `DJ`), `Video` / `Official Video`, local format, and offline status. Click the sources pill to expand every platform variant and manually pick whichever source you want to play without altering original playlist or track IDs. Live takes, covers, and remixes stay distinct from studio originals.
@@ -196,7 +196,7 @@ Spotify plays its own tracks and episodes at their own speed, in Mixyun or on Sp
 
 Dislike a song you never want to hear again:
 
-- with the thumbs-down in the player bar or mini player, or at the top edge of Now Playing on desktop;
+- with the thumbs-down in the player bar or mini player, or in the top bar of Now Playing on desktop;
 - with Dislike in any track's menu;
 - with Ctrl+D (⌘D on macOS) for the song playing, or from any app with a [global shortcut](desktop.md#global-shortcuts) of your own.
 

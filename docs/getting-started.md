@@ -50,7 +50,7 @@ In the Flatpak, start at login goes through your desktop, which may ask you firs
 
 ## The window
 
-![Mixyun's window on Home, in its default look: the sidebar on the left, with its pages and Your mixes under them, the top bar with the back and forward arrows, Refresh and the search box, Home's Jump back in, Add Spotify, Liked songs and Your mixes tiles over its Recently played shelf, and the player bar along the foot](shots/home.webp)
+![Mixyun's window on Home, in its default look: the sidebar on the left with the search field, its pages and Your mixes under them, Home's Jump back in, Add Spotify, Liked songs and Your mixes tiles over its Recently played shelf, the top bar above, and the player bar along the foot](shots/home.webp)
 
 ### On a phone
 
@@ -60,7 +60,7 @@ Tap the search field on Home or the empty player bar to search. Swipe through re
 
 ### The sidebar
 
-The sidebar on the left goes to Mixyun's pages: Home, Search, Roam, Explore, Library, Stats, [Marketplace](marketplace.md) and [Settings](settings.md), then any custom pages plugins add. Under them, Your mixes lists your liked songs, your downloads once you have some, and each [mix](library.md#mixes) you made, with how many tracks each holds; its + button makes a new mix. At its foot, a card shows what plays, and opens the now playing page. The button beside Mixyun's name folds the sidebar to its icons, as Ctrl+B (⌘B on macOS) does; in a narrow window it folds by itself.
+The sidebar on the left has the search field above Mixyun's pages: Home, Explore, Roam, Library, Stats, [Marketplace](marketplace.md), then any custom pages plugins add, with [Settings](settings.md) at the foot. Under them, Your mixes lists your liked songs, your downloads once you have some, and each [mix](library.md#mixes) you made, with how many tracks each holds; its + button makes a new mix. The button beside Mixyun's name folds the sidebar to its icons, as Ctrl+B (⌘B on macOS) does; in a narrow window it folds by itself. When the sidebar is folded, the search field shows as a magnifier that opens over the page when clicked or focused with Ctrl+F (⌘F on macOS).
 
 - **Home** has your own tiles first (Jump back in, Liked songs, Your mixes), then your shelves (Recently played, [New from artists you follow](library.md#new-releases)), and shelves from YouTube Music, Spotify, and enabled music-source plugins. The pivots at the top filter by source, and [Edit home](home.md#arrange-home) moves, hides and adds shelves.
 - **Roam** is Mixyun's built-in multi-source recommendation player: pick **Familiar**, **Balanced**, or **Explore** mode, browse era/language/genre tags and plugin tags, see recommendation reasons, and manage your local taste profile — see [Roam](playing-music.md#roam).
@@ -70,7 +70,7 @@ The sidebar on the left goes to Mixyun's pages: Home, Search, Roam, Explore, Lib
 
 ### The top bar
 
-The top bar holds the back and forward arrows, and [Refresh this page](settings.md#refresh-a-page), which asks the services again for what the page shows (F5, or ⇧⌘R on macOS). [Pulling a page down](settings.md#pull-to-refresh) past its top refreshes it too. Then comes the search box, "Search Spotify and YouTube Music" (Ctrl+F, ⌘F on macOS), which suggests searches, songs, albums, artists and playlists as you type: see [Playing music](playing-music.md#search). Once you scroll down a playlist, an album, an artist or your liked songs, the top bar shows its cover and name, with Play, Shuffle and Download. The button at the right of the top bar, which shows its key, opens the [command palette](settings.md#the-command-palette).
+The top bar holds the back and forward arrows, and [Refresh this page](settings.md#refresh-a-page), which asks the services again for what the page shows (F5, or ⇧⌘R on macOS). [Pulling a page down](settings.md#pull-to-refresh) past its top refreshes it too. Once you scroll down a playlist, an album, an artist or your liked songs, the top bar shows its cover and name, with Play, Shuffle and Download. The button at the right of the top bar, which shows its key, opens the [command palette](settings.md#the-command-palette). The search field is in the sidebar above its pages; Ctrl+F (⌘F on macOS) focuses it, and it suggests searches, songs, albums, artists and playlists as you type: see [Playing music](playing-music.md#search).
 
 ### The player bar
 
@@ -84,7 +84,7 @@ The player bar runs along the foot of the window. In the Expressive layout it fl
 
 - **Up next,** the queue, opens at the right of the window from the Queue button, or with Ctrl+J (⌘J): the track playing, then what plays after it. See [The queue and Up next](playing-music.md#the-queue-and-up-next).
 - Open Now Playing to see [lyrics](lyrics.md) or [episode details](podcasts.md#episode-details-and-chapters).
-- **Now Playing** opens from the cover in the player bar, the card in the sidebar, or Alt+4 (⌥4). On desktop, the heart, seek bar and playback controls sit under the cover or [music video](playing-music.md#the-picture-of-music-videos). Hover over the volume button for the slider. The queue opens over the lyrics and leaves the library's queue setting alone. Move the pointer to the left edge for navigation or the top edge for search, dislike, speed and output controls.
+- **Now Playing** opens from the cover in the player bar or Alt+4 (⌥4). On desktop, the heart, seek bar and playback controls sit under the cover or [music video](playing-music.md#the-picture-of-music-videos). Hover over the volume button for the slider. The queue opens over the lyrics and leaves the library's queue setting alone. On the Now Playing page, move the pointer anywhere to show the sidebar and top bar with the search field, dislike, speed and output controls and the lyrics tools; they hide again when the pointer leaves or stays still for three seconds.
 
 ![The now playing page of アイドル by YOASOBI: its cover with the visualizer over its foot, the seek bar, play, next, like and dislike, and its synced lyrics under the Synced, Plain text, Translate and Romaji switches, with Up next open at the right of the window](shots/now-playing.webp)
 

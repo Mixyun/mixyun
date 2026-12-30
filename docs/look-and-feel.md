@@ -28,12 +28,6 @@ the others have corners of their own. The layouts set the theme's heading
 face at their own weight: light in Tiles, regular in Expressive, heavy in
 Blend and Crate.
 
-### After the update to 0.5.9
-
-Mixyun opens in Blend after the update to 0.5.9, whatever it looked like
-before. Your theme, your accent and your other settings stay. To keep the
-look you had, choose **Tiles**.
-
 In `settings.json`, the layout is `"layout"`: `"blend"`, `"expressive"`,
 `"crate"` or `"tiles"`.
 

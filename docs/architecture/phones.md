@@ -28,7 +28,7 @@ paragraphs below about iOS say what Mixyun does there.
   the pinned MyGo module. Review the geometry changes on MyGo upgrades.
 - **iPhone and iPad**: a Mac with Xcode. `bun run build -- -platform
   ios/simulator` builds the app for the simulator, which
-  `xcrun simctl install booted build/ios-simulator/MixMusic.app` installs.
+  `xcrun simctl install booted build/ios-simulator/Mixyun.app` installs.
   A device needs a provisioning profile, as MyGo's docs say.
 
 `bunx mygo doctor` says which of these tools a computer has, and how to get

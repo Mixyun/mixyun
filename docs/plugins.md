@@ -12,7 +12,7 @@ Mixyun runs:
 my-plugin/
 ├── plugin.json
 ├── index.ts    the plugin
-└── index.js    what it compiles to, which MixMusic runs
+└── index.js    what it compiles to, which Mixyun runs
 ```
 
 ```json

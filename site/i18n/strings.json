@@ -1,6 +1,6 @@
 [
   {
-    "text": "MixMusic: Spotify and YouTube Music in one desktop player",
+    "text": "Mixyun: Spotify and YouTube Music in one desktop player",
     "kind": "text",
     "where": "title"
   },
@@ -25,7 +25,7 @@
     "where": "#site-text download_for"
   },
   {
-    "text": "MixMusic's home page in the {name} layout and the Mix theme.",
+    "text": "Mixyun's home page in the {name} layout and the Mix theme.",
     "kind": "text",
     "where": "#site-text gallery_layout"
   },
@@ -40,7 +40,7 @@
     "where": "#site-text gallery_name_theme"
   },
   {
-    "text": "MixMusic's home page in the {name} theme and the Blend layout.",
+    "text": "Mixyun's home page in the {name} theme and the Blend layout.",
     "kind": "text",
     "where": "#site-text gallery_theme"
   },
@@ -95,7 +95,7 @@
     "where": "meta og:description"
   },
   {
-    "text": "MixMusic's window in its default look: the sidebar, a song's cover, up next and the player bar.",
+    "text": "Mixyun's window in its default look: the sidebar, a song's cover, up next and the player bar.",
     "kind": "text",
     "where": "meta og:image:alt"
   },
@@ -105,12 +105,12 @@
     "where": "structured data SoftwareApplication.description"
   },
   {
-    "text": "Yes, for any purpose. MixMusic is free and open source, under the MIT license or the GNU GPL, version 3, whichever you choose. \u003ca href=\"https://mixmusic.functionx.dev/docs/license/\"\u003eLicense\u003c/a\u003e tells what each allows, and what else MixMusic includes.",
+    "text": "Yes, for any purpose. Mixyun is free and open source, under the MIT license or the GNU GPL, version 3, whichever you choose. \u003ca href=\"https://mixmusic.functionx.dev/docs/license/\"\u003eLicense\u003c/a\u003e tells what each allows, and what else Mixyun includes.",
     "kind": "text",
     "where": "structured data Answer.text"
   },
   {
-    "text": "Is MixMusic free?",
+    "text": "Is Mixyun free?",
     "kind": "text",
     "where": "structured data Question.name"
   },
@@ -125,7 +125,7 @@
     "where": "structured data Question.name"
   },
   {
-    "text": "Only for Spotify. Spotify lets an app serve up to five accounts, and only while its owner has Premium, so you sign in with a Spotify app of your own, made with an account that has Premium. Spotify tracks then play in MixMusic itself, on Windows and macOS, or on Spotify Connect, both with Premium, or from their recording on YouTube Music, which needs no Premium. \u003ca href=\"https://mixmusic.functionx.dev/docs/spotify/\"\u003eSpotify\u003c/a\u003e walks through it.",
+    "text": "Only for Spotify. Spotify lets an app serve up to five accounts, and only while its owner has Premium, so you sign in with a Spotify app of your own, made with an account that has Premium. Spotify tracks then play in Mixyun itself, on Windows and macOS, or on Spotify Connect, both with Premium, or from their recording on YouTube Music, which needs no Premium. \u003ca href=\"https://mixmusic.functionx.dev/docs/spotify/\"\u003eSpotify\u003c/a\u003e walks through it.",
     "kind": "text",
     "where": "structured data Answer.text"
   },
@@ -135,37 +135,37 @@
     "where": "structured data Question.name"
   },
   {
-    "text": "Nothing for itself: MixMusic has no account, server, analytics or telemetry of its own. It talks to the services you use: YouTube Music, Spotify and Last.fm, Better Lyrics, Unison and LRCLIB for the lyrics of the track that plays, and GitHub for updates, yt-dlp and the marketplace. Your library, history and searches stay on your computer. \u003ca href=\"https://mixmusic.functionx.dev/docs/data-and-privacy/#what-each-feature-sends-where\"\u003eYour data and privacy\u003c/a\u003e lists what each feature sends, and where.",
+    "text": "Nothing for itself: Mixyun has no account, server, analytics or telemetry of its own. It talks to the services you use: YouTube Music, Spotify and Last.fm, Better Lyrics, Unison and LRCLIB for the lyrics of the track that plays, and GitHub for updates, yt-dlp and the marketplace. Your library, history and searches stay on your computer. \u003ca href=\"https://mixmusic.functionx.dev/docs/data-and-privacy/#what-each-feature-sends-where\"\u003eYour data and privacy\u003c/a\u003e lists what each feature sends, and where.",
     "kind": "text",
     "where": "structured data Answer.text"
   },
   {
-    "text": "What does MixMusic collect?",
+    "text": "What does Mixyun collect?",
     "kind": "text",
     "where": "structured data Question.name"
   },
   {
-    "text": "In a data folder on your computer, which Settings › About names: \u003ccode\u003e%AppData%\\MixMusic\u003c/code\u003e on Windows, \u003ccode\u003e~/Library/Application Support/MixMusic\u003c/code\u003e on macOS and \u003ccode\u003e~/.config/MixMusic\u003c/code\u003e on Linux. Your sign-ins stay in your system's credential store. \u003ca href=\"https://mixmusic.functionx.dev/docs/data-and-privacy/#where-mixmusic-keeps-its-data\"\u003eYour data and privacy\u003c/a\u003e tells what each file holds, and how to move or clear it.",
+    "text": "In a data folder on your computer, which Settings › About names: \u003ccode\u003e%AppData%\\Mixyun\u003c/code\u003e on Windows, \u003ccode\u003e~/Library/Application Support/Mixyun\u003c/code\u003e on macOS and \u003ccode\u003e~/.config/Mixyun\u003c/code\u003e on Linux. Your sign-ins stay in your system's credential store. \u003ca href=\"https://mixmusic.functionx.dev/docs/data-and-privacy/#where-mixyun-keeps-its-data\"\u003eYour data and privacy\u003c/a\u003e tells what each file holds, and how to move or clear it.",
     "kind": "text",
     "where": "structured data Answer.text"
   },
   {
-    "text": "Where does MixMusic keep my data?",
+    "text": "Where does Mixyun keep my data?",
     "kind": "text",
     "where": "structured data Question.name"
   },
   {
-    "text": "The installers, the portable zip, the macOS app and the Linux archive update themselves: MixMusic looks for a new version when it starts and every 6 hours, and asks before it installs one, unless you turn on Install updates without asking in Settings › About. Each update is signed, and one whose signature doesn't match is never installed. The \u003ccode\u003e.deb\u003c/code\u003e, the \u003ccode\u003e.rpm\u003c/code\u003e, the AppImage and the Flatpak can't replace their own files, so MixMusic tells you of a new version and downloads its file for you. \u003ca href=\"https://mixmusic.functionx.dev/docs/how-it-works/#mixmusic-itself\"\u003eHow MixMusic works\u003c/a\u003e tells more.",
+    "text": "The installers, the portable zip, the macOS app and the Linux archive update themselves: Mixyun looks for a new version when it starts and every 6 hours, and asks before it installs one, unless you turn on Install updates without asking in Settings › About. Each update is signed, and one whose signature doesn't match is never installed. The \u003ccode\u003e.deb\u003c/code\u003e, the \u003ccode\u003e.rpm\u003c/code\u003e, the AppImage and the Flatpak can't replace their own files, so Mixyun tells you of a new version and downloads its file for you. \u003ca href=\"https://mixmusic.functionx.dev/docs/how-it-works/#mixyun-itself\"\u003eHow Mixyun works\u003c/a\u003e tells more.",
     "kind": "text",
     "where": "structured data Answer.text"
   },
   {
-    "text": "How does MixMusic update?",
+    "text": "How does Mixyun update?",
     "kind": "text",
     "where": "structured data Question.name"
   },
   {
-    "text": "A \u003ccode\u003e.deb\u003c/code\u003e for Debian, Ubuntu and their derivatives, an \u003ccode\u003e.rpm\u003c/code\u003e for Fedora and openSUSE, and for any Linux an AppImage, a Flatpak and a \u003ccode\u003e.tar.gz\u003c/code\u003e archive whose \u003ccode\u003einstall.sh\u003c/code\u003e installs MixMusic in your home folder, each for x64 and Arm64. The \u003ccode\u003e.deb\u003c/code\u003e and the \u003ccode\u003e.rpm\u003c/code\u003e install what MixMusic needs, and the Flatpak brings it along. \u003ca href=\"https://mixmusic.functionx.dev/docs/getting-started/#install\"\u003eGetting started\u003c/a\u003e tells what the others need.",
+    "text": "A \u003ccode\u003e.deb\u003c/code\u003e for Debian, Ubuntu and their derivatives, an \u003ccode\u003e.rpm\u003c/code\u003e for Fedora and openSUSE, and for any Linux an AppImage, a Flatpak and a \u003ccode\u003e.tar.gz\u003c/code\u003e archive whose \u003ccode\u003einstall.sh\u003c/code\u003e installs Mixyun in your home folder, each for x64 and Arm64. The \u003ccode\u003e.deb\u003c/code\u003e and the \u003ccode\u003e.rpm\u003c/code\u003e install what Mixyun needs, and the Flatpak brings it along. \u003ca href=\"https://mixmusic.functionx.dev/docs/getting-started/#install\"\u003eGetting started\u003c/a\u003e tells what the others need.",
     "kind": "text",
     "where": "structured data Answer.text"
   },
@@ -175,7 +175,7 @@
     "where": "structured data Question.name"
   },
   {
-    "text": "The macOS app isn't notarized by Apple yet, and the Windows installer isn't signed yet. On macOS, open it once from System Settings › Privacy \u0026amp; Security › Open Anyway; on Windows, if SmartScreen warns, choose More info, then Run anyway. MixMusic's code is open on GitHub, and each release lists \u003ccode\u003eSHA256SUMS\u003c/code\u003e to check the downloads with. \u003ca href=\"https://mixmusic.functionx.dev/docs/getting-started/#the-first-launch\"\u003eGetting started\u003c/a\u003e has the rest.",
+    "text": "The macOS app isn't notarized by Apple yet, and the Windows installer isn't signed yet. On macOS, open it once from System Settings › Privacy \u0026amp; Security › Open Anyway; on Windows, if SmartScreen warns, choose More info, then Run anyway. Mixyun's code is open on GitHub, and each release lists \u003ccode\u003eSHA256SUMS\u003c/code\u003e to check the downloads with. \u003ca href=\"https://mixmusic.functionx.dev/docs/getting-started/#the-first-launch\"\u003eGetting started\u003c/a\u003e has the rest.",
     "kind": "text",
     "where": "structured data Answer.text"
   },
@@ -185,7 +185,7 @@
     "where": "structured data Question.name"
   },
   {
-    "text": "In MixMusic, Settings › About › Report a problem opens a new issue on GitHub in your browser, with your version, system, tools, theme and plugins filled in; nothing goes until you send it. Open logs folder, beside it, shows the log to attach, once you've read it. Or open an \u003ca rel=\"external\" href=\"https://github.com/fzn0x/mixmusic/issues\"\u003eissue\u003c/a\u003e yourself. \u003ca href=\"https://mixmusic.functionx.dev/docs/troubleshooting/\"\u003eTroubleshooting\u003c/a\u003e covers the common problems first.",
+    "text": "In Mixyun, Settings › About › Report a problem opens a new issue on GitHub in your browser, with your version, system, tools, theme and plugins filled in; nothing goes until you send it. Open logs folder, beside it, shows the log to attach, once you've read it. Or open an \u003ca rel=\"external\" href=\"https://github.com/Mixyun/mixyun/issues\"\u003eissue\u003c/a\u003e yourself. \u003ca href=\"https://mixmusic.functionx.dev/docs/troubleshooting/\"\u003eTroubleshooting\u003c/a\u003e covers the common problems first.",
     "kind": "text",
     "where": "structured data Answer.text"
   },
@@ -200,12 +200,12 @@
     "where": "a"
   },
   {
-    "text": "MixMusic, back to the top",
+    "text": "Mixyun, back to the top",
     "kind": "text",
     "where": "a @aria-label"
   },
   {
-    "text": "MixMusic",
+    "text": "Mixyun",
     "kind": "text",
     "where": "span"
   },
@@ -270,17 +270,17 @@
     "where": "#top p"
   },
   {
-    "text": "MixMusic's now playing page in its default look, Blend with the Mix theme: アイドル by YOASOBI, its cover over the visualizer, the player, its synced lyrics with the Translate and Romaji switches, and up next beside them.",
+    "text": "Mixyun's now playing page in its default look, Blend with the Mix theme: アイドル by YOASOBI, its cover over the visualizer, the player, its synced lyrics with the Translate and Romaji switches, and up next beside them.",
     "kind": "text",
     "where": "#top img @alt"
   },
   {
-    "text": "A working copy of MixMusic's player in its default look, the Blend layout and the Mix theme",
+    "text": "A working copy of Mixyun's player in its default look, the Blend layout and the Mix theme",
     "kind": "text",
     "where": "#top div @aria-label"
   },
   {
-    "text": "A working copy of MixMusic's mini player",
+    "text": "A working copy of Mixyun's mini player",
     "kind": "text",
     "where": "#top div @aria-label"
   },
@@ -290,17 +290,17 @@
     "where": "#top ol @aria-label"
   },
   {
-    "text": "A working copy of MixMusic's player in its default look: the Blend layout, the Mix theme, and an accent that follows the cover playing. \u003cspan class=\"note-full\"\u003ePlay, skip, seek, like or dislike, change the speed, search, or open the mini player.\u003c/span\u003e\u003cspan class=\"note-mini\"\u003ePlay, skip, or pick a song from up next.\u003c/span\u003e Music: “Local Forecast - Elevator”, “Carefree”, “Wallpaper”, “Inspired”, “Fluffing a Duck” and “Monkeys Spinning Monkeys” by Kevin MacLeod (\u003ca href=\"https://incompetech.com/\"\u003eincompetech.com\u003c/a\u003e), licensed under \u003ca href=\"https://creativecommons.org/licenses/by/4.0/\"\u003eCC BY 4.0\u003c/a\u003e, converted to AAC for this page. The covers are made for this page. In the app, every track carries the mark of the service it plays from; these songs play from this site, so they have none.",
+    "text": "A working copy of Mixyun's player in its default look: the Blend layout, the Mix theme, and an accent that follows the cover playing. \u003cspan class=\"note-full\"\u003ePlay, skip, seek, like or dislike, change the speed, search, or open the mini player.\u003c/span\u003e\u003cspan class=\"note-mini\"\u003ePlay, skip, or pick a song from up next.\u003c/span\u003e Music: “Local Forecast - Elevator”, “Carefree”, “Wallpaper”, “Inspired”, “Fluffing a Duck” and “Monkeys Spinning Monkeys” by Kevin MacLeod (\u003ca href=\"https://incompetech.com/\"\u003eincompetech.com\u003c/a\u003e), licensed under \u003ca href=\"https://creativecommons.org/licenses/by/4.0/\"\u003eCC BY 4.0\u003c/a\u003e, converted to AAC for this page. The covers are made for this page. In the app, every track carries the mark of the service it plays from; these songs play from this site, so they have none.",
     "kind": "html",
     "where": "#top p"
   },
   {
-    "text": "What's new in MixMusic",
+    "text": "What's new in Mixyun",
     "kind": "text",
     "where": "h2#new-title"
   },
   {
-    "text": "Remote control, AI assistants, the music on your computer and a look back at your year came with the latest releases, beside lyrics in your language, podcasts and layouts. The \u003ca href=\"https://github.com/fzn0x/mixmusic/blob/main/CHANGELOG.md\"\u003echangelog\u003c/a\u003e has all of it.",
+    "text": "Remote control, AI assistants, the music on your computer and a look back at your year came with the latest releases, beside lyrics in your language, podcasts and layouts. The \u003ca href=\"https://github.com/Mixyun/mixyun/blob/main/CHANGELOG.md\"\u003echangelog\u003c/a\u003e has all of it.",
     "kind": "html",
     "where": "#new p"
   },
@@ -310,7 +310,7 @@
     "where": "#new h3"
   },
   {
-    "text": "Control MixMusic on another computer of your network from the cast button: pair once with a code of 6 digits, then play, skip, seek, set the volume or move the queue there. There's no server and no account: the two computers talk directly, encrypted.",
+    "text": "Control Mixyun on another computer of your network from the cast button: pair once with a code of 6 digits, then play, skip, seek, set the volume or move the queue there. There's no server and no account: the two computers talk directly, encrypted.",
     "kind": "text",
     "where": "#new p"
   },
@@ -320,7 +320,7 @@
     "where": "#new h3"
   },
   {
-    "text": "Let an assistant such as Claude Desktop control MixMusic over MCP: it tells what plays, plays, skips, searches and queues what it finds. Each thing it does shows a toast, and only the assistants of this computer reach it.",
+    "text": "Let an assistant such as Claude Desktop control Mixyun over MCP: it tells what plays, plays, skips, searches and queues what it finds. Each thing it does shows a toast, and only the assistants of this computer reach it.",
     "kind": "text",
     "where": "#new p"
   },
@@ -340,7 +340,7 @@
     "where": "#new h3"
   },
   {
-    "text": "Add your folders of MP3, FLAC, WAV, M4A, Opus and Vorbis files, and they join Spotify and YouTube Music in one library, one search and one queue. Edit their tags in MixMusic, and copies of one song show once, playing the best of them.",
+    "text": "Add your folders of MP3, FLAC, WAV, M4A, Opus and Vorbis files, and they join Spotify and YouTube Music in one library, one search and one queue. Edit their tags in Mixyun, and copies of one song show once, playing the best of them.",
     "kind": "text",
     "where": "#new p"
   },
@@ -350,7 +350,7 @@
     "where": "#new h3"
   },
   {
-    "text": "Play music on headphones or a DAC while calls and the system's sounds stay on the speakers. A device you unplug gives way to the system's default, and MixMusic goes back to it once it's back.",
+    "text": "Play music on headphones or a DAC while calls and the system's sounds stay on the speakers. A device you unplug gives way to the system's default, and Mixyun goes back to it once it's back.",
     "kind": "text",
     "where": "#new p"
   },
@@ -410,7 +410,7 @@
     "where": "#new h3"
   },
   {
-    "text": "Blend, the new default, Expressive, Crate and Tiles, MixMusic's look until now. Each sets shapes, density, headings and motion apart from the theme, and every theme shows in every layout.",
+    "text": "Blend, the new default, Expressive, Crate and Tiles, Mixyun's look until now. Each sets shapes, density, headings and motion apart from the theme, and every theme shows in every layout.",
     "kind": "text",
     "where": "#new p"
   },
@@ -435,7 +435,7 @@
     "where": "#new h3"
   },
   {
-    "text": "Send what plays to a Chromecast, a Google Home or Nest speaker, or a TV with Chromecast built in. The queue stays in MixMusic, and the device's own buttons work.",
+    "text": "Send what plays to a Chromecast, a Google Home or Nest speaker, or a TV with Chromecast built in. The queue stays in Mixyun, and the device's own buttons work.",
     "kind": "text",
     "where": "#new p"
   },
@@ -495,7 +495,7 @@
     "where": "#new h3"
   },
   {
-    "text": "Songs from YouTube Music play one after another, with no ad before or between them. MixMusic has no ads of its own either.",
+    "text": "Songs from YouTube Music play one after another, with no ad before or between them. Mixyun has no ads of its own either.",
     "kind": "text",
     "where": "#new p"
   },
@@ -505,7 +505,7 @@
     "where": "h2#features-title"
   },
   {
-    "text": "Every page of MixMusic works across Spotify and YouTube Music. Pick one to see it.",
+    "text": "Every page of Mixyun works across Spotify and YouTube Music. Pick one to see it.",
     "kind": "text",
     "where": "#features p"
   },
@@ -545,7 +545,7 @@
     "where": "button#tab-accounts"
   },
   {
-    "text": "MixMusic's search page for YOASOBI: pivots for songs, videos, albums, artists, playlists and podcasts, and the songs YouTube Music finds, each marked with its service.",
+    "text": "Mixyun's search page for YOASOBI: pivots for songs, videos, albums, artists, playlists and podcasts, and the songs YouTube Music finds, each marked with its service.",
     "kind": "text",
     "where": "#features img @alt"
   },
@@ -575,7 +575,7 @@
     "where": "#panel-search p"
   },
   {
-    "text": "MixMusic's home page: Jump back in, Add Spotify, Liked songs and Your mixes as rounded cards, and Recently played under them.",
+    "text": "Mixyun's home page: Jump back in, Add Spotify, Liked songs and Your mixes as rounded cards, and Recently played under them.",
     "kind": "text",
     "where": "div#panel-queue @data-alt"
   },
@@ -590,7 +590,7 @@
     "where": "#panel-queue p"
   },
   {
-    "text": "With Premium, Spotify tracks play in MixMusic, one after another without a gap, or on a Spotify Connect device. Without it, MixMusic plays their recording from YouTube Music. A cast button sends what plays to a Chromecast or a Google speaker on your network.",
+    "text": "With Premium, Spotify tracks play in Mixyun, one after another without a gap, or on a Spotify Connect device. Without it, Mixyun plays their recording from YouTube Music. A cast button sends what plays to a Chromecast or a Google speaker on your network.",
     "kind": "text",
     "where": "#panel-queue p"
   },
@@ -615,7 +615,7 @@
     "where": "#panel-library p"
   },
   {
-    "text": "MixMusic's Explore page: new albums and singles, and what's trending, in rows of covers.",
+    "text": "Mixyun's Explore page: new albums and singles, and what's trending, in rows of covers.",
     "kind": "text",
     "where": "div#panel-explore @data-alt"
   },
@@ -730,7 +730,7 @@
     "where": "#one-queue ol @aria-label"
   },
   {
-    "text": "MixMusic in 80 seconds",
+    "text": "Mixyun in 80 seconds",
     "kind": "text",
     "where": "h2#video-title"
   },
@@ -740,7 +740,7 @@
     "where": "#video p"
   },
   {
-    "text": "MixMusic's promo video: 80 seconds of MixMusic 0.5.9 in the Blend layout, narrated",
+    "text": "Mixyun's promo video: 80 seconds of Mixyun 0.5.9 in the Blend layout, narrated",
     "kind": "text",
     "where": "#video video @aria-label"
   },
@@ -760,7 +760,7 @@
     "where": "#video button"
   },
   {
-    "text": "Meet MixMusic",
+    "text": "Meet Mixyun",
     "kind": "text",
     "where": "#video button"
   },
@@ -810,7 +810,7 @@
     "where": "#customize p"
   },
   {
-    "text": "MixMusic's home page in the Mix theme and the Blend layout.",
+    "text": "Mixyun's home page in the Mix theme and the Blend layout.",
     "kind": "text",
     "where": "#customize img @alt"
   },
@@ -860,7 +860,7 @@
     "where": "#customize button"
   },
   {
-    "text": "MixMusic's look until 0.5.9: flat colour tiles, giant lowercase words and outlined boxes.",
+    "text": "Mixyun's look until 0.5.9: flat colour tiles, giant lowercase words and outlined boxes.",
     "kind": "text",
     "where": "#customize button @data-desc"
   },
@@ -1020,7 +1020,7 @@
     "where": "#customize h3"
   },
   {
-    "text": "A theme is a folder with a \u003ccode\u003etheme.json\u003c/code\u003e: eighteen colours, the fonts and a corner radius. MixMusic draws everything with them, in every layout, so a theme keeps working as the app changes. Let it follow your computer, with one theme for light mode and one for dark, or wear the colours pywal or matugen make of your wallpaper.",
+    "text": "A theme is a folder with a \u003ccode\u003etheme.json\u003c/code\u003e: eighteen colours, the fonts and a corner radius. Mixyun draws everything with them, in every layout, so a theme keeps working as the app changes. Let it follow your computer, with one theme for light mode and one for dark, or wear the colours pywal or matugen make of your wallpaper.",
     "kind": "html",
     "where": "#customize p"
   },
@@ -1035,7 +1035,7 @@
     "where": "#customize h3"
   },
   {
-    "text": "Plugins are ES modules that add pages, commands, track actions and widgets through a typed API, and install from the marketplace in one click, like a sleep timer or a spectrum on now playing. Every plugin can use the whole API, and MixMusic tells you so before you enable one.",
+    "text": "Plugins are ES modules that add pages, commands, track actions and widgets through a typed API, and install from the marketplace in one click, like a sleep timer or a spectrum on now playing. Every plugin can use the whole API, and Mixyun tells you so before you enable one.",
     "kind": "text",
     "where": "#customize p"
   },
@@ -1055,7 +1055,7 @@
     "where": "h2#memory-title"
   },
   {
-    "text": "The same song, for ten minutes, on the same Windows PC. MixMusic plays it in a fraction of the memory that YouTube Music in a browser or the Spotify app takes.",
+    "text": "The same song, for ten minutes, on the same Windows PC. Mixyun plays it in a fraction of the memory that YouTube Music in a browser or the Spotify app takes.",
     "kind": "text",
     "where": "#memory p"
   },
@@ -1075,12 +1075,12 @@
     "where": "#memory span"
   },
   {
-    "text": "Measured on 12 November 2026 on Windows 11, with MixMusic 0.5.10, Chrome 147 and Spotify 1.3.9 each playing Kevin MacLeod's “Local Forecast - Elevator” for ten minutes, muted: the memory Task Manager shows, each app's private working set over all its processes, averaged over the last three minutes. MixMusic and Chrome had no account signed in, and Chrome no other tab; Spotify was signed in, as it has to be to play.",
+    "text": "Measured on 12 November 2026 on Windows 11, with Mixyun 0.5.10, Chrome 147 and Spotify 1.3.9 each playing Kevin MacLeod's “Local Forecast - Elevator” for ten minutes, muted: the memory Task Manager shows, each app's private working set over all its processes, averaged over the last three minutes. Mixyun and Chrome had no account signed in, and Chrome no other tab; Spotify was signed in, as it has to be to play.",
     "kind": "text",
     "where": "#memory p"
   },
   {
-    "text": "Download MixMusic",
+    "text": "Download Mixyun",
     "kind": "text",
     "where": "h2#download-title"
   },
@@ -1155,7 +1155,7 @@
     "where": "#download dt"
   },
   {
-    "text": "yt-dlp, which MixMusic installs for you from Settings › Playback, and a JavaScript runtime on your PATH: Deno, Node.js, Bun or QuickJS.",
+    "text": "yt-dlp, which Mixyun installs for you from Settings › Playback, and a JavaScript runtime on your PATH: Deno, Node.js, Bun or QuickJS.",
     "kind": "text",
     "where": "#download dd"
   },
@@ -1185,7 +1185,7 @@
     "where": "#download dd"
   },
   {
-    "text": "Check each file against \u003ccode\u003eSHA256SUMS\u003c/code\u003e in the release. Older versions are on the \u003ca href=\"https://github.com/fzn0x/mixmusic/releases\"\u003ereleases page\u003c/a\u003e too. \u003ca href=\"https://mixmusic.functionx.dev/docs/troubleshooting/\"\u003eTroubleshooting\u003c/a\u003e helps when something doesn't work.",
+    "text": "Check each file against \u003ccode\u003eSHA256SUMS\u003c/code\u003e in the release. Older versions are on the \u003ca href=\"https://github.com/Mixyun/mixyun/releases\"\u003ereleases page\u003c/a\u003e too. \u003ca href=\"https://mixmusic.functionx.dev/docs/troubleshooting/\"\u003eTroubleshooting\u003c/a\u003e helps when something doesn't work.",
     "kind": "html",
     "where": "#download p"
   },
@@ -1200,7 +1200,7 @@
     "where": "#faq p"
   },
   {
-    "text": "In MixMusic, Settings › About › Report a problem opens a new issue on GitHub in your browser, with your version, system, tools, theme and plugins filled in; nothing goes until you send it. Open logs folder, beside it, shows the log to attach, once you've read it. Or open an \u003ca href=\"https://github.com/fzn0x/mixmusic/issues\" rel=\"external\"\u003eissue\u003c/a\u003e yourself. \u003ca href=\"https://mixmusic.functionx.dev/docs/troubleshooting/\"\u003eTroubleshooting\u003c/a\u003e covers the common problems first.",
+    "text": "In Mixyun, Settings › About › Report a problem opens a new issue on GitHub in your browser, with your version, system, tools, theme and plugins filled in; nothing goes until you send it. Open logs folder, beside it, shows the log to attach, once you've read it. Or open an \u003ca href=\"https://github.com/Mixyun/mixyun/issues\" rel=\"external\"\u003eissue\u003c/a\u003e yourself. \u003ca href=\"https://mixmusic.functionx.dev/docs/troubleshooting/\"\u003eTroubleshooting\u003c/a\u003e covers the common problems first.",
     "kind": "html",
     "where": "#faq p"
   },
@@ -1210,7 +1210,7 @@
     "where": "h2#open-title"
   },
   {
-    "text": "MixMusic is open source under the MIT license or the GNU GPL, version 3: one Go program built on MyGo, which draws its windows itself on the GPU, with no browser inside. Fixes, features, themes, plugins and reports of what does not work are all welcome.",
+    "text": "Mixyun is open source under the MIT license or the GNU GPL, version 3: one Go program built on MyGo, which draws its windows itself on the GPU, with no browser inside. Fixes, features, themes, plugins and reports of what does not work are all welcome.",
     "kind": "text",
     "where": "#open-source p"
   },
@@ -1280,7 +1280,7 @@
     "where": "#open-source span"
   },
   {
-    "text": "Free and open source under the \u003ca href=\"https://github.com/fzn0x/mixmusic/blob/main/LICENSE-MIT\"\u003eMIT license\u003c/a\u003e or the \u003ca href=\"https://github.com/fzn0x/mixmusic/blob/main/LICENSE-GPL\"\u003eGNU GPL, version 3\u003c/a\u003e. Spotify and YouTube Music are trademarks of their owners; MixMusic is not made by either.",
+    "text": "Free and open source under the \u003ca href=\"https://github.com/Mixyun/mixyun/blob/main/LICENSE-MIT\"\u003eMIT license\u003c/a\u003e or the \u003ca href=\"https://github.com/Mixyun/mixyun/blob/main/LICENSE-GPL\"\u003eGNU GPL, version 3\u003c/a\u003e. Spotify and YouTube Music are trademarks of their owners; Mixyun is not made by either.",
     "kind": "html",
     "where": "p"
   },

@@ -48,7 +48,7 @@ a JSON file, under `mcpServers`:
 {
   "mcpServers": {
     "mixmusic": {
-      "command": "C:\\Users\\you\\AppData\\Local\\Programs\\MixMusic\\MixMusic.exe",
+      "command": "C:\\Users\\you\\AppData\\Local\\Programs\\Mixyun\\Mixyun.exe",
       "args": ["--mcp"]
     }
   }
@@ -56,7 +56,7 @@ a JSON file, under `mcpServers`:
 ```
 
 Copy yours from the settings page, as the program's place differs from
-one computer to another: `/Applications/MixMusic.app/Contents/MacOS/MixMusic`
+one computer to another: `/Applications/Mixyun.app/Contents/MacOS/Mixyun`
 on a Mac, the AppImage itself, or `flatpak run` with Mixyun's ID in a
 Flatpak. A portable copy adds the `env` of its `MIXMUSIC_DATA_DIR`, for
 the command to find it.

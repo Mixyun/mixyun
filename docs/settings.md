@@ -190,7 +190,7 @@ settings.json or the backups, which belong to computers.
 | Licenses | The licenses of the code and the typefaces Mixyun includes, each with **show**: see [License](license.md) and [Credits](credits.md). |
 | Advanced › Memory use | **Record memory use**, for a report of Mixyun taking too much memory: while it's on, Mixyun writes how it uses its memory to `memory.log` in [the logs folder](data-and-privacy.md#the-logs-folder) each minute, and saves a heap profile there once it passes 1 GB, and **save a heap profile** saves one at once. It's off again at the next start. |
 
-![Settings › About: the Mixyun group, with the version, MixMusic 0.5.9 · windows amd64 · portable, "This is the newest version" with Check again, where your data lives, its folder covered here, and the Source code, Contribute, Report a problem and Open logs folder buttons; then Updates, with Check for updates on and Install updates without asking off](shots/about.webp)
+![Settings › About: the Mixyun group, with the version and how this copy was installed, whether a newer version is out, where your data lives, and the Source code, Contribute, Report a problem and Open logs folder buttons](shots/about.webp)
 
 **report a problem** opens a new issue on GitHub with your version,
 system, theme and plugins filled in.

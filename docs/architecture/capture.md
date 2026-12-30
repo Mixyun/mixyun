@@ -4,7 +4,7 @@
 `MIXMUSIC_CAPTURE_QUIT=1` quits once they are saved:
 
 ```sh
-MIXMUSIC_CAPTURE=shots MIXMUSIC_CAPTURE_QUIT=1 MIXMUSIC_CAPTURE_ROUTES="/|/search?q=jazz|/settings" MIXMUSIC_CAPTURE_SIZE=1440x900 ./MixMusic
+MIXMUSIC_CAPTURE=shots MIXMUSIC_CAPTURE_QUIT=1 MIXMUSIC_CAPTURE_ROUTES="/|/search?q=jazz|/settings" MIXMUSIC_CAPTURE_SIZE=1440x900 ./Mixyun
 ```
 
 `MIXMUSIC_CAPTURE_WAIT` sets how long each step gets (`5s`). Steps that
