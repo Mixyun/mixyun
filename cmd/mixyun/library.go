@@ -412,6 +412,7 @@ func (s *shell) dislikedSongs(disliked []media.Track) {
 
 func (s *shell) mixTiles(entries []librarySource, phoneRoot bool) {
 	lists := [][]media.Playlist{s.svc.Collection.Playlists()}
+	var groups []bilibiliGroup
 	incomplete := false
 	for _, entry := range entries {
 		if entry.waiting(s) {
@@ -423,23 +424,30 @@ func (s *shell) mixTiles(entries []librarySource, phoneRoot bool) {
 			incomplete = true
 			continue
 		}
-		lists = append(lists, l.value)
+		if entry.Source == bilibiliSource {
+			groups = bilibiliGroups(l.value)
+		} else {
+			lists = append(lists, l.value)
+		}
 	}
 	if s.phone.on {
-		if phoneRoot && !incomplete && !slices.ContainsFunc(lists, func(list []media.Playlist) bool { return len(list) > 0 }) {
+		if phoneRoot && !incomplete && len(groups) == 0 && !slices.ContainsFunc(lists, func(list []media.Playlist) bool { return len(list) > 0 }) {
 			s.emptyLine(locales.HomeEditNoPlaylists())
 		}
 		s.phoneMixList(lists, !phoneRoot)
-		return
-	}
-	s.tileWrap(func() {
-		s.newMixTile()
-		for _, list := range lists {
-			for _, p := range list {
-				s.playlistTile("mix-"+p.ID, p)
+	} else {
+		s.tileWrap(func() {
+			s.newMixTile()
+			for _, list := range lists {
+				for _, p := range list {
+					s.playlistTile("mix-"+p.ID, p)
+				}
 			}
-		}
-	})
+		})
+	}
+	for _, group := range groups {
+		s.bilibiliSection(group)
+	}
 }
 
 // newMixTile makes a new mix when clicked: a flat tile in the Tiles

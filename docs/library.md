@@ -11,6 +11,7 @@ Library, in the sidebar or with Alt+2 (⌥2 on macOS), has these pivots, each wi
 
 - **Liked:** your liked songs across local, built-in services, and signed-in plugin sources (deduplicated by track ID).
 - **Mixes:** your mixed playlists in MixYun, alongside personal playlists from signed-in plugin sources.
+  With Bilibili, folders you created and collections and folders you follow appear in separate sections here, on the Bilibili tab and on Home. Scroll down to see all of them. On Home you can move or hide each section independently.
 - **Podcasts:** the episodes you're listening to and the shows you follow: see [Podcasts](podcasts.md#following-shows).
 - **Artists:** the new releases of the artists you follow, and the artists themselves: see [Artists you follow](#artists-you-follow).
 - **Downloads:** what plays without the network.

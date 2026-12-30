@@ -2980,6 +2980,8 @@
   "@libraryArtistsFollowed": {
     "description": "Shelf title."
   },
+  "libraryBilibiliCreated": "Folders I created",
+  "libraryBilibiliSubscriptions": "Collections and folders I follow",
   "libraryCancel": "cancel",
   "libraryClear": "clear",
   "@libraryClear": {
