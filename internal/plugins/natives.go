@@ -6,6 +6,7 @@ import (
 	"regexp"
 	"time"
 
+	"github.com/egoist/mygo/i18n"
 	"github.com/grafana/sobek"
 
 	"github.com/fzn0x/mixmusic/internal/media"
@@ -276,7 +277,11 @@ func (pl *plugin) natives() *sobek.Object {
 		// settings.json keeps.
 		st := env.Preferences()
 		st.Volume = volume.Of(st.Volume)
-		v, err := pl.freeze(sobek.Undefined(), pl.fromGo(st))
+		snapshot := pl.fromGo(st).ToObject(pl.vm)
+		if err := snapshot.Set("locale", i18n.Locale()); err != nil {
+			panic(err)
+		}
+		v, err := pl.freeze(sobek.Undefined(), snapshot)
 		if err != nil {
 			panic(err)
 		}
