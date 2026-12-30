@@ -24,6 +24,7 @@ type Environment interface {
 	PluginSources() *pluginsources.Registry
 	AddonFiles(kind addons.Kind, id string) (fs.FS, error)
 	Version() string
+	Locale() string // Active UI language tag, or empty for a headless host.
 	Preferences() settings.Settings
 	Storage(pluginID string) (map[string]string, error)
 	StorageSet(pluginID, key, value string) error
