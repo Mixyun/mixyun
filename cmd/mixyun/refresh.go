@@ -63,6 +63,7 @@ func (s *shell) refreshPage() {
 		asked = true
 	}
 	if asked {
+		s.likedAction = nil
 		s.pruneLikedRequests(false)
 		s.refreshAt, s.refreshTold = s.router.Location(), false
 		s.syncRefreshState()

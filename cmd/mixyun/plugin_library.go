@@ -95,9 +95,11 @@ func (s *shell) pluginLibrary(entry pluginsources.Entry) {
 		s.sectionTitle(locales.RailLikedSongs())
 		key, liked := s.pluginLiked(source)
 		if !showLibraryLoad(s, key, "", liked) {
-			s.moreLiked(key, entry, liked)
 			view := s.trackTools(key, "list", liked.value.Tracks)
-			s.trackList(key, view.tracks, trackListOptions{art: true, album: true})
+			if len(view.tracks) > 0 || liked.value.Next == nil {
+				s.trackList(key, view.tracks, trackListOptions{art: true, album: true})
+			}
+			s.likedFooter(key, []likedPageSource{{key, entry.Name, entry.Source, liked}})
 		}
 	}
 }

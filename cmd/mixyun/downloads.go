@@ -189,6 +189,8 @@ func (s *shell) downloadItems(m *ui.Menu, t media.Track) {
 type downloadHead struct {
 	c      downloads.Collection
 	tracks []media.Track
+	// A paged collection resolves all tracks before confirming the download.
+	loadAll func()
 }
 
 func albumDownload(a media.Album) *downloadHead {
@@ -291,6 +293,10 @@ func (s *shell) missing(d *downloadHead) int {
 
 // downloadCollection downloads the tracks of d's page, as its collection.
 func (s *shell) downloadCollection(d *downloadHead) {
+	if d.loadAll != nil {
+		d.loadAll()
+		return
+	}
 	tracks := s.downloadableOf(d.tracks)
 	if len(tracks) == 0 {
 		s.pushNote(notice(locales.DownloadsNothing()))

@@ -343,7 +343,9 @@ and one-shot searches still get the first page.
 
 For large collections, add `library.likedPage({ limit, cursor })` alongside
 `library.liked()`. The unified and per-source Library views share one load
-per source. Roam and other one-shot readers still call `liked()`.
+per source. Scrolling near the end requests another page. Searching the
+list, playing or shuffling the whole collection, and downloading it request
+the remaining pages. Roam and other one-shot readers still call `liked()`.
 
 Return `{ tracks, nextCursor? }` in library order, with source-local IDs.
 The first call omits `cursor`; later calls pass your previous `nextCursor`.

@@ -27,6 +27,7 @@ Like a track with the heart in the player bar, on the now playing page, in the [
 - **Signed in, a like reaches the service too:** a Spotify track is saved to your Spotify library, and a YouTube Music track is liked on YouTube Music.
 - **Liking a song you disliked** takes the dislike back.
 - **The list** has Play, Shuffle and Download, a box that searches it and a Sort menu: the list's own order, Title, Artist, Length or Plays. What you search shows how many tracks of the list match.
+- **Plugin favorites** load as you scroll, both here and on the source’s own tab. Search checks the remaining pages automatically. Play, Shuffle and Download wait for all pages; Download includes only [supported tracks](#what-you-can-download). If a page fails, retry it at the end of the list.
 - **Plays** puts the songs you played most in Mixyun first, as the [stats](#stats) count them, every play; songs played as often, and those not played, keep the list's order. The list follows the plays as they're counted.
 
 The songs you liked on a service before, or in its own app, are in that service's pivot of the library: Liked on Spotify, in pages that Load more adds to, and Liked on YouTube Music.

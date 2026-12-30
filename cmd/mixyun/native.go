@@ -410,6 +410,7 @@ type shell struct {
 	nasResults                    nasSearchResults
 	libraryLikes                  libraryLikes
 	likedRequests                 map[string]*likedRequest
+	likedAction                   *likedAction
 	pluginSourceRevision          uint64
 	pluginLikeBusy                bool
 	localLikesBusy                bool
