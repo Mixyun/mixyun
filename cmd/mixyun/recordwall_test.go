@@ -50,16 +50,61 @@ func TestWallVerticalRepeat(t *testing.T) {
 	}
 }
 
+// Every visible unit belongs to exactly one sleeve, including partial
+// sleeves clipped by the viewport and blocks on either side of the origin.
+func TestWallMosaic(t *testing.T) {
+	region := wallRegion{-23, -14, 23, 14}
+	occupied := make(map[[2]int]wallCell)
+	sizes := make(map[int]bool)
+	v := wallCamera{x: -145, y: -86, step: wallDefaultStep}
+	for c := range region.cells {
+		a := c.square()
+		sizes[a.side] = true
+		box := v.box(c)
+		if box.W != box.H || box.W != float32(a.side)*v.step-wallGap {
+			t.Fatalf("wrong sleeve bounds: %+v", box)
+		}
+		for y := a.y; y < a.y+a.side; y++ {
+			for x := a.x; x < a.x+a.side; x++ {
+				pos := [2]int{x, y}
+				if other, ok := occupied[pos]; ok {
+					t.Fatalf("overlap at %v between %v and %v", pos, c, other)
+				}
+				occupied[pos] = c
+				if got := v.cell((float32(x)+0.5)*v.step-v.x, (float32(y)+0.5)*v.step-v.y); got != c {
+					t.Fatalf("%v hit %v instead of %v", pos, got, c)
+				}
+			}
+		}
+		for _, dir := range [][2]int{{1, 0}, {-1, 0}, {0, 1}, {0, -1}} {
+			next := c.neighbor(dir[0], dir[1]).square()
+			if dir[0] > 0 && next.x != a.x+a.side || dir[0] < 0 && next.x+next.side != a.x || dir[1] > 0 && next.y != a.y+a.side || dir[1] < 0 && next.y+next.side != a.y {
+				t.Fatalf("%+v moved %v to non-adjacent %+v", a, dir, next)
+			}
+		}
+	}
+	if len(sizes) != 3 {
+		t.Fatalf("expected three sleeve sizes, got %v", sizes)
+	}
+	for y := region.top; y <= region.bottom; y++ {
+		for x := region.left; x <= region.right; x++ {
+			if _, ok := occupied[[2]int{x, y}]; !ok {
+				t.Fatalf("gap at %d,%d", x, y)
+			}
+		}
+	}
+}
+
 func TestWallCamera(t *testing.T) {
-	v := wallCamera{x: -400, y: -205, step: 184}
+	v := wallCamera{x: -400, y: -205, step: 66}
 	c := v.cell(28, 19)
-	if c != (wallCell{-3, -2}) || c.index(8, 17) != 15 {
+	if !v.box(c).Contains(ui.Point{X: 28, Y: 19}) || c.col >= 0 || c.row >= 0 {
 		t.Fatalf("negative cell: %+v", c)
 	}
-	for _, step := range []float32{10, 160, 400, 184} {
+	for _, step := range []float32{10, 90, 400, 66} {
 		x, y := (v.x+28)/v.step, (v.y+19)/v.step
 		v.zoom(step, 28, 19)
-		if math.Abs(float64((v.x+28)/v.step-x)) > 1e-5 || math.Abs(float64((v.y+19)/v.step-y)) > 1e-5 || v.step < 104 || v.step > 360 {
+		if math.Abs(float64((v.x+28)/v.step-x)) > 1e-5 || math.Abs(float64((v.y+19)/v.step-y)) > 1e-5 || v.step < wallMinStep || v.step > wallMaxStep {
 			t.Fatalf("zoom lost its anchor: %+v", v)
 		}
 	}
@@ -179,7 +224,7 @@ func TestWallBackRestoresView(t *testing.T) {
 	if !tt.HasText(locales.RecordWallEmpty()) {
 		t.Fatal(tt.Texts())
 	}
-	s.wall.camera = wallCamera{x: 75, y: -121, step: 145}
+	s.wall.camera = wallCamera{x: 75, y: -121, step: 95}
 	previous := s.wall
 	show(s, tt, "/library")
 	if s.panel != shownPanel(s.set.Panel) {

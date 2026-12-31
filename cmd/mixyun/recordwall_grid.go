@@ -12,23 +12,130 @@ import (
 )
 
 const (
-	wallGap     = 6
-	wallMinStep = 104
-	wallMaxStep = 360
+	wallGap         = 4
+	wallDefaultStep = 66
+	wallMinStep     = 50
+	wallMaxStep     = 120
+	wallBlockWidth  = 7
+	wallBlockHeight = 6
 )
+
+// Five sleeves fill a 7 by 6 block. Stagger adjoining blocks vertically
+// so the seams between the small pairs don't run across the whole wall.
+// Logical columns number records, while x, y and side count grid units.
+type wallSquare struct{ x, y, side int }
+
+var wallPattern = [...]wallSquare{
+	{0, 0, 3}, {3, 0, 4}, {0, 3, 3}, {3, 4, 2}, {5, 4, 2},
+}
 
 type wallCamera struct{ x, y, step float32 }
 type wallCell struct{ col, row int }
 
-func (v wallCamera) cell(x, y float32) wallCell {
-	return wallCell{int(math.Floor(float64((v.x + x) / v.step))), int(math.Floor(float64((v.y + y) / v.step)))}
+// Split a coordinate on either side of the origin into block and offset.
+func wallDiv(value, size int) (int, int) {
+	q, r := value/size, value%size
+	if r < 0 {
+		return q - 1, r + size
+	}
+	return q, r
 }
 
+func wallStagger(block int) int {
+	_, phase := wallDiv(block, 3)
+	return 2 * phase
+}
+
+func (c wallCell) square() wallSquare {
+	block, slot := wallDiv(c.col, len(wallPattern))
+	a := wallPattern[slot]
+	if block%2 != 0 {
+		a.y = wallBlockHeight - a.y - a.side
+	}
+	a.x += block * wallBlockWidth
+	a.y += c.row*wallBlockHeight + wallStagger(block)
+	return a
+}
+
+func wallCellAt(x, y int) wallCell {
+	block, _ := wallDiv(x, wallBlockWidth)
+	row, _ := wallDiv(y-wallStagger(block), wallBlockHeight)
+	for slot := range wallPattern {
+		c := wallCell{block*len(wallPattern) + slot, row}
+		a := c.square()
+		if x >= a.x && x < a.x+a.side && y >= a.y && y < a.y+a.side {
+			return c
+		}
+	}
+	panic("uncovered record wall cell")
+}
+
+func (c wallCell) neighbor(dx, dy int) wallCell {
+	a := c.square()
+	// Step just beyond the midpoint of the requested edge.
+	x, y := a.x+a.side/2, a.y+a.side/2
+	switch {
+	case dx < 0:
+		x = a.x - 1
+	case dx > 0:
+		x = a.x + a.side
+	case dy < 0:
+		y = a.y - 1
+	case dy > 0:
+		y = a.y + a.side
+	}
+	return wallCellAt(x, y)
+}
+
+func (v *wallCamera) reset() {
+	v.x, v.y = 0, -v.step*0.7
+}
+
+func (v wallCamera) unit(x, y float32) (int, int) {
+	return int(math.Floor(float64((v.x + x) / v.step))), int(math.Floor(float64((v.y + y) / v.step)))
+}
+
+func (v wallCamera) cell(x, y float32) wallCell { return wallCellAt(v.unit(x, y)) }
+
 func (v wallCamera) box(c wallCell) ui.Rect {
+	a := c.square()
+	side := float32(a.side)*v.step - wallGap
 	return ui.Rect{
-		X: float32(c.col)*v.step - v.x + wallGap/2,
-		Y: float32(c.row)*v.step - v.y + wallGap/2,
-		W: v.step - wallGap, H: v.step - wallGap,
+		X: float32(a.x)*v.step - v.x + wallGap/2,
+		Y: float32(a.y)*v.step - v.y + wallGap/2,
+		W: side, H: side,
+	}
+}
+
+type wallRegion struct{ left, top, right, bottom int }
+
+func (v wallCamera) region(width, height float32) wallRegion {
+	left, top := v.unit(0, 0)
+	right, bottom := v.unit(width, height)
+	return wallRegion{left, top, right, bottom}
+}
+
+// Painting and artwork subscriptions visit the same intersecting sleeves,
+// including a large sleeve with its top left corner outside the viewport.
+func (r wallRegion) cells(yield func(wallCell) bool) {
+	first, _ := wallDiv(r.left, wallBlockWidth)
+	last, _ := wallDiv(r.right, wallBlockWidth)
+	for block := first; block <= last; block++ {
+		offset := wallStagger(block)
+		top, _ := wallDiv(r.top-offset, wallBlockHeight)
+		bottom, _ := wallDiv(r.bottom-offset, wallBlockHeight)
+		for row := top; row <= bottom; row++ {
+			for slot := range wallPattern {
+				c := wallCell{block*len(wallPattern) + slot, row}
+				a := c.square()
+				if a.x > r.right || a.x+a.side <= r.left || a.y > r.bottom || a.y+a.side <= r.top {
+					continue
+				}
+				if !yield(c) {
+					return
+				}
+			}
+		}
 	}
 }
 
@@ -38,8 +145,7 @@ func (v *wallCamera) zoom(step, x, y float32) {
 	v.x, v.y, v.step = (v.x+x)*ratio-x, (v.y+y)*ratio-y, step
 }
 
-// The same integer lattice maps clicks and artwork, including to the left
-// and above the origin. A short collection should not repeat in columns.
+// Each block advances by five records horizontally and by stride vertically.
 func (c wallCell) index(stride, n int) int {
 	i := (c.col + c.row*stride) % n
 	if i < 0 {
@@ -85,8 +191,9 @@ func (g *wallGridView) center(c wallCell) {
 	g.glide.Stop()
 	r := g.plot.LayoutBounds()
 	v := g.camera
-	v.x = (float32(c.col)+0.5)*v.step - r.W/2
-	v.y = (float32(c.row)+0.5)*v.step - r.H/2
+	center := v.box(c).Center()
+	v.x += center.X - r.W/2
+	v.y += center.Y - r.H/2
 	g.choose(c, true)
 	g.update()
 }
@@ -94,7 +201,7 @@ func (g *wallGridView) center(c wallCell) {
 // A vertical swipe should eventually reach every record even if the
 // viewport is just one tile wide. Choose a stride coprime to the count.
 func wallStride(n int) int {
-	stride := min(max(8, int(math.Ceil(math.Sqrt(float64(n))))), n/2)
+	stride := min(max(15, int(math.Ceil(2*math.Sqrt(float64(n))))), n/2)
 	for ; stride > 1; stride-- {
 		a, b := n, stride
 		for b != 0 {
@@ -121,32 +228,39 @@ func (s *shell) wallGrid(records []wallRecord, notices []wallNotice) {
 	// record owns one reference even when the wall repeats in the viewport.
 	type request struct{ index, px int }
 	type region struct {
-		first, last wallCell
-		px          int
+		wallRegion
+		px [5]int
 	}
 	area := ui.NewMemo(func() region {
 		cam, size := g.view.Get(), plot.Size().Get()
 		if size.Width == 0 || size.Height == 0 {
 			return region{}
 		}
-		return region{cam.cell(0, 0), cam.cell(size.Width, size.Height), bucket(s.artPixels(cam.step - wallGap))}
+		a := region{wallRegion: cam.region(size.Width, size.Height)}
+		for side := 2; side <= 4; side++ {
+			a.px[side] = bucket(s.artPixels(float32(side)*cam.step - wallGap))
+		}
+		return a
 	})
 	visible := func() []request {
 		a := area.Get()
-		if a.px == 0 {
+		if a.px[2] == 0 {
 			return nil
 		}
-		first, last := a.first, a.last
-		seen := make(map[int]bool)
 		var requests []request
-		px := a.px
-		for y := first.row; y <= last.row; y++ {
-			for x := first.col; x <= last.col; x++ {
-				i := g.at(wallCell{x, y})
-				if !seen[i] && len(records[i].art) > 0 {
-					seen[i] = true
-					requests = append(requests, request{i, px})
-				}
+		// A repeated record may appear at several sizes. Share its largest bitmap.
+		byIndex := make(map[int]int)
+		for cell := range a.cells {
+			i := g.at(cell)
+			if len(records[i].art) == 0 {
+				continue
+			}
+			px := a.px[cell.square().side]
+			if at, ok := byIndex[i]; ok {
+				requests[at].px = max(requests[at].px, px)
+			} else {
+				byIndex[i] = len(requests)
+				requests = append(requests, request{i, px})
 			}
 		}
 		return requests
@@ -320,8 +434,7 @@ func (g *wallGridView) bind(s *shell) {
 				r := plot.LayoutBounds()
 				cell = v.cell(r.W/2, r.H/2)
 			}
-			cell.col += dir.dx
-			cell.row += dir.dy
+			cell = cell.neighbor(dir.dx, dir.dy)
 			g.center(cell)
 			c.Announce(g.records[g.at(cell)].title)
 		})

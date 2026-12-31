@@ -9,7 +9,6 @@ import (
 // without disturbing that cover's position or hit area.
 func (s *shell) paintWall(p *ui.Painter, bounds ui.Rect, g *wallGridView) {
 	v := *g.camera
-	first, last := v.cell(0, 0), v.cell(bounds.W, bounds.H)
 	hover := g.hover
 	current, ok := s.playback.Queue.Peek().Current()
 	draw := func(cell wallCell, raised bool) {
@@ -18,7 +17,6 @@ func (s *shell) paintWall(p *ui.Painter, bounds ui.Rect, g *wallGridView) {
 		box := v.box(cell)
 		box.X += bounds.X
 		box.Y += bounds.Y
-		radius := min(float32(9), s.lk.tokens().RadiusMd)
 		bmp := g.covers[i]
 		if raised {
 			lift := clamp01f(g.lift.Get())
@@ -35,15 +33,15 @@ func (s *shell) paintWall(p *ui.Painter, bounds ui.Rect, g *wallGridView) {
 				side = -1
 			}
 			wallVinyl(p, box, bmp, side*lift)
-			p.Shadow(box, radius, 0, 5, 18, 2, style.RGBA(0, 0, 0, 0.53))
+			p.Shadow(box, 0, 0, 5, 18, 2, style.RGBA(0, 0, 0, 0.53))
 		}
 		active := ok && r.current(current)
-		p.Clip(box, radius, func() {
+		p.Clip(box, 0, func() {
 			if bmp != nil {
 				p.Image(bmp, box, ui.Cover)
 			} else {
 				k := &s.lk
-				p.FillGradient(box, ui.LinearGradient{From: k.tile(i).Mix(k.bg, 0.18), To: k.surface3, Angle: 140}, radius)
+				p.FillGradient(box, ui.LinearGradient{From: k.tile(i).Mix(k.bg, 0.18), To: k.surface3, Angle: 140}, 0)
 				side := box.W * 0.56
 				p.Icon(icon("disc"), ui.Rect{X: box.X + box.W*0.22, Y: box.Y + box.H*0.1, W: side, H: side}, style.RGBA(255, 255, 255, 0.38))
 			}
@@ -52,17 +50,14 @@ func (s *shell) paintWall(p *ui.Painter, bounds ui.Rect, g *wallGridView) {
 			}
 		})
 		if active {
-			p.Border(box, s.lk.accent, 3, radius)
+			p.Border(box, s.lk.accent, 3, 0)
 		} else if raised {
-			p.Border(box, style.RGBA(255, 255, 255, 0.7), 1.5, radius)
+			p.Border(box, style.RGBA(255, 255, 255, 0.7), 1.5, 0)
 		}
 	}
-	for row := first.row; row <= last.row; row++ {
-		for col := first.col; col <= last.col; col++ {
-			cell := wallCell{col, row}
-			if !g.over || cell != hover {
-				draw(cell, false)
-			}
+	for cell := range v.region(bounds.W, bounds.H).cells {
+		if !g.over || cell != hover {
+			draw(cell, false)
 		}
 	}
 	if g.over {

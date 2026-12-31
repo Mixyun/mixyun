@@ -184,7 +184,8 @@ func (s *shell) wallLibrary(source string) (lists [][]media.Track, mixes []media
 func (s *shell) recordWall() {
 	w := &s.wall
 	if w.camera.step == 0 {
-		w.camera = wallCamera{step: 184, y: -85}
+		w.camera.step = wallDefaultStep
+		w.camera.reset()
 	}
 	if w.source == "computer" && !s.sourceOn(media.SourceFile) {
 		w.source = ""
@@ -229,7 +230,7 @@ func (s *shell) sortWallColors(records []wallRecord, publish func([]wallRecord))
 	ctx, cancel := context.WithCancel(context.Background())
 	ui.OnCleanup(cancel)
 	src := keptArt{s.localArt, tasteCache{s.svc.System.Artwork()}}
-	px := bucket(s.artPixels(s.wall.camera.step - wallGap))
+	px := bucket(s.artPixels(3*s.wall.camera.step - wallGap))
 	go func() {
 		type sample struct {
 			index int

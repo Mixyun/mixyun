@@ -71,7 +71,7 @@ func (s *shell) wallTools(g *wallGridView, notices []wallNotice) {
 			}
 			m.Item(source.label).Radio(w.source == source.id).OnClick(func() {
 				w.source = source.id
-				w.camera.x, w.camera.y = 0, -w.camera.step*0.46
+				w.camera.reset()
 				s.refreshPageView()
 			})
 		}
