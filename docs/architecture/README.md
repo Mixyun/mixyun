@@ -1,5 +1,4 @@
 # Architecture
-<!-- docs: group=project order=60 -->
 
 MixYun is built from two Go binaries sharing one core: `cmd/mixyun` (desktop
 and Android, drawn on the GPU with [MyGo](https://github.com/egoist/mygo)

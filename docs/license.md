@@ -1,5 +1,4 @@
 # License
-<!-- docs: group=project order=30 -->
 
 MixYun is free and open source, under the MIT license or the GNU GPL version 3, whichever you choose. Here is what that means, and what else it includes.
 

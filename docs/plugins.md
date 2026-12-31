@@ -1,5 +1,4 @@
 # Plugins
-<!-- docs: group=make order=20 -->
 
 A plugin adds to MixYun: a page, a command, an item in the menu of every
 track, a widget on the

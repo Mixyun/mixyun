@@ -1,5 +1,4 @@
 # Music on this computer
-<!-- docs: group=using order=25 -->
 
 MixYun plays the music files on your computer beside Spotify and YouTube Music: in one library, one search and one queue. It plays them from their files, and uploads nothing.
 

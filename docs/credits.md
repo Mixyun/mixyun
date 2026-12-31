@@ -1,5 +1,4 @@
 # Credits
-<!-- docs: group=project order=20 -->
 
 MixYun is built on open-source projects, open data and published standards. This page credits each, with what MixYun uses it for.
 

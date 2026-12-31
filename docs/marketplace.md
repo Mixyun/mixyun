@@ -1,5 +1,4 @@
 # Marketplace
-<!-- docs: group=using order=80 -->
 
 The MixYun marketplace distributes community themes, utility plugins, music-source plugins, and lyrics providers: install them, enable plugins, verify what a plugin asks for, configure custom HTTPS registries, and reload add-ons.
 

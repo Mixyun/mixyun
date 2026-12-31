@@ -1,5 +1,4 @@
 # Troubleshooting
-<!-- docs: group=start order=90 -->
 
 MixYun writes what goes wrong to `mixyun.log`, without your sign-ins:
 [Settings › About](settings.md#about) › open logs folder shows it, beside

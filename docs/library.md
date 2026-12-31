@@ -1,5 +1,4 @@
 # Your library
-<!-- docs: group=using order=20 -->
 
 MixYun keeps your liked songs, mixes, downloads, history and stats across every source together, beside each built-in service, self-hosted server, and enabled music-source plugin's own library.
 

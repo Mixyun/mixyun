@@ -1,5 +1,4 @@
 # Getting started
-<!-- docs: group=start order=10 -->
 
 MixYun is a free native music player for macOS, Windows, Linux, and Android, plus a pure-Go terminal client (`mixyun`). This page installs it and shows you around.
 

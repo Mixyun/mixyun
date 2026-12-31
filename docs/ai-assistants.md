@@ -1,5 +1,4 @@
 # AI assistants
-<!-- docs: group=using order=77 -->
 
 An AI assistant on your computer that speaks MCP, the Model Context
 Protocol, can control MixYun when you ask it in plain words: "what's

@@ -1,5 +1,4 @@
 # Sync between computers
-<!-- docs: group=using order=78 -->
 
 MixYun can keep the library, the settings and the history of your
 computers in step through a private GitHub repository or a WebDAV folder. There is

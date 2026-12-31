@@ -1,5 +1,4 @@
 # Playing music
-<!-- docs: group=using order=10 -->
 
 MixYun plays YouTube Music, Spotify, Navidrome, Jellyfin, WebDAV NAS, local files, and enabled music-source plugins from one progressive search, one queue, and one built-in Roam page — with crossfade, an equalizer, speed control, and offline playback.
 

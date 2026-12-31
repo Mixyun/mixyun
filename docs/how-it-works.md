@@ -1,5 +1,4 @@
 # How MixYun works
-<!-- docs: group=inside order=10 -->
 
 MixYun is a native music player for macOS, Windows, Linux, Android, and the terminal, written in Go. Here is how its audio engine, built-in and plugin music sources, Roam, lyrics, and updates fit together.
 

@@ -1,5 +1,4 @@
 # Casting
-<!-- docs: group=using order=70 -->
 
 MixYun casts to Chromecast, Google Home and Nest speakers, and TVs with
 Chromecast built in: what plays there, what stays, and what to allow.

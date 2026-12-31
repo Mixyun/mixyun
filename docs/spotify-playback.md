@@ -1,5 +1,4 @@
 # How Spotify tracks play
-<!-- docs: group=inside order=40 -->
 
 MixYun plays Spotify tracks three ways: in MixYun through Spotify's own player, on Spotify Connect, or from their recording on YouTube Music.
 
