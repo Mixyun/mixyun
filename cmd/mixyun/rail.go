@@ -144,10 +144,12 @@ func (s *shell) railContent(edges playbackEdges) {
 	navLeast := entries*s.leastEntry() + (entries-1)*navGap
 	extra := s.playerExtra()
 	railAttrs := []style.Attr{style.Width(s.railWidth()), style.NoShrink(true), style.Padding(0, pad, k.barRoom()-k.player)}
-	// A focused search field can extend past the folded rail.
-	if collapsed {
+	// Draw above the wall and let a focused search extend past the folded rail.
+	wall := path == "/wall"
+	if collapsed || wall {
 		railAttrs = append(railAttrs, style.ZIndex(1))
-	} else {
+	}
+	if !collapsed {
 		railAttrs = append(railAttrs, style.Overflow(style.Clip))
 	}
 	if edges.active {
@@ -156,7 +158,7 @@ func (s *shell) railContent(edges playbackEdges) {
 	rail := ui.Column().Style(railAttrs...)
 	edges.slide(rail, s.railWidth(), 0, s.searchFocused)
 	rail.Children(func() {
-		s.railGlass(edges.active)
+		s.railGlass(edges.active, wall)
 		ui.Column().Style(style.Grow(1), style.MinHeight(0), style.Gap(gap)).Children(func() {
 			brandHeight := s.brand(collapsed, s.railWidth()-2*pad)
 			least := brandHeight + 3*gap + controlsHeight + navLeast
@@ -210,7 +212,7 @@ func (s *shell) railContent(edges playbackEdges) {
 // railGlass sits behind the controls so the folded search can still extend
 // past the rail. On ordinary pages the ground can be a solid colour, so
 // reuse the player thumbnail as the light behind the glass.
-func (s *shell) railGlass(overlay bool) {
+func (s *shell) railGlass(overlay, wall bool) {
 	c := ui.Current()
 	k := &s.lk
 	ui.Dynamic(func() {
@@ -221,7 +223,11 @@ func (s *shell) railGlass(overlay bool) {
 			layer().Style(style.Background(k.bg))
 			return
 		}
-		if !overlay && !s.onBackdrop() {
+		radius, opacity := float32(32), float32(0.78)
+		if wall {
+			// Let the outlines of the moving sleeves show through the rail.
+			radius, opacity = 20, 0.66
+		} else if !overlay && !s.onBackdrop() {
 			var cover *ui.Bitmap
 			if track, ok := s.currentTrack(); ok {
 				size := k.playerArtSize()
@@ -234,7 +240,7 @@ func (s *shell) railGlass(overlay bool) {
 			}
 		}
 		tint := k.surface2.Alpha(0.24).Over(k.bg)
-		layer().Material(frost{glass.Blur{Radius: 32}, tint.Alpha(0.78)}).
+		layer().Material(frost{glass.Blur{Radius: radius}, tint.Alpha(opacity)}).
 			Style(style.BorderWidth(0, 1, 0, 0), style.BorderColor(k.text.Alpha(0.1)))
 	})
 }

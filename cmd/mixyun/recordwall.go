@@ -273,7 +273,7 @@ func (s *shell) sortWallColors(records []wallRecord, publish func([]wallRecord))
 
 func (s *shell) wallCanvas(records []wallRecord, notices []wallNotice) {
 	w := &s.wall
-	canvas := ui.Box().Key("record-wall").Style(style.Grow(1), style.MinWidth(0), style.MinHeight(0), style.Overflow(style.Clip), style.Background(s.lk.bg))
+	canvas := ui.Box().Key("record-wall").Style(style.Grow(1), style.MinWidth(0), style.MinHeight(0), style.Background(s.lk.bg))
 	canvas.Children(func() {
 		if len(records) == 0 {
 			s.emptyWall(notices)

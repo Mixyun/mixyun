@@ -7,8 +7,7 @@ import (
 
 // Paint the raised sleeve last, so its vinyl slips over the next cover
 // without disturbing that cover's position or hit area.
-func (s *shell) paintWall(p *ui.Painter, bounds ui.Rect, g *wallGridView) {
-	v := *g.camera
+func (s *shell) paintWall(p *ui.Painter, bounds ui.Rect, g *wallGridView, v wallCamera) {
 	hover := g.hover
 	current, ok := s.playback.Queue.Peek().Current()
 	draw := func(cell wallCell, raised bool) {

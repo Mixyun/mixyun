@@ -110,6 +110,43 @@ func TestWallCamera(t *testing.T) {
 	}
 }
 
+// The glass must sample the moving wall even without a playing track.
+func TestWallBehindRail(t *testing.T) {
+	s := newTestShell(t)
+	if _, err := s.svc.Collection.LikeTracks(testTracks); err != nil {
+		t.Fatal(err)
+	}
+	tt := tester(t, s)
+	defer tt.Close()
+	show(s, tt, "/wall")
+	for _, width := range []float32{1280, 850} {
+		tt.Resize(width, 820)
+		tt.Advance(time.Second)
+		before := s.wall.camera
+		scroll := ui.ScrollEvent{DX: 110, DY: 135, Precise: true}
+		tt.SendScroll(ui.Point{X: 8, Y: 620}, scroll)
+		if s.wall.camera != before {
+			t.Fatalf("width %g: scrolling the rail moved the wall", width)
+		}
+		// Sample the padding away from controls and the right border.
+		x := int(s.railWidth()) - 8
+		start := tt.Image()
+		tt.SendScroll(ui.Point{X: 430, Y: 360}, scroll)
+		tt.Frame()
+		end := tt.Image()
+		changed := false
+		for y := 100; y < 700; y += 40 {
+			if at(start, x, y) != at(end, x, y) {
+				changed = true
+				break
+			}
+		}
+		if !changed {
+			t.Errorf("width %g: the wall did not move behind the rail", width)
+		}
+	}
+}
+
 func TestWallGestures(t *testing.T) {
 	s := newTestShell(t)
 	if _, err := s.svc.Collection.LikeTracks(testTracks); err != nil {
@@ -185,7 +222,9 @@ func TestWallQueueDuplicates(t *testing.T) {
 	tt := tester(t, s)
 	defer tt.Close()
 	show(s, tt, "/wall")
-	p := ui.Point{X: 520, Y: 170}
+	// Click the second copy even when the initial camera shows a partial sleeve.
+	p := s.wall.camera.box(wallCell{col: 1}).Center()
+	p.X += s.railWidth()
 	tt.PressButton(p, 0, 1)
 	tt.ReleaseButton(p, 0)
 	tt.Advance(time.Second)

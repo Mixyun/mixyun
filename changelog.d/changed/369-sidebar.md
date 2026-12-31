@@ -1,1 +1,1 @@
-- Frost the desktop sidebar with colours from the current cover or theme (#369).
+- Frost the desktop sidebar over the scrolling record wall, using the current cover or theme on other pages (#369).

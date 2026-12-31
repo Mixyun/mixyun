@@ -88,7 +88,8 @@ func (c wallCell) neighbor(dx, dy int) wallCell {
 }
 
 func (v *wallCamera) reset() {
-	v.x, v.y = 0, -v.step*0.7
+	// Let a partial sleeve cross the edge of the glass on first open.
+	v.x, v.y = -v.step*1.1, -v.step*0.7
 }
 
 func (v wallCamera) unit(x, y float32) (int, int) {
@@ -160,6 +161,7 @@ type wallGridView struct {
 	glide    *ui.FrameLoop
 	records  []wallRecord
 	stride   int
+	canvas   ui.Element
 	plot     ui.Element
 	covers   map[int]*ui.Bitmap
 	hover    wallCell
@@ -179,12 +181,12 @@ func (g *wallGridView) choose(c wallCell, over bool) {
 	if over {
 		g.lift.Set(1)
 	}
-	g.plot.Repaint()
+	g.canvas.Repaint()
 }
 
 func (g *wallGridView) update() {
 	g.view.Set(*g.camera)
-	g.plot.Repaint()
+	g.canvas.Repaint()
 }
 
 func (g *wallGridView) center(c wallCell) {
@@ -217,9 +219,14 @@ func wallStride(n int) int {
 func (s *shell) wallGrid(records []wallRecord, notices []wallNotice) {
 	v := &s.wall.camera
 	stride := wallStride(len(records))
+	// Only the painted surface extends under the rail. Keep pointer input,
+	// keyboard focus and centering in the unobscured part of the wall.
+	left := s.railWidth()
+	canvas := ui.Box().Style(style.Position(style.Absolute), style.Insets(0, 0, 0, -left),
+		style.Overflow(style.Clip), style.Background(s.lk.bg)).PassThrough(true)
 	plot := ui.Box().Style(style.Position(style.Absolute), style.Insets(0), style.Cursor(style.CursorPointer)).Focusable().Label(locales.RailRecordWall())
 	g := &wallGridView{
-		camera: v, view: ui.NewSignal(*v), plot: plot, records: records, stride: stride,
+		camera: v, view: ui.NewSignal(*v), canvas: canvas, plot: plot, records: records, stride: stride,
 		covers: make(map[int]*ui.Bitmap), lift: ui.NewAnimated(0, s.lk.spring(true)),
 		selected: ui.NewSignal((*wallRecord)(nil)),
 	}
@@ -232,7 +239,8 @@ func (s *shell) wallGrid(records []wallRecord, notices []wallNotice) {
 		px [5]int
 	}
 	area := ui.NewMemo(func() region {
-		cam, size := g.view.Get(), plot.Size().Get()
+		cam, size := g.view.Get(), canvas.Size().Get()
+		cam.x -= left
 		if size.Width == 0 || size.Height == 0 {
 			return region{}
 		}
@@ -269,7 +277,7 @@ func (s *shell) wallGrid(records []wallRecord, notices []wallNotice) {
 		url := artworkURL(records[r.index].art, r.px)
 		ui.Effect(func() {
 			g.covers[r.index] = s.art.watch(url, r.px)
-			plot.Repaint()
+			canvas.Repaint()
 			ui.OnCleanup(func() { delete(g.covers, r.index) })
 		})
 	})
@@ -278,9 +286,13 @@ func (s *shell) wallGrid(records []wallRecord, notices []wallNotice) {
 		s.playback.Current.Get()
 		s.playback.Playing.Get()
 		s.playback.Track.Get()
-		plot.Repaint()
+		canvas.Repaint()
 	})
-	plot.Draw(func(p *ui.Painter, r ui.Rect) { s.paintWall(p, r, g) })
+	canvas.Draw(func(p *ui.Painter, r ui.Rect) {
+		cam := *v
+		cam.x -= left
+		s.paintWall(p, r, g, cam)
+	})
 	g.bind(s)
 	s.wallTools(g, notices)
 }
