@@ -109,19 +109,14 @@ func (s *shell) wallArtistSongs(id string, loading func(string, string, bool, er
 }
 
 func (s *shell) chooseWallArtist() {
-	// Sources with only track credits need the songs in All results.
-	s.searchPivot = 0
-	if s.searchScope == youtubeScope {
-		s.searchScope = allScope
-	}
-	s.open("/search")
-	s.focusSearch()
+	s.wallPicker.Set(true)
 }
 
 type wallArtistChoice struct {
 	name, folded string
 	id           string
 	source       media.Source
+	art          []media.Image
 	tracks       []media.Track
 	songs        int
 }
@@ -177,37 +172,6 @@ func (s *shell) wallArtistChoices() []wallArtistChoice {
 	return choices
 }
 
-func (s *shell) wallLibraryArtists() func() {
-	library := ui.NewSignal(false)
-	ui.Show(library, func() {
-		artists := s.wallArtistChoices()
-		s.dialog(library, dialogOptions{key: "wall-library", title: locales.RecordWallLibraryArtists(), width: 440}, func() {
-			if len(artists) == 0 {
-				s.hintText(locales.RecordWallNoArtist())
-				return
-			}
-			row := max(float32(44), s.lk.bodySize()+20)
-			ui.ScrollView().Style(style.Height(float32(min(len(artists), 7)) * row)).Children(func() {
-				pageRows(len(artists), row, nil, func(i int) {
-					a := artists[i]
-					s.buttonBase().Label(a.name).Style(style.Height(row), style.Padding(0, 8), style.Hover(style.Background(s.lk.hover))).OnClick(func() {
-						library.Set(false)
-						s.openArtistWall(media.Ref{Name: a.name})
-					}).Children(func() {
-						ui.Row().Style(style.Gap(12), style.Align(style.Center)).Children(func() {
-							ui.Text(a.name).Style(style.Grow(1), style.MinWidth(0), style.FontSize(s.lk.bodySize()), style.SingleLine(true))
-							s.hintText(locales.LibraryTrackCount(a.songs))
-						})
-					})
-				})
-			})
-		}, func() {
-			s.dialogButton("wall-library-close", locales.TrackInfoClose(), false).OnClick(func() { library.Set(false) })
-		})
-	})
-	return func() { library.Set(true) }
-}
-
 // A source that has no artist page can still identify an artist by the
 // credits of its search hits. Keep the query in history, not the recordings.
 type wallArtistSearch struct {
@@ -245,7 +209,7 @@ func (s *shell) wallSearchArtists(q string, r media.SearchResults) []wallArtistC
 		id, name string
 	}
 	seen := make(map[identity]int)
-	add := func(src media.Source, ref media.Ref, track *media.Track) {
+	add := func(src media.Source, ref media.Ref, art []media.Image, track *media.Track) {
 		name := strings.TrimSpace(ref.Name)
 		if name == "" || !s.searchSourceEnabled(src) {
 			return
@@ -270,7 +234,7 @@ func (s *shell) wallSearchArtists(q string, r media.SearchResults) []wallArtistC
 		if !ok {
 			i = len(choices)
 			seen[key] = i
-			choices = append(choices, wallArtistChoice{name: name, folded: fold(name), id: ref.ID, source: src})
+			choices = append(choices, wallArtistChoice{name: name, folded: fold(name), id: ref.ID, source: src, art: art})
 		}
 		if track != nil {
 			choices[i].tracks = append(choices[i].tracks, *track)
@@ -278,7 +242,7 @@ func (s *shell) wallSearchArtists(q string, r media.SearchResults) []wallArtistC
 	}
 	for _, a := range r.Artists {
 		if a.ID != "" {
-			add(a.Source, media.Ref{ID: a.ID, Name: a.Name}, nil)
+			add(a.Source, media.Ref{ID: a.ID, Name: a.Name}, a.Artwork, nil)
 		}
 	}
 	for i, t := range r.Tracks {
@@ -286,7 +250,7 @@ func (s *shell) wallSearchArtists(q string, r media.SearchResults) []wallArtistC
 			continue
 		}
 		for _, ref := range t.Artists {
-			add(t.Source, ref, &r.Tracks[i])
+			add(t.Source, ref, t.Artwork, &r.Tracks[i])
 		}
 	}
 	exact := fold(q)
@@ -305,6 +269,7 @@ func (s *shell) wallSearchArtists(q string, r media.SearchResults) []wallArtistC
 }
 
 func (s *shell) selectWallArtist(q string, a wallArtistChoice) {
+	s.wallPicker.Set(false)
 	ref := media.Ref{ID: a.id, Name: a.name}
 	if a.source == "" || len(a.tracks) == 0 {
 		s.openArtistWall(ref)
@@ -334,4 +299,145 @@ func (s *shell) searchArtistWallButton(q string, r media.SearchResults) {
 			m.Item(a.name + " · " + s.searchScopeSourceLabel(a.source)).OnClick(func() { s.selectWallArtist(q, a) })
 		}
 	}, ui.PopoverMenuButtonOptions{})
+}
+
+// Keep the draft and selection local to the wall. The sidebar's query,
+// filters and navigation history belong to the main search page.
+func (s *shell) wallArtistDialog() {
+	ui.Show(&s.wallPicker, func() {
+		ui.Watch(s.router.Path, func(path, _ string) {
+			if path != "/wall" {
+				s.wallPicker.Set(false)
+			}
+		})
+		query := ui.NewSignal("")
+		scope := ui.NewSignal(0)
+		requested := ui.NewSignal("")
+		var choices []wallArtistChoice
+		var library []wallArtistChoice
+		c := ui.Current()
+		ui.Dynamic(func() {
+			q := strings.TrimSpace(query.Get())
+			requested.Set("")
+			if scope.Get() == 0 && q != "" {
+				ui.OnCleanup(c.After(suggestPause, func() { requested.Set(q) }))
+			}
+		})
+		s.dialog(&s.wallPicker, dialogOptions{key: "wall-artist", title: locales.RecordWallChooseArtist(), width: 480}, func() {
+			k := &s.lk
+			ui.Row().Style(
+				style.Height(40), style.Gap(8), style.Padding(0, 12), style.Radius(k.round(40)),
+				style.Background(k.surface2), style.FocusWithin(style.BorderWidth(2), style.BorderColor(k.accent)),
+			).Children(func() {
+				ui.Icon(icon("search")).Style(style.FontSize(16), style.TextColor(k.muted))
+				prompt := locales.RecordWallFindArtist()
+				input := keyboard(ui.TextInputBase(query), fieldFind)
+				input.Key("wall-artist-name").Label(prompt).Placeholder(prompt).AutoFocus().Style(style.Grow(1), style.MinWidth(0), style.FontSize(k.bodySize()))
+				input.OnSubmit(func() {
+					q := strings.TrimSpace(query.Peek())
+					if scope.Peek() == 0 && requested.Peek() != q {
+						requested.Set(q)
+						return
+					}
+					if len(choices) == 1 {
+						s.selectWallArtist(q, choices[0])
+					}
+				})
+			})
+			s.chips([]string{locales.RecordWallSearchArtist(), locales.RailLibrary()}, nil, scope)
+			ui.Dynamic(func() {
+				choices = nil
+				q := strings.TrimSpace(query.Get())
+				if scope.Get() == 1 {
+					if library == nil {
+						library = s.wallArtistChoices()
+					}
+					words := strings.Fields(fold(q))
+					for _, a := range library {
+						if allIn(words, a.folded) {
+							choices = append(choices, a)
+						}
+					}
+					s.wallArtistRows(q, choices)
+					return
+				}
+				if q == "" {
+					s.hintText(locales.SearchIntro())
+					return
+				}
+				if requested.Get() != q {
+					s.hintText(locales.WidgetsLoading())
+					return
+				}
+				s.wallArtistResults(q, &choices)
+			})
+		}, func() {
+			s.dialogButton("wall-artist-cancel", locales.LibraryCancel(), false).OnClick(func() { s.wallPicker.Set(false) })
+		})
+	})
+}
+
+func (s *shell) wallArtistResults(q string, choices *[]wallArtistChoice) {
+	s.captureSearchSources()
+	res, run := s.startSearch(q, true)
+	ui.OnCleanup(func() {
+		if run != nil && s.searchRun == run {
+			s.stopSearch()
+		}
+	})
+	ui.Dynamic(func() {
+		if run != nil {
+			run.rev.Get()
+		}
+		done := res.ready()
+		found, active := s.currentSearchResults(res, run)
+		artists := s.wallSearchArtists(q, s.resultsForScope(found, active, allScope))
+		*choices = nil
+		if done {
+			*choices = artists
+		}
+		switch {
+		case len(artists) > 0:
+			s.wallArtistRows(q, artists)
+		case !done:
+			s.hintText(locales.WidgetsLoading())
+		case res.err != nil && active == nil:
+			s.hintText(res.err.Error())
+		case active != nil && len(active.failed)+len(active.retrying) > 0:
+			s.searchStatus(active)
+		default:
+			s.hintText(locales.RecordWallNoArtist())
+		}
+	})
+}
+
+func (s *shell) wallArtistRows(q string, artists []wallArtistChoice) {
+	if len(artists) == 0 {
+		s.hintText(locales.RecordWallNoArtist())
+		return
+	}
+	k := &s.lk
+	row := max(float32(50), k.bodySize()+24)
+	ui.ScrollView().Style(style.Height(float32(min(len(artists), 6))*row), style.NoShrink(true)).Children(func() {
+		pageRows(len(artists), row, nil, func(i int) {
+			a := artists[i]
+			label := s.searchScopeSourceLabel(a.source)
+			if a.source == "" {
+				label = locales.LibraryTrackCount(a.songs)
+			}
+			s.buttonBase().Label(a.name).Style(
+				style.Height(row), style.Justify(style.Start), style.Padding(0, 8),
+				style.Radius(k.radiusSm), style.Hover(style.Background(k.hover)), style.Cursor(style.CursorPointer),
+			).OnClick(func() { s.selectWallArtist(q, a) }).Children(func() {
+				ui.Row().Style(style.Grow(1), style.MinWidth(0), style.Gap(12)).Children(func() {
+					if len(a.art) > 0 {
+						s.cover("wall-artist-"+count(i), a.art, 36, true)
+					}
+					ui.Text(a.name).Style(style.Grow(1), style.MinWidth(0), style.FontSize(k.bodySize()), style.MaxLines(1))
+					ui.Text(label).Style(style.NoShrink(true), style.FontSize(k.smallSize()), style.TextColor(k.muted))
+					ui.Icon(icon("disc")).Style(style.FontSize(18), style.TextColor(k.muted))
+				})
+			})
+		})
+	})
 }

@@ -73,18 +73,31 @@ func (s *shell) stopSearch() {
 }
 
 func (s *shell) searchResults(query string) (*loaded[app.SearchResponse], *interactiveSearch) {
-	key := "search:" + query
-	cached, _ := s.loads[key].(*loaded[app.SearchResponse])
 	if !s.collecting {
+		// A page sliding away may still render its last results.
+		cached, _ := s.loads["search:"+query].(*loaded[app.SearchResponse])
 		if cached == nil {
 			cached = &loaded[app.SearchResponse]{}
 		}
 		return cached, nil
 	}
+	return s.startSearch(query, false)
+}
+
+// The page and the artist picker share a search run and its cache. A picker
+// previews text as it changes, so partial names stay out of recent searches.
+func (s *shell) startSearch(query string, preview bool) (*loaded[app.SearchResponse], *interactiveSearch) {
+	key := "search:" + query
+	cached, _ := s.loads[key].(*loaded[app.SearchResponse])
 	if cached != nil && !cached.again {
+		if !preview && cached.done && cached.err == nil {
+			s.svc.Catalog.CommitSearch(query, &cached.value)
+		}
 		s.loadClock++
 		cached.used = s.loadClock
-		s.showing[key] = true
+		if s.collecting {
+			s.showing[key] = true
+		}
 		if s.searchRun != nil && s.searchRun.result == cached {
 			return cached, s.searchRun
 		}
@@ -117,7 +130,7 @@ func (s *shell) searchResults(query string) (*loaded[app.SearchResponse], *inter
 			run.sources = append(run.sources, source)
 		}
 	}
-	// A plugin source's search is issued once, by Catalog.SearchProgress,
+	// A plugin source's search is issued once by the catalog,
 	// together with the built-in services; the run only tracks it here so
 	// its status shows while the answer is on its way.
 	run.sources = append(run.sources, s.pluginSearchSources()...)
@@ -127,12 +140,16 @@ func (s *shell) searchResults(query string) (*loaded[app.SearchResponse], *inter
 		defer stop()
 		detach := context.AfterFunc(ctx, stop)
 		defer detach()
-		response, err := s.svc.Catalog.SearchProgress(request, query, func(update catalog.SearchUpdate) {
-			s.update(func() {
+		search := s.svc.Catalog.SearchProgress
+		if preview {
+			search = s.svc.Catalog.SearchPreview
+		}
+		response, err := search(request, query, func(update catalog.SearchUpdate) {
+			s.updateWith(func() {
 				if s.searchRun == run {
 					run.accept(update)
 				}
-			})
+			}, func() bool { return !preview && s.searchRun == run })
 		})
 		if request.Err() == context.DeadlineExceeded {
 			s.update(func() {

@@ -407,6 +407,7 @@ type shell struct {
 	nasScanToken                  *int
 	nasResults                    nasSearchResults
 	wall                          wallView
+	wallPicker                    ui.Signal[bool]
 	libraryLikes                  libraryLikes
 	likedRequests                 map[string]*likedRequest
 	likedAction                   *likedAction
