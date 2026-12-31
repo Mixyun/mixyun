@@ -5,17 +5,26 @@ repository is `origin`: mixyun/mixyun.
 
 ## Landing changes
 
-Every change reaches `main` through a pull request, never by pushing `main`:
+For the maintainer's routine work (UI polish, copy, small fixes and
+other low-risk changes), group related edits and run focused local checks.
+Render visible changes when practical. Once checks pass, push the tested
+commit directly to `origin/main` without a PR or a separate approval step.
 
-1. Commit on a branch, never on `main`.
-2. Push the branch to `origin`: `git push -u origin <branch>`.
-3. Open the pull request against the organization's `main`, naming the repository:
-   `gh pr create --repo mixyun/mixyun --base main --head <branch>`.
-4. Wait for CI (`ci.yml`, Go on Linux, Windows and macOS) to pass and for the
-   user to review and explicitly approve the pull request, then merge. Never
-   merge on your own just because CI is green. `main` has no branch protection:
-   neither a red CI nor an unapproved pull request is blocked automatically, so
-   check both first.
+Verify `origin` and start from the latest `origin/main`. Use a separate
+worktree for concurrent work or a dirty checkout. Include only the task's
+changes. If main advances, replay the task commits on the new tip and
+repeat the affected checks. Never force-push main.
+
+Use a branch and a PR for major features, broad refactors, changes to
+playback core, audio decoding, data migrations or account security,
+external contributions, and whenever the user requests a PR. Push the
+branch to `origin` and open the PR against `mixyun/mixyun`'s `main`.
+Merge only after the user explicitly approves the PR and CI (`ci.yml`,
+including Go on Linux, Windows and macOS) passes for the current head.
+
+Let remote CI run in the background. Report local checks, the commit or PR
+link and any pending checks, then continue with the next task. Follow CI
+through completion when the user requests monitoring or a merge.
 
 ## MixMusic
 
