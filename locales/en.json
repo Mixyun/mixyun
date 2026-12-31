@@ -5311,6 +5311,7 @@
   },
   "railName": "Name",
   "railNewMix": "New mix",
+  "railRecordWall": "Record wall",
   "railSearch": "Search",
   "railSettings": "Settings",
   "railStats": "Stats",
@@ -5457,6 +5458,13 @@
       }
     }
   },
+  "recordWallColor": "By cover color",
+  "recordWallEmpty": "Like a song, play music or add a local folder to start your record wall.",
+  "recordWallFullscreen": "Full screen",
+  "recordWallLocate": "Locate current track",
+  "recordWallOrder": "Collection order",
+  "recordWallShuffle": "Shuffle covers",
+  "recordWallTools": "Record wall options",
   "refreshFailed": "Couldn't refresh: {error}",
   "@refreshFailed": {
     "placeholders": {

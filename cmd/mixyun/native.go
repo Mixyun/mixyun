@@ -406,6 +406,7 @@ type shell struct {
 	nasScanCancel                 context.CancelFunc
 	nasScanToken                  *int
 	nasResults                    nasSearchResults
+	wall                          wallView
 	libraryLikes                  libraryLikes
 	likedRequests                 map[string]*likedRequest
 	likedAction                   *likedAction

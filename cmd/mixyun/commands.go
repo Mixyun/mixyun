@@ -106,6 +106,7 @@ func (s *shell) builtinCommands() []command {
 		{"go.downloads", locales.RailDownloads(), "", locales.CmdGroupGoTo(), func() { s.navigate("/library/downloads") }},
 		{"go.computer", locales.CmdGoComputer(), "", locales.CmdGroupGoTo(), func() { s.navigate("/library/computer") }},
 		{"go.nowPlaying", locales.CmdGoNowPlaying(), "Alt+4", locales.CmdGroupGoTo(), func() { s.navigate("/now-playing") }},
+		{"go.wall", locales.RailRecordWall(), "", locales.CmdGroupGoTo(), func() { s.navigate("/wall") }},
 		{"go.stats", locales.RailStats(), "", locales.CmdGroupGoTo(), func() { s.navigate("/stats") }},
 		{"go.marketplace", locales.RailMarketplace(), "", locales.CmdGroupGoTo(), func() { s.navigate("/marketplace") }},
 		{"go.settings", locales.RailSettings(), "Mod+,", locales.CmdGroupGoTo(), func() { s.navigate("/settings") }},
@@ -171,7 +172,7 @@ func (s *shell) shortcutCommands(yield func(command) bool) {
 // whose files a phone's apps keep to themselves.
 var computerCommands = map[string]bool{
 	"view.mini": true, "view.keepOnTop": true, "view.sidebar": true, "settings.openFile": true, "settings.welcome": true,
-	"backup.export": true, "backup.import": true,
+	"go.wall": true, "backup.export": true, "backup.import": true,
 }
 
 // stepSpeed moves the speed of the kind of track that plays, songs or

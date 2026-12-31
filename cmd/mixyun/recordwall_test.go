@@ -1,0 +1,194 @@
+package main
+
+import (
+	"context"
+	"math"
+	"testing"
+	"time"
+
+	"github.com/egoist/mygo/ui"
+
+	"github.com/mixyun/mixyun/internal/media"
+	"github.com/mixyun/mixyun/internal/player"
+	"github.com/mixyun/mixyun/internal/pluginsources"
+	"github.com/mixyun/mixyun/locales"
+)
+
+func TestWallAlbums(t *testing.T) {
+	first := testTrack("yt:1", "One", "A", "Studio", media.SourceYouTube)
+	other := testTrack("yt:2", "Two", "B", "Studio", media.SourceYouTube)
+	file := testTrack("file:3", "Three", "A", "Studio", media.SourceFile)
+	unnamed := testTrack("yt:4", "Four", "A", "", media.SourceYouTube)
+	unnamed.Album = nil
+	tracks := []media.Track{first, file, other, unnamed}
+	got := wallAlbums([][]media.Track{tracks, {first}})
+	if len(got) != 3 || len(got[0].tracks) != 2 || got[0].tracks[1].ID != other.ID || got[2].title != "Four" || tracks[1].ID != file.ID {
+		t.Fatalf("grouped albums: %+v", got)
+	}
+	first.Album.ID = ""
+	other.Album.ID = ""
+	next := testTrack("yt:5", "Five", "A", "STUDIO", media.SourceYouTube)
+	next.Album.ID = ""
+	next.Artwork = []media.Image{{URL: "cover"}}
+	got = wallAlbums([][]media.Track{{first, other, next}})
+	if len(got) != 2 || len(got[0].tracks) != 2 || len(got[0].art) != 1 {
+		t.Fatalf("grouping by album and artist: %+v", got)
+	}
+}
+
+func TestWallVerticalRepeat(t *testing.T) {
+	for _, n := range []int{1, 2, 6, 17, 64, 100, 512, 10000} {
+		stride := wallStride(n)
+		seen := make([]bool, n)
+		for row := -n; row < 0; row++ {
+			i := wallCell{row: row}.index(stride, n)
+			if seen[i] {
+				t.Fatalf("%d records, stride %d repeated record %d early", n, stride, i)
+			}
+			seen[i] = true
+		}
+	}
+}
+
+func TestWallCamera(t *testing.T) {
+	v := wallCamera{x: -400, y: -205, step: 184}
+	c := v.cell(28, 19)
+	if c != (wallCell{-3, -2}) || c.index(8, 17) != 15 {
+		t.Fatalf("negative cell: %+v", c)
+	}
+	for _, step := range []float32{10, 160, 400, 184} {
+		x, y := (v.x+28)/v.step, (v.y+19)/v.step
+		v.zoom(step, 28, 19)
+		if math.Abs(float64((v.x+28)/v.step-x)) > 1e-5 || math.Abs(float64((v.y+19)/v.step-y)) > 1e-5 || v.step < 104 || v.step > 360 {
+			t.Fatalf("zoom lost its anchor: %+v", v)
+		}
+	}
+}
+
+func TestWallGestures(t *testing.T) {
+	s := newTestShell(t)
+	if _, err := s.svc.Collection.LikeTracks(testTracks); err != nil {
+		t.Fatal(err)
+	}
+	tt := tester(t, s)
+	defer tt.Close()
+	click(t, s, tt, "record wall")
+	tt.Advance(time.Second)
+	if s.router.Path() != "/wall" || s.panel != "" || tt.HasText(locales.TopbarPalette()) {
+		t.Fatal(tt.Texts())
+	}
+	p := ui.Point{X: 340, Y: 170}
+	before := s.wall.camera
+	tt.Drag(p, ui.Point{X: 405, Y: 260})
+	tt.Advance(time.Second)
+	s.drain()
+	if s.wall.camera.x >= before.x || s.wall.camera.y >= before.y || s.router.Path() != "/wall" || len(s.p.State().Queue) != 0 {
+		t.Fatalf("drag: %+v -> %+v, route %s", before, s.wall.camera, s.router.Path())
+	}
+	tt.SendScroll(p, ui.ScrollEvent{DY: -40, Precise: true, Mods: ui.Ctrl})
+	if s.wall.camera.step <= before.step {
+		t.Fatal("zoom did not reach wall")
+	}
+	click(t, s, tt, locales.RecordWallTools())
+	click(t, s, tt, locales.LibraryLiked())
+	tt.Advance(time.Second)
+	if s.wall.source != "liked" {
+		t.Fatal("source selection did not reach wall")
+	}
+	for i := 1; i <= 2; i++ {
+		tt.PressButton(p, 0, i)
+		tt.ReleaseButton(p, 0)
+	}
+	tt.Advance(time.Second)
+	s.drain()
+	if s.router.Path() != "/wall" {
+		t.Fatalf("double click opened %s", s.router.Path())
+	}
+	s.settle(t, func(st player.State) bool {
+		return st.Playing && len(st.Queue) == 1 && st.Queue[0].Track.ID == testTracks[0].ID
+	})
+}
+
+func TestWallLocalAlbum(t *testing.T) {
+	s := newTestShell(t)
+	tracks := []media.Track{testTrack("file:1", "First song", "Artist", "Local album", media.SourceFile), testTrack("file:2", "Second song", "Artist", "Local album", media.SourceFile)}
+	for _, tr := range tracks {
+		tr.Album.ID = ""
+	}
+	if _, err := s.svc.Collection.LikeTracks(tracks); err != nil {
+		t.Fatal(err)
+	}
+	tt := tester(t, s)
+	defer tt.Close()
+	show(s, tt, "/wall")
+	p := ui.Point{X: 340, Y: 170}
+	tt.PressButton(p, 0, 1)
+	tt.ReleaseButton(p, 0)
+	tt.Advance(time.Second)
+	s.drain()
+	tt.Frame()
+	click(t, s, tt, "Second song")
+	s.settle(t, func(st player.State) bool { return len(st.Queue) == 2 && st.Index == 1 })
+}
+
+func TestWallQueueDuplicates(t *testing.T) {
+	s := newTestShell(t)
+	s.wall.source = "queue"
+	s.p.PlayTracks([]media.Track{testTracks[0], testTracks[0]}, 0)
+	s.settle(t, func(st player.State) bool { return st.Playing })
+	original := s.p.State().Queue[1].UID
+	tt := tester(t, s)
+	defer tt.Close()
+	show(s, tt, "/wall")
+	p := ui.Point{X: 520, Y: 170}
+	tt.PressButton(p, 0, 1)
+	tt.ReleaseButton(p, 0)
+	tt.Advance(time.Second)
+	s.settle(t, func(st player.State) bool {
+		it, ok := st.Current()
+		return ok && it.UID == original && len(st.Queue) == 2
+	})
+}
+
+func TestWallLikedPages(t *testing.T) {
+	s := newTestShell(t)
+	src := registerLikedPages(t, s, "online", func(ctx context.Context, cursor string) (pluginsources.LikedPage, error) {
+		if cursor == "" {
+			return pluginsources.LikedPage{Tracks: []media.Track{{ID: "one", Title: "First"}}, NextCursor: "next"}, nil
+		}
+		return pluginsources.LikedPage{Tracks: []media.Track{{ID: "two", Title: "Second"}}}, nil
+	})
+	tt := tester(t, s)
+	defer tt.Close()
+	show(s, tt, "/wall")
+	key := "plugin-liked:" + string(src)
+	until(t, s, tt, "first liked page", func() bool {
+		l, ok := s.loads[key].(*loaded[likedView])
+		return ok && l.done
+	})
+	click(t, s, tt, locales.RecordWallTools())
+	click(t, s, tt, locales.SearchMoreSongs("online"))
+	until(t, s, tt, "next liked page", func() bool { return len(s.loads[key].(*loaded[likedView]).value.Tracks) == 2 })
+}
+
+func TestWallBackRestoresView(t *testing.T) {
+	s := newTestShell(t)
+	tt := tester(t, s)
+	defer tt.Close()
+	show(s, tt, "/wall")
+	if !tt.HasText(locales.RecordWallEmpty()) {
+		t.Fatal(tt.Texts())
+	}
+	s.wall.camera = wallCamera{x: 75, y: -121, step: 145}
+	previous := s.wall
+	show(s, tt, "/library")
+	if s.panel != shownPanel(s.set.Panel) {
+		t.Fatalf("leaving the wall lost the panel: %s", s.panel)
+	}
+	s.wall.camera.x = 9
+	s.router.Back()
+	tt.Advance(time.Second)
+	if s.wall != previous || s.panel != "" {
+		t.Fatalf("Back showed wall %+v with panel %q", s.wall, s.panel)
+	}
+}

@@ -26,6 +26,7 @@ var nav = []navItem{
 	{"home", locales.RailHome, "home", "/"},
 	{"roam", locales.RoamTitle, "shuffle", "/roam"},
 	{"library", locales.RailLibrary, "library", "/library"},
+	{"wall", locales.RailRecordWall, "disc", "/wall"},
 	{"stats", locales.RailStats, "stats", "/stats"},
 	{"marketplace", locales.RailMarketplace, "store", "/marketplace"},
 	{"settings", locales.RailSettings, "settings", "/settings"},
