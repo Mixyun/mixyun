@@ -1,9 +1,8 @@
 # AGENTS.md
 
-MixYun is developed independently of MixMusic. Use `origin`
-(`Mixyun/mixyun`) for host changes, issues and PRs. Skip routine fetches,
-reviews and ports from `fzn0x/mixmusic`, even if an old checkout has an
-`upstream` remote. The marketplace lives in `Mixyun/plugins`.
+Use `origin` (`Mixyun/mixyun`) for host changes, issues and PRs.
+The marketplace lives in `Mixyun/plugins`. Skip routine fetches, reviews
+and ports from any legacy `upstream` remote.
 
 ## Music sources and plugins
 
