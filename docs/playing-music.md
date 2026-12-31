@@ -38,7 +38,7 @@ A track that loads can't be paused or moved until you hear it: the play button s
 
 **Settings › Playback › Sound › Pause when another app plays audio** is off by default. To enable it from the [terminal](terminal.md#cli-commands), use `mixyun auto-pause on`. If notifications interrupt your music after an update, turn the setting off or run `mixyun auto-pause off`.
 
-With this setting on, starting a video or taking a call pauses the music playing on this device. Even a short notification sound can trigger a pause. On desktop MixYun waits about three quarters of a second after the last other stream stops, so a short gap between clips keeps the music paused. Casting and Spotify Connect playback continue on the other device.
+On desktop, MixYun pauses local music only after it detects other audio playing continuously for 1.5 seconds. This lets short notification sounds pass. Separate bursts don't add up if the monitor detects a gap. MixYun resumes about 0.75 seconds after the last other stream stops, so a short gap between clips keeps the music paused. Casting and Spotify Connect playback continue on the other device.
 
 - **Pause** keeps the music paused, even if you send it during an automatic pause. **Play**, **Next**, **Previous** or choosing another track lets you listen again during the interruption, and the track you chose keeps playing until the other audio stops; it doesn't carry over to a later interruption. Turning the setting off cancels the pending resume.
 - MixYun checks playback status locally and records no sound. An app that keeps an active stream open while playing silence can still cause a pause.

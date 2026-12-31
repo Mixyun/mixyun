@@ -19928,13 +19928,13 @@ func (msgs Messages) PlaybackAutoPause() string {
 	return Catalog.Format(msgs.locale, "playbackAutoPause", nil)
 }
 
-// PlaybackAutoPauseDesc says "Resume when other audio stops, unless you paused manually. Only playback status is checked. No audio is recorded."
+// PlaybackAutoPauseDesc says "On desktop, pause after 1.5 seconds of continuous playback in other apps. Resume when it stops unless you paused manu…"
 // in the language the app shows.
 func PlaybackAutoPauseDesc() string {
 	return Catalog.Say("playbackAutoPauseDesc", nil)
 }
 
-// PlaybackAutoPauseDesc says "Resume when other audio stops, unless you paused manually. Only playback status is checked. No audio is recorded."
+// PlaybackAutoPauseDesc says "On desktop, pause after 1.5 seconds of continuous playback in other apps. Resume when it stops unless you paused manu…"
 // in the language of msgs.
 func (msgs Messages) PlaybackAutoPauseDesc() string {
 	return Catalog.Format(msgs.locale, "playbackAutoPauseDesc", nil)
