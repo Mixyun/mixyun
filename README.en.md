@@ -20,6 +20,7 @@
 </p>
 
 <p align="center">
+  <a href="https://mixyun.cc/">Website</a> ·
   <a href="https://github.com/mixyun/mixyun/releases/latest"><strong>Download</strong></a> ·
   <a href="https://github.com/mixyun/plugins">Marketplace</a> ·
   <a href="docs/getting-started.md">Docs</a> ·

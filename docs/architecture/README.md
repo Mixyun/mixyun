@@ -27,9 +27,7 @@ headless daemon, and scriptable CLI). Both run on top of `internal/core`,
 ```
 
 Each part has a file of its own in this folder, named after it, such as
-`player.md`, `audio.md`, `roam.md`, or `terminal.md`. Nothing lists them by
-hand, so that two changes never add a line at the same place: GitHub shows
-the folder's files above this page, and the site shows each part after it,
-by name, with their headings in the page's contents.
+`player.md`, `audio.md`, `roam.md`, or `terminal.md`. GitHub lists the
+folder's files above this page.
 
 A new part gets a file of its own here, and needs a line nowhere else.

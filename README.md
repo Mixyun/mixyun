@@ -4,7 +4,7 @@
 <h1 align="center">混云 MixYun</h1>
 <p align="center"><strong>把散在各处的音乐，放进同一个播放器。</strong></p>
 <p align="center">本地、NAS 和在线音乐一起搜，放进同一张歌单，让漫游接着放。<br><sub>开源音乐播放器 · macOS · Windows · Linux · Android · 终端</sub></p>
-<p align="center"><a href="https://github.com/mixyun/mixyun/releases/latest"><strong>下载混云</strong></a>　 ·　 <a href="https://github.com/mixyun/plugins">插件市场</a>　 ·　 <a href="https://github.com/mixyun/mixyun/blob/main/docs/getting-started.md">使用文档</a>　 ·　 <a href="https://github.com/mixyun/mixyun/issues">反馈问题</a></p>
+<p align="center"><a href="https://mixyun.cc/">官网</a> · <a href="https://github.com/mixyun/mixyun/releases/latest"><strong>下载混云</strong></a> · <a href="https://github.com/mixyun/plugins">插件市场</a> · <a href="https://mixyun.cc/docs/">中文文档</a> · <a href="https://github.com/mixyun/mixyun/issues">反馈问题</a></p>
 
 ![《春日影 (MyGO!!!!! ver.)》全屏歌词与播放队列](docs/mixyun/haruhikage/stage.png)
 

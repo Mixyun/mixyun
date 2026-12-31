@@ -181,15 +181,12 @@ code, ideas and reports shaped the project. Thank you all.
 - **[Flatpak](https://flatpak.org)** and flatpak-builder, with
   [Flathub](https://flathub.org)'s GNOME runtime and its shared modules,
   which make the Flatpak.
-- **[Zola](https://www.getzola.org)**, which builds this website.
 
-## The music on this website
+## Music in earlier demos
 
-The songs of the website's player and of the README's walkthrough are by
+Earlier website and README demos used music by
 **[Kevin MacLeod](https://incompetech.com)**, licensed under
 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/):
 "Local Forecast - Elevator", "Carefree", "Wallpaper", "Inspired",
 "Fluffing a Duck" and "Monkeys Spinning Monkeys", converted to AAC for the
-website. They are
-royalty-free, because we can't use copyrighted songs on our website or in
-our README. None of them is part of the app.
+original demo. None of these songs is part of the app.

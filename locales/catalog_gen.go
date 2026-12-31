@@ -274,18 +274,6 @@ func (msgs Messages) AboutSourceCode() string {
 	return Catalog.Format(msgs.locale, "aboutSourceCode", nil)
 }
 
-// AboutUpstream says "original project"
-// in the language the app shows.
-func AboutUpstream() string {
-	return Catalog.Say("aboutUpstream", nil)
-}
-
-// AboutUpstream says "original project"
-// in the language of msgs.
-func (msgs Messages) AboutUpstream() string {
-	return Catalog.Format(msgs.locale, "aboutUpstream", nil)
-}
-
 // AboutVersion says "Version"
 // in the language the app shows.
 func AboutVersion() string {
@@ -296,6 +284,18 @@ func AboutVersion() string {
 // in the language of msgs.
 func (msgs Messages) AboutVersion() string {
 	return Catalog.Format(msgs.locale, "aboutVersion", nil)
+}
+
+// AboutWebsite says "website"
+// in the language the app shows.
+func AboutWebsite() string {
+	return Catalog.Say("aboutWebsite", nil)
+}
+
+// AboutWebsite says "website"
+// in the language of msgs.
+func (msgs Messages) AboutWebsite() string {
+	return Catalog.Format(msgs.locale, "aboutWebsite", nil)
 }
 
 // AccountSettingsAPIKey says "API key"

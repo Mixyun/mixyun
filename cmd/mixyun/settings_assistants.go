@@ -21,9 +21,7 @@ func init() { addSettings("assistants", 10, (*shell).assistantSettings) }
 // MixYun to an assistant.
 const (
 	assistantWords = "ai assistant assistants mcp model context protocol agent llm chat chatbot claude control command server"
-	// assistantHelp is where docs/ai-assistants.md tells how to add
-	// MixYun to an assistant.
-	assistantHelp = "https://mixyun.github.io/mixyun/docs/ai-assistants/"
+	assistantHelp  = "https://mixyun.cc/docs/index.html#/automation/让-ai-助手控制混云"
 )
 
 //go:embed skills/mixyun/SKILL.md

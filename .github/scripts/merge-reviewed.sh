@@ -11,7 +11,7 @@ files=$(gh api --paginate "repos/$repo/pulls/$number/files" --jq '.[] | .filenam
 [[ -n $files ]]
 while IFS= read -r path; do
 	case "$path" in
-		docs/*.md | README*.md | locales/*.json | locales/catalog_gen.go | site/sass/*.scss) ;;
+		docs/*.md | README*.md | locales/*.json | locales/catalog_gen.go) ;;
 		*) echo "Manual review and merge required: $path" >&2; exit 1 ;;
 	esac
 done <<<"$files"

@@ -29,17 +29,16 @@ func (s *shell) mixyunSettings() {
 		s.releaseRow(u)
 		// Its links go under it, as they are many.
 		about := locales.AboutDescription(info.DataDir)
-		s.found("MixYun", about+" source code, original project, upstream, contribute, report a problem, a bug, open logs folder", func() {
+		s.found("MixYun", about+" source code, website, mixyun.cc, contribute, report a problem, a bug, open logs folder", func() {
 			ui.Column().Style(style.Gap(4), style.Padding(14, 0)).Children(func() {
 				ui.Text(about).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted)).Hidden(s.helpHidden)
 				ui.Row().Style(style.Gap(8), style.Wrap(true)).Children(func() {
-					// MixYun's, and MixYun, which it comes from and credits.
-					const repo, upstream = "https://github.com/mixyun/mixyun", "https://github.com/mixyun/mixyun"
+					const repo = "https://github.com/mixyun/mixyun"
 					s.button("source", locales.AboutSourceCode(), false).OnClick(func() {
 						go s.svc.System.OpenExternal(repo)
 					})
-					s.button("upstream", locales.AboutUpstream(), false).OnClick(func() {
-						go s.svc.System.OpenExternal(upstream)
+					s.button("website", locales.AboutWebsite(), false).OnClick(func() {
+						go s.svc.System.OpenExternal("https://mixyun.cc/")
 					})
 					s.button("contribute", locales.AboutContribute(), false).OnClick(func() {
 						go s.svc.System.OpenExternal(repo + "/blob/main/CONTRIBUTING.md")

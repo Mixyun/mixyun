@@ -85,7 +85,7 @@ Settings › About › Licenses shows each of them in the app.
 - **yt-dlp and the JavaScript runtimes** are programs of their own, which
   MixYun runs, under their own licences. MixYun downloads yt-dlp from
   its releases when you install it.
-- **The music on this website** is by Kevin MacLeod
+- **Music in earlier website demos** is by Kevin MacLeod
   ([incompetech.com](https://incompetech.com)), under
   [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), and is not
   part of the app. [Credits](credits.md) names each song.
