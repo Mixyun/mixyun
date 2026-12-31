@@ -147,7 +147,6 @@ func defaultPlayback() Playback {
 	p.ReplayGain = ReplayGainOff
 	p.Loudness = true
 	p.Autoplay = true
-	p.AutoPause = true
 	p.Automix = true
 	p.MixBars = 8
 	p.SongSpeed = 1

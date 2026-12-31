@@ -10,7 +10,7 @@ import (
 
 func focusHarness(t *testing.T) *harness {
 	t.Helper()
-	h := newHarness(t, Saved{})
+	h := newHarness(t, Saved{}, func(f *fakeServices) { f.settings.AutoPause = true })
 	h.p.PlayTracks(tracks("a", "b"), 0)
 	h.wait("a playing", playing("a"))
 	return h
@@ -120,11 +120,10 @@ func TestInterruptionHonorsUser(t *testing.T) {
 	}
 }
 
-func TestAutoPauseOff(t *testing.T) {
-	h := focusHarness(t)
-	s := h.svc.Settings()
-	s.AutoPause = false
-	h.p.SettingsChanged(s)
+func TestAutoPauseOffByDefault(t *testing.T) {
+	h := newHarness(t, Saved{})
+	h.p.PlayTracks(tracks("a"), 0)
+	h.wait("a playing", playing("a"))
 	h.p.WatchAudio(func(context.Context, func(bool, bool)) { t.Error("watch started with auto-pause off") })
 	h.on(func(p *Player) {
 		if p.focus.stop != nil {
@@ -139,6 +138,25 @@ func TestAutoPauseOff(t *testing.T) {
 	h.on(func(p *Player) {
 		if p.s.Playing || p.s.Interrupted || !p.paused {
 			t.Error("unexpected resume")
+		}
+	})
+}
+
+func TestAutoPauseDisabledDuringPlayback(t *testing.T) {
+	h := focusHarness(t)
+	ob := nextObserver(t, watchFocus(t, h.p))
+	s := h.svc.Settings()
+	s.AutoPause = false
+	h.p.SettingsChanged(s)
+	select {
+	case <-ob.ctx.Done():
+	case <-time.After(time.Second):
+		t.Fatal("watch still running after disabling auto-pause")
+	}
+	ob.report(true, true)
+	h.on(func(p *Player) {
+		if p.focus.stop != nil || p.paused || !playing("a")(p) {
+			t.Error("old monitor interrupted playback after disabling auto-pause")
 		}
 	})
 }
@@ -159,6 +177,7 @@ func TestPhoneInterruptionAfterEngineStopped(t *testing.T) {
 func TestAudioFocusSpotify(t *testing.T) {
 	for _, local := range []bool{true, false} {
 		h := newHarness(t, Saved{}, func(f *fakeServices) {
+			f.settings.AutoPause = true
 			f.prepare = onDevice
 			if local {
 				f.prepare = here

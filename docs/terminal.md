@@ -41,7 +41,7 @@ mixyun playlist add mx:abc                     # add the current track
 mixyun playlist add mx:abc --id sp:123456
 mixyun quality                                 # requested streaming preference
 mixyun auto-pause                             # show on or off
-mixyun auto-pause off                         # use on to enable it again
+mixyun auto-pause on                          # off by default; use off to disable
 mixyun quality saver                           # saver or best
 mixyun devices --json                          # list local outputs and the selected preference
 mixyun device "DEVICE_ID"                      # exact ID from devices
