@@ -285,8 +285,13 @@ func (s *shell) playlistTile(key string, p media.Playlist) {
 
 // playlistTileWith is a playlist's tile whose menu more ends, if set.
 func (s *shell) playlistTileWith(key string, p media.Playlist, more func(m *ui.Menu, p media.Playlist)) {
+	s.playlistCard(key, p, true, more)
+}
+
+// The source can be named once in the section heading or on each card.
+func (s *shell) playlistCard(key string, p media.Playlist, showSource bool, more func(m *ui.Menu, p media.Playlist)) {
 	var parts []string
-	if _, _, plugin := media.ParsePluginSource(p.Source); plugin {
+	if _, _, plugin := media.ParsePluginSource(p.Source); showSource && plugin {
 		parts = append(parts, sourceName(p.Source))
 	}
 	if p.Owner != "" && !(s.phone.on && p.Source == media.SourceLocal) {

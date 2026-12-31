@@ -12144,6 +12144,30 @@ func (msgs Messages) LibraryArtistsFollowed() string {
 	return Catalog.Format(msgs.locale, "libraryArtistsFollowed", nil)
 }
 
+// LibraryBilibiliCreated says "Folders I created"
+// in the language the app shows.
+func LibraryBilibiliCreated() string {
+	return Catalog.Say("libraryBilibiliCreated", nil)
+}
+
+// LibraryBilibiliCreated says "Folders I created"
+// in the language of msgs.
+func (msgs Messages) LibraryBilibiliCreated() string {
+	return Catalog.Format(msgs.locale, "libraryBilibiliCreated", nil)
+}
+
+// LibraryBilibiliSubscriptions says "Collections and folders I follow"
+// in the language the app shows.
+func LibraryBilibiliSubscriptions() string {
+	return Catalog.Say("libraryBilibiliSubscriptions", nil)
+}
+
+// LibraryBilibiliSubscriptions says "Collections and folders I follow"
+// in the language of msgs.
+func (msgs Messages) LibraryBilibiliSubscriptions() string {
+	return Catalog.Format(msgs.locale, "libraryBilibiliSubscriptions", nil)
+}
+
 // LibraryCancel says "cancel"
 // in the language the app shows.
 func LibraryCancel() string {

@@ -171,7 +171,15 @@ func (s *shell) homeGroups(layout []settings.HomeShelf, playlistSources []plugin
 	for _, entry := range playlistSources {
 		key, l := s.pluginPlaylists(entry.Source)
 		g := &homeGroup{key: key, source: entry.Source, done: l.done, err: l.err}
-		if len(l.value) > 0 {
+		if entry.Source == bilibiliSource {
+			for _, group := range bilibiliGroups(l.value) {
+				g.shelves = append(g.shelves, homeShelf{key: group.key, ui: group.key, title: group.title, source: entry.Source,
+					build: func(_ string, _ media.Source) int {
+						s.bilibiliSection(group)
+						return len(group.lists)
+					}})
+			}
+		} else if len(l.value) > 0 {
 			playlists := l.value[:min(len(l.value), homeAddedItems)]
 			items := make([]media.Item, len(playlists))
 			for i := range playlists {

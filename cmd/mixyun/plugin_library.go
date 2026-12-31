@@ -86,6 +86,10 @@ func (s *shell) pluginLibrary(entry pluginsources.Entry) {
 			if len(lists.value) == 0 {
 				s.sectionTitle(locales.LibraryPlaylists())
 				s.emptyLine(locales.HomeEditNoPlaylists())
+			} else if source == bilibiliSource {
+				for _, group := range bilibiliGroups(lists.value) {
+					s.bilibiliSection(group)
+				}
 			} else {
 				s.servicePlaylistShelf(string(source), lists.value, nil, nil)
 			}
