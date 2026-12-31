@@ -58,17 +58,10 @@ func TestWallChooseArtist(t *testing.T) {
 	defer tt.Close()
 	show(s, tt, "/wall")
 	click(t, s, tt, locales.RecordWallTools())
-	click(t, s, tt, locales.RecordWallChooseArtist())
+	click(t, s, tt, locales.RecordWallLibraryArtists())
 	tt.Advance(time.Second)
-	tt.Type("sigur ros")
-	tt.Frame()
-	click(t, s, tt, locales.RailLibrary())
-	tt.Frame()
-	if tt.HasText("M83") {
-		t.Fatal("unrelated artist still visible")
-	}
 	click(t, s, tt, "Sigur Rós")
-	if s.wall.source != "artist" || s.wall.artist.Name != "Sigur Rós" || s.wallPicker.open.Peek() {
+	if s.wall.source != "artist" || s.wall.artist.Name != "Sigur Rós" {
 		t.Fatal(s.wall)
 	}
 	click(t, s, tt, locales.RecordWallTools())
@@ -85,28 +78,31 @@ func TestWallArtistSearch(t *testing.T) {
 		YouTube: media.SearchResults{Artists: []media.Artist{a}},
 	}}
 	s.loads["artist:"+a.ID] = &loaded[media.Artist]{done: true, value: a}
-	tt := tester(t, s)
+	tt := testerOf(t, s, 850, 640)
 	defer tt.Close()
 	show(s, tt, "/wall")
+	s.searchPivot, s.searchScope = 2, youtubeScope
 	click(t, s, tt, locales.RecordWallTools())
 	click(t, s, tt, locales.RecordWallChooseArtist())
 	tt.Advance(time.Second)
 	tt.Type("harbour")
+	tt.Key(0, ui.KeyEnter)
+	s.drain()
 	tt.Frame()
 	tt.Advance(time.Second)
-	if s.router.Location() != "/wall" || !tt.HasText("YouTube Music") {
-		t.Fatal(tt.Texts())
+	if s.router.Location() != searchPath("harbour") || s.searchPivot != 0 || s.searchScope != allScope {
+		t.Fatalf("search location %q, pivot %d, scope %d: %q", s.router.Location(), s.searchPivot, s.searchScope, tt.Texts())
 	}
-	click(t, s, tt, a.Name)
-	if s.router.Path() != "/wall" || s.wall.artist.ID != a.ID || s.wallPicker.open.Peek() {
-		t.Fatal(s.wall)
-	}
-	show(s, tt, searchPath("harbour"))
-	s.wall = wallView{}
 	click(t, s, tt, locales.RecordWallOpenArtist())
 	tt.Advance(time.Second)
 	if s.router.Path() != "/wall" || s.wall.artist.ID != a.ID {
 		t.Fatal(s.wall)
+	}
+	s.router.Back()
+	s.drain()
+	tt.Frame()
+	if s.router.Location() != searchPath("harbour") || s.query != "harbour" || !tt.HasText(locales.RecordWallOpenArtist()) {
+		t.Fatal(tt.Texts())
 	}
 }
 
@@ -146,13 +142,15 @@ func TestWallArtistPluginSearch(t *testing.T) {
 	click(t, s, tt, locales.RecordWallChooseArtist())
 	tt.Advance(time.Second)
 	tt.Type("Night")
+	tt.Key(0, ui.KeyEnter)
+	s.drain()
 	tt.Frame()
-	tt.Advance(time.Second)
-	waitText(t, s, tt, artist.Name)
-	if tt.HasText(guest.Name) || !tt.HasText("Test music") || len(s.svc.Collection.Searches()) != 0 {
-		t.Fatal(tt.Texts())
-	}
-	click(t, s, tt, artist.Name)
+	waitText(t, s, tt, locales.RecordWallOpenArtist())
+	until(t, s, tt, "shared search history", func() bool {
+		history := s.svc.Collection.Searches()
+		return len(history) == 1 && history[0] == "Night"
+	})
+	click(t, s, tt, locales.RecordWallOpenArtist())
 	if s.wall.artist.ID != media.PluginSourceID("night", "test", "1") || s.router.Path() != "/wall" {
 		t.Fatal(s.wall)
 	}
@@ -162,37 +160,23 @@ func TestWallArtistPluginSearch(t *testing.T) {
 	})
 }
 
-func TestWallArtistNewQueryCancelsPrevious(t *testing.T) {
+func TestWallArtistMultipleSources(t *testing.T) {
 	s := newTestShell(t)
-	customize(t, s, func(c *settings.Customize) {
-		c.SourcesOff = []string{settings.SourceYouTubeMusic, settings.SourceYouTube, settings.SourceSpotify}
-	})
-	started, canceled := make(chan struct{}, 1), make(chan struct{}, 1)
-	remove, _ := registerDesktopSource(t, s, "shift", "Shift", func(ctx context.Context, q string) ([]media.Track, error) {
-		if q == "Sky" {
-			started <- struct{}{}
-			<-ctx.Done()
-			canceled <- struct{}{}
-			return nil, ctx.Err()
-		}
-		return []media.Track{{ID: "two", Title: "Other", Artists: []media.Ref{{Name: "Skyline Band"}}}}, nil
-	})
-	defer remove()
+	yt := media.Artist{ID: "yt:sky", Source: media.SourceYouTube, Name: "Sky", TopTracks: testTracks[:1]}
+	sp := media.Artist{ID: "spotify:sky", Source: media.SourceSpotify, Name: "Sky", TopTracks: testTracks[1:2]}
+	s.loads["search:Sky"] = &loaded[app.SearchResponse]{done: true, value: app.SearchResponse{
+		YouTube: media.SearchResults{Artists: []media.Artist{yt}}, Spotify: media.SearchResults{Artists: []media.Artist{sp}}, SpotifySignedIn: true,
+	}}
+	s.loads["artist:"+yt.ID] = &loaded[media.Artist]{done: true, value: yt}
 	tt := tester(t, s)
 	defer tt.Close()
-	show(s, tt, "/wall")
-	click(t, s, tt, locales.RecordWallChooseArtist())
-	tt.Advance(time.Second)
-	tt.Type("Sky")
-	tt.Frame()
-	tt.Advance(time.Second)
-	until(t, s, tt, "first query", func() bool { return len(started) > 0 })
-	tt.Type("line")
-	tt.Frame()
-	tt.Advance(time.Second)
-	until(t, s, tt, "new query", func() bool { return len(canceled) > 0 && tt.HasText("Skyline Band") })
-	click(t, s, tt, "Skyline Band")
-	if s.wall.artistSearch.query != "Skyline" {
+	show(s, tt, searchPath("Sky"))
+	click(t, s, tt, locales.RecordWallOpenArtist())
+	if !tt.HasText("Sky · Spotify") {
+		t.Fatal(tt.Texts())
+	}
+	click(t, s, tt, "Sky · YouTube Music")
+	if s.router.Path() != "/wall" || s.wall.artist.ID != yt.ID {
 		t.Fatal(s.wall)
 	}
 }

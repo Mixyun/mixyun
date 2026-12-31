@@ -56,7 +56,7 @@ func (c *Catalog) Search(ctx context.Context, query string) (SearchResponse, err
 }
 
 func (c *Catalog) SearchProgress(ctx context.Context, query string, publish func(catalog.SearchUpdate)) (SearchResponse, error) {
-	res, err := c.SearchPreview(ctx, query, publish)
+	res, err := c.runSearch(ctx, query, publish)
 	if query = strings.TrimSpace(query); err == nil && query != "" {
 		c.a.library.AddSearch(query)
 	}
@@ -67,7 +67,7 @@ func (c *Catalog) SearchProgress(ctx context.Context, query string, publish func
 // plugin sources: an AI assistant's searches aren't the user's own. It
 // fails only when every service searched did.
 func (c *Catalog) search(ctx context.Context, query string) (SearchResponse, error) {
-	return c.SearchPreview(ctx, query, nil)
+	return c.runSearch(ctx, query, nil)
 }
 
 // SearchBuiltin searches only MixYun's own services. Plugin catalog bindings
@@ -118,9 +118,7 @@ func (c *Catalog) RetrySource(ctx context.Context, query string, source media.So
 	return c.searchFuncs().Retry(ctx, query, source)
 }
 
-// SearchPreview searches enabled sources as the user types, without adding
-// intermediate queries to the user's search history.
-func (c *Catalog) SearchPreview(ctx context.Context, query string, publish func(catalog.SearchUpdate)) (SearchResponse, error) {
+func (c *Catalog) runSearch(ctx context.Context, query string, publish func(catalog.SearchUpdate)) (SearchResponse, error) {
 	coreRes, err := catalog.SearchProgress(ctx, query, c.searchFuncs(), publish)
 	return searchResponseOf(coreRes), err
 }

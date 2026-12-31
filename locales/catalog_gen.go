@@ -22622,18 +22622,6 @@ func (msgs Messages) RecordWallEmpty() string {
 	return Catalog.Format(msgs.locale, "recordWallEmpty", nil)
 }
 
-// RecordWallFindArtist says "Enter an artist name"
-// in the language the app shows.
-func RecordWallFindArtist() string {
-	return Catalog.Say("recordWallFindArtist", nil)
-}
-
-// RecordWallFindArtist says "Enter an artist name"
-// in the language of msgs.
-func (msgs Messages) RecordWallFindArtist() string {
-	return Catalog.Format(msgs.locale, "recordWallFindArtist", nil)
-}
-
 // RecordWallFullscreen says "Full screen"
 // in the language the app shows.
 func RecordWallFullscreen() string {
@@ -22644,6 +22632,18 @@ func RecordWallFullscreen() string {
 // in the language of msgs.
 func (msgs Messages) RecordWallFullscreen() string {
 	return Catalog.Format(msgs.locale, "recordWallFullscreen", nil)
+}
+
+// RecordWallLibraryArtists says "Artists in your library"
+// in the language the app shows.
+func RecordWallLibraryArtists() string {
+	return Catalog.Say("recordWallLibraryArtists", nil)
+}
+
+// RecordWallLibraryArtists says "Artists in your library"
+// in the language of msgs.
+func (msgs Messages) RecordWallLibraryArtists() string {
+	return Catalog.Format(msgs.locale, "recordWallLibraryArtists", nil)
 }
 
 // RecordWallLocate says "Locate current track"
@@ -22692,18 +22692,6 @@ func RecordWallOrder() string {
 // in the language of msgs.
 func (msgs Messages) RecordWallOrder() string {
 	return Catalog.Format(msgs.locale, "recordWallOrder", nil)
-}
-
-// RecordWallSearchArtist says "Online"
-// in the language the app shows.
-func RecordWallSearchArtist() string {
-	return Catalog.Say("recordWallSearchArtist", nil)
-}
-
-// RecordWallSearchArtist says "Online"
-// in the language of msgs.
-func (msgs Messages) RecordWallSearchArtist() string {
-	return Catalog.Format(msgs.locale, "recordWallSearchArtist", nil)
 }
 
 // RecordWallShuffle says "Shuffle covers"

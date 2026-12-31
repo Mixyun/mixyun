@@ -62,6 +62,7 @@ func (s *shell) wallTools(g *wallGridView, notices []wallNotice) {
 		style.BorderColor(style.RGBA(255, 255, 255, 0.25)), style.BorderWidth(1),
 		style.Hover(style.Background(style.RGB(40, 42, 48)), style.TextColor(style.RGB(255, 255, 255))),
 	)
+	showLibrary := s.wallLibraryArtists()
 	b.PopoverMenuButton(func(m *ui.Menu) {
 		if g != nil {
 			g.glide.Stop()
@@ -86,6 +87,7 @@ func (s *shell) wallTools(g *wallGridView, notices []wallNotice) {
 			artist = locales.RecordWallArtist(w.artist.Name)
 		}
 		m.Item(artist).Radio(w.source == "artist").OnClick(s.chooseWallArtist)
+		m.Item(locales.RecordWallLibraryArtists()).OnClick(showLibrary)
 		if len(notices) > 0 && g != nil {
 			m.Separator()
 			for _, n := range notices {
