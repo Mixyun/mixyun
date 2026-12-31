@@ -6,36 +6,136 @@ All notable changes to MixYun are documented here. The format follows
 
 ## [Unreleased]
 
-## [0.9.2] - 2026-12-16
+## [1.0.0-beta.1] - 2027-01-01
+
+Mixyun 1.0 Beta 1 是混云首个公开测试版。打开「市场 → 插件」安装音源，本地音乐也在这里。
+从 0.9.1 升级后，请先确认常用音源已安装并启用。
+
+- 搜一次就能比较同一录音的多个来源。播放中可以切换音源或音质，接着原来的进度听。
+- 在「漫游」选择熟悉、均衡或探索，查看每首歌的推荐理由。
+- 在「正在播放」为单曲选择歌词来源、校准时间。打开曲目菜单的「音质分析」，查看本地文件或在线音频的频谱和波形。
+- 在[问题反馈](https://github.com/Mixyun/mixyun/issues)中附上系统、音源插件版本和复现步骤，帮助我们排查问题。
+
+**Upgrading from 0.9.1** — Install and enable your sources in Marketplace › Plugins,
+including Local Music for folders on your computer. This first public beta
+brings grouped search results, live source and quality switching, personal
+Roam, per-track lyric timing and audio analysis for files and streams.
 
 ### Added
 
-- Search and play public QQ Music tracks with native lyrics and translations.
-  Browse Bilibili favorites and play individual parts of a video or the
-  parts in order (#151, #152, #156, #161, #165, #169).
-- Browse and index WebDAV music folders, read embedded artwork and load
-  matching LRC files alongside songs. NAS has its own source switch
-  (#122, #127, #158, #162, #163).
-- Connect Jellyfin in Settings › Accounts, choose a music library, search
-  it, browse read-only playlists and play original files with seeking
-  (#168, #172, #175).
+- Use marketplace plugins to browse Bilibili favorites and play parts of
+  a video, index WebDAV folders with embedded artwork and matching LRC files,
+  or search a Jellyfin library and play original files with seeking
+  (#122, #127, #158, #161–#163, #165, #168, #169, #172, #175).
 - Control a running player from the terminal, edit its queue, query lyrics
   and manage local playlists. Run `mixyun daemon` for headless playback
   or use `mixyun --help` to see the available commands (#148–#150, #164).
-- Browse NetEase Cloud Music genres and subgenres in Roam. New batches
-  favor songs the current session has not suggested recently (#145, #160).
 - Manage marketplace sources and install music source and lyrics plugins.
   Source plugins can request a quality level, provide their own lyrics and
   report recording details for verification (#177–#179, #181).
+- AI assistants can list desktop catalog sources and sign-in status,
+  search a specific source including plugins, queue the chosen recording
+  and read the current lyric line with its timing (#110).
+- Add an optional plugin API for account-specific favorite changes. The host
+  requires separate session consent before dispatching a change (#110).
+- Add one-time confirmation for changing favorites from the track menu
+  on supported plugin services, independently of local likes (#110).
+- Add a desktop per-track lyrics source, recording confirmation, and timing
+  dialog on the lyrics panel and now-playing page, persisting choices
+  without interrupting playback or changing the queue (#110).
+- Jump to the previous or next synced lyric with Alt+Up or Alt+Down
+  (Option on macOS). Change the keys in Settings › Shortcuts (#110).
+- Music source plugins can show provider-issued QR images in the desktop
+  sign-in dialog (#110).
+- Choose a preferred version in grouped search results, or separate a
+  mismatched version and exclude it from source switching. Expanded rows
+  show known audio quality, including the active stream format (#110).
+- Add desktop Roam mode switching (Familiar, Balanced, Explore),
+  recommendation reasons, local preference learning with privacy controls,
+  negative feedback with undo, and taste-profile summary, export and clear
+  controls (#110).
+- Desktop search results now group high-confidence cross-platform matches
+  into expandable recording rows, showing available sources, version tags,
+  and quality/availability indicators while allowing manual source picking
+  without altering original playlist or track IDs (#110).
+- Switch audio sources in an expanded search result for the current
+  recording, keeping the queue, playback position and pause state (#110).
+- Turn on automatic source switching in Playback settings to try up to
+  two other sources for the same recording after playback fails (#110).
+- Use the CLI to manage local likes, create and add to MixYun playlists,
+  set streaming quality and choose an audio output on the running desktop,
+  TUI or daemon (#110).
+- MixYun's built-in Roam page is back as a core feature: it aggregates
+  candidates from local files, the local library and every enabled music
+  source or plugin, ranks them with the local Favourite/Balanced/Explore
+  modes, and shows recommendation reasons and the local taste profile
+  without requiring any plugin (#208, #110).
+- Audio-source plugins can offer QR sign-in in Accounts, personal playlists
+  and likes in Library, and candidates for MixYun's built-in Roam (#208).
+- Optionally pause music when another app plays audio and resume when it
+  stops, unless you paused manually. Turn this on in Settings › Playback or
+  with `mixyun auto-pause on`. On desktop, MixYun waits 1.5 seconds before
+  pausing so short notifications can pass. It checks playback status
+  without recording audio.
+- Open **Audio analysis** from a track’s menu or Track info to explore its
+  spectrogram and channel waveforms, check levels and look for signs of
+  filtering in a local file, download or complete offline copy.
+- Add optional Automix in Playback settings, with beat matching, loop
+  transitions, key matching and a countdown. Crossfades can skip silence
+  at the edges of songs.
+- Let cover colours flow with the beat in Now Playing and full-screen
+  lyrics, easing to a stop on pause and staying still in power saver
+  or with reduced motion. The background follows the display by default. Set
+  a frame rate limit in Settings › Appearance to save power.
+- The desktop welcome guide walks through setup and offers a prompt to
+  connect a personal agent. Reopen it in Settings → General.
+- Change streaming quality during playback on YouTube Music and supported
+  plugins. The current track keeps playing until the new audio is ready,
+  and stays on the original stream if the change fails.
+- Home recommends up to 40 songs from your likes, listening history and
+  playlists. Recent plays and skips help balance discoveries and familiar
+  songs in personal roam.
+- 歌词翻译支持填写 HTTP 大模型服务地址，连接非本机 HTTP 服务时会提示明文传输风险。
+- Add a Custom lyrics style in Settings › Lyrics style, with controls for the
+  lyrics page's font, weight, line height, fade, blur, glow, cover corners and
+  text size; all styles shape the lyrics page, with a live preview and reset
+  to defaults.
+- Limit the full-screen lyrics stage to large-screen devices such as tablets,
+  unfolded foldables and TVs; desktop builds no longer show it.
+- Select songs across sources to add them to or remove them from MixYun’s
+  local likes together. Favorites on music services stay unchanged.
+- The plugin marketplace shows the built-in brand mark of a plugin's music
+  source on its card, keeping the default puzzle piece for plugins that
+  are not music sources.
+- Music-source plugins on the marketplace show their account state or a
+  QR sign-in button. A plugin that is not installed yet can be installed,
+  enabled and signed in from its card without opening Settings › Accounts.
+- **Audio analysis** now works for online streams: YouTube Music, plugin sources, NAS and Jellyfin are read block by block over the network without interrupting playback, and a playing plugin track reuses its prepared stream. Closing the dialog stops the scan, and **Check again** retries a failed stream.
+- Read the latest comments from a song’s source in the desktop song menu.
+  Plugin diagnostics also lists registered capabilities before their first use.
+- Open the information icon in Settings → Plugins to check each plugin’s
+  call counts, response times and recent errors. Copy a diagnostic summary
+  or retry an individual failed plugin.
+- Home combines recommendations from music plugins in MixYun Picks. Personal
+  roam can discover similar songs from a service's likes before you have
+  played anything locally. Both respect your preferred versions.
+- Liked songs from plugins load as you scroll. Search, Play, Shuffle and
+  Download use all available pages. Retry a failed page at the end of the list.
+- Open supported plugin playlists as soon as the first tracks arrive. Follow
+  loading progress and retry a failed page without starting over.
+- Load more songs from individual plugin sources in the Songs tab of
+  search results. A failed page can be retried without losing earlier songs.
+- Sign out of a music source or disconnect a server from its marketplace
+  card or Settings › Plugins. The plugin stays installed and enabled.
+- Explore a taste map in Stats and Your year. Select an artist to see
+  who you play together, or a line to see how often two artists share a
+  track or follow one another in your listening history.
 
 ### Changed
 
 - Search results appear as each service responds. Play the first matches
   while other sources load and retry an individual failed source. In the
   terminal, press `R` to retry the first failure (#129, #131).
-- NetEase Cloud Music requests up to Hi-Res where the account allows it,
-  falls back to a playable level and separates cached audio by quality
-  (#180).
 - The Now Playing backdrop follows the cover palette and respects reduced
   motion. Long lyrics wrap on wide windows. Desktop and mobile share a
   new cloud-and-headphones icon (#108, #185).
@@ -47,10 +147,112 @@ All notable changes to MixYun are documented here. The format follows
   network access, storage and notifications as needed. Older plugins may
   need an updated manifest. Authors can specify `apiMin` and `apiMax`
   (#181).
-- The core now supports QQ Music QR sessions, grouped search responses,
-  per-track lyrics preferences and three local recommendation modes.
-  Desktop controls for these features are still in development (#180,
-  #182, #183, #184).
+- On phones, the labelled tabs remember your place in Home, Roam, Library
+  and Settings. Search from Home, swipe through
+  result categories, tap a Roam mode, and use the bottom sheet for track
+  actions. Playback controls stay visible while you read lyrics.
+  You can save a plugin’s sign-in QR code for a scanner that reads photos.
+- On Android, the system Back button or gesture dismisses the top sheet
+  or clears a selection before returning to the previous page.
+  The player bar appears when there is music to play.
+  Pausing keeps the page, tabs and lyrics in place. Swipe the cover or
+  title to skip or go back, or tap Queue to play an upcoming track, open
+  its menu, or drag its handle to reorder it. Now playing fills the screen with
+  colours from the cover. Swipe left for lyrics, right for the cover, and
+  open the half-height queue from either player. Cards, buttons and sheets
+  use continuous superellipse corners (#63).
+- 正在播放页根据封面明暗调整背景遮罩，改善深色主题下亮封面和浅色主题下暗封面的歌词可读性。
+- Search, library, album and playlist pages leave more room for song titles
+  at larger text sizes. Expand a search result to compare sources and audio
+  quality, and retry a failed service beside its error (#110).
+- Home and Roam share a more compact header and adapt their columns to
+  text size. Play a library pick directly from Roam, or start a continuous
+  mix. The mode description stays visible as you adjust the slider (#110).
+- On Linux, hiding or minimizing the player can return more unused memory
+  to the system (#110).
+- 正在播放页根据歌词栏宽度调整字号和留白，拉开相邻歌词组的间距，并提高当前行译文的对比度。
+- Keep playlists reachable in short windows, leave more space for the
+  playing title, and fit settings around the queue and larger text (#110).
+- 正在播放页将歌名与封面放在一起，窄窗并排显示封面和歌曲信息，为歌词和底部播放控件留出更多空间。
+- 正在播放页为缺少封面的歌曲显示唱片图标，查找歌词时、未找到歌词或播放纯音乐时都能切换歌词来源，加载失败后可直接重试。
+- The marketplace asks again before a plugin update adds permissions and
+  refuses downloads that request more than the listing showed (#110).
+- Track info shows the quality requested from supported plugins, including
+  automatic data saver, and any tier, bitrate and limits reported by the
+  plugin separately from the decoded format (#110).
+- Personal Roam spaces out songs by the same artist across albums and
+  queue refills when other artists have similarly ranked songs (#110).
+- Use optional source metadata, local tags and NAS indexes to match genre, language, release decade and mood in personal Roam.
+- Choose Familiar, Balanced, or Explore, preview library picks, and start Roam separately. See upcoming songs and recommendation reasons in place of tag directories.
+- Roam mixes genre recommendations with search results, remembers the
+  last 60 recordings across batches and keeps distinct versions. With
+  autoplay on, a local or NAS track can also lead into the next batch
+  (#110).
+- 在「设置 → 外观 → 音频频谱」中可关闭频谱，或选择封面底部、封面顶部、播放栏上方。暂停时封面轻微收拢，切歌时背景色平滑过渡。静音时频谱降低刷新频率，开启减少动效后停止跳动。
+- Enabled audio-source plugins appear on Home, and supported personal
+  playlists show there. Plugin favorites and playlists share the Library's
+  existing lists with local favorites and mixes (#208).
+- Home and Library now show Bilibili folders you created separately from
+  collections and folders you follow. Scroll down to see both sections.
+- Desktop Settings show values and warnings at a glance. Turn on Show help
+  to read setup steps and explanations in any section. Search also finds
+  settings by their hidden descriptions.
+- Desktop Home fits more music on screen. Shortcuts share a row in wide
+  windows, Recently played shows up to three rows of songs, and covers
+  gently zoom on hover in card layouts.
+- Downloads default to the best available audio even when playback uses
+  data saver. Choose a separate download quality in Settings › Storage ›
+  Downloads.
+- Search and Your mixes now match the other buttons in the collapsed
+  sidebar. Opening search keeps the navigation icons in place.
+- The floating desktop player blurs the page beneath it and centers the
+  playback controls. Click the cover or a gap in the bar to expand it
+  into Now Playing. The cover, song details and controls move into place
+  together and return to the bar when you go back.
+- The Home tab that brings all sources together is now called Mixed.
+- Lyrics translated by a language model arrive faster: the song is sent
+  in parallel batches of 20 lines, and languages MixYun romanizes itself
+  no longer ask the model for romanization.
+- The marketplace now downloads its catalog and plugins from mixyun.cc.
+  Plugins installed from the previous official address can update in place.
+- Move release checks and marketplace links to the MixYun organization and recognize installations from the previous GitHub registry.
+- Desktop Now Playing puts playback controls under the cover and gives
+  lyrics the full window height. Move the pointer anywhere to show the
+  navigation, toolbar, lyrics tools and full-screen button together.
+  They hide when the pointer leaves or stays still for three seconds.
+  The queue replaces the lyrics until closed, showing the next cover
+  above a numbered track list without changing the library sidebar.
+- 桌面「正在播放」页在前奏中预览首句，用三个圆点提示开唱进度。播放时突出当前句，悬停可看清单句，滚动或选句分享时整栏恢复清晰。停下滚动后，即使还在唱同一句，歌词也会回到当前位置。
+- Open mixyun.cc from Settings › About. The assistant and colour file
+  help links now open their setup guides on the new website.
+- On phones, playback and four navigation tabs share one floating bar.
+  Open the menu at the top left for settings, accounts and plugins.
+  Roam, search, the library, playlists and Now Playing have refreshed
+  layouts, with a larger queue and a synced line below the cover.
+- 默认开启智能混音，正在播放页的背景遮罩默认浓度从 55% 调至 50%。已保存的设置保持不变。
+- Scroll playlists and liked songs at the same speed as other pages.
+  Search and sort stay above the tracks as you scroll. Long lists, the
+  queue and album shelves build their contents as they come into view.
+- Removed the desktop lyrics sidebar and its shortcut. Lyrics links now
+  open Now Playing, leaving the queue as it was.
+- The desktop player bar aligns with the page above it. Settings stays at the bottom of the sidebar in place of the duplicate now playing cover.
+- Desktop search moves above Home in the sidebar. In a collapsed sidebar, click the magnifier or press Ctrl+F (Command+F on Mac) to expand the field.
+- Choose built-in, local and community themes in Marketplace › Themes.
+  Settings › Appearance links there and keeps automatic switching and
+  theme options together.
+- Keep visible track rows mounted while scrolling a playlist to reduce loading and allocations.
+- Choose your browser when signing in to YouTube Music on desktop. Open
+  YouTube Music in Chrome or another supported browser and confirm the
+  import, or sign in through a temporary Firefox or Zen window.
+- Sign in to YouTube Music from the plugin card with Firefox or Zen, or
+  import an existing browser session. The dialog closes on success and
+  keeps your selection if you need to try again.
+
+### Removed
+
+- Listening rooms have been removed (#112).
+- Removed the YouTube Music Explore page. Enabling the source now leaves
+  the sidebar and the phone's search screen unchanged.
 
 ### Fixed
 
@@ -59,10 +261,86 @@ All notable changes to MixYun are documented here. The format follows
   covers, live takes and numbered parts (#128, #167, #182, #183).
 - Bilibili favorites retain covers and pagination across repeated entries
   (#176).
-
-### Removed
-
-- Listening rooms have been removed (#112).
+- Keep separate YouTube Music playback caches for best quality and data
+  saver. Offline playback can use either copy. Clearing or disabling the
+  cache also discards pending writes (#110).
+- Switching lyric sources refreshes word highlights even when only word
+  boundaries change. Full-screen lyrics clear old ball positions and open
+  and close immediately with Reduce Motion (#110).
+- Word highlights, the bouncing ball and scrolling lyrics stop requesting
+  frames when playback progress stalls (#110).
+- Refresh expired playback addresses mid-stream when the audio version
+  matches. Recheck the queue before preloading or crossfading, and try a
+  matching local recording after an offline stall when enabled (#110).
+- Reuse valid plugin preloads for the next track. Discard stale audio on
+  changes to the queue, effective quality, plugin account or output (#110).
+- 播放长节目或放大字号时，进度条两侧的时间保持单行显示。正在播放页的音质摘要也收为一行，悬停可查看完整参数。
+- Switching accounts or signing out discards outstanding plugin library
+  and Home results from the previous session (#110).
+- Refresh the playing format and open Track info on reloads and stereo or
+  5.1 switches. Match the active stream after a retry and avoid reporting
+  cached surround audio during stereo fallback (#110).
+- Keep distinct cuts, concert recordings and remixes separate in search and source switching when their titles match.
+- Full-screen lyrics now highlight timed romanized words in sync with
+  the original line (#110).
+- Terminal and CLI plugin sources no longer deadlock on quit or block the
+  player while skipping tracks, cold-start CLI commands find plugin tracks,
+  and search source filtering/retry and remote plugin lyrics work correctly
+  (#201).
+- Plugin catalog calls guard against source re-entry, crypto and fetch
+  handle binary views, invalid numbers, redirect cookies and cross-origin
+  credentials safely, and plugin source data is cleaned without breaking
+  UTF-8 (#202).
+- The desktop lyrics choice dialog now keeps timing and source state in
+  sync even without the lyrics view open, and search song grouping handles
+  video-only groups, empty track IDs and redraws correctly (#203).
+- Removed leftover changelog, documentation, TUI hints and dead code from
+  the retired built-in QQ Music, Kugou and Bilibili sources (#204).
+- Play plugin audio through Fake-IP proxies and show the reason in playback details when an audio address is blocked.
+- Plugin music sources stay available when switching apps or waking the
+  computer. On phones, you can switch to another app to scan a login QR
+  code and return to finish signing in (#301).
+- Trim trailing AAC padding when an M4A edit ends inside the last packet.
+- Playing or skipping to another track while another app's audio is active keeps the chosen track playing instead of pausing it again for the same interruption.
+- 修复 B 站「歌名【主播名】」视频搜不到歌词的问题。翻唱片段与候选歌曲时长相差较大时，只显示歌词文本。
+- 修复部分插件的独立 MP4 音轨因服务器标注为 video/mp4 而无法起播的问题。
+- Keep desktop pages and recommendation covers visible when pausing,
+  skipping tracks, changing play modes or editing the queue.
+- Recently played and Your mixes now follow the app language on Home and
+  in Edit home.
+- 手动滚动歌词后，拖动进度条或用键盘跳转会立即恢复同步歌词跟随。
+- Keep word-by-word lyrics in sync when changing playback speed between progress updates, including with Reduce Motion enabled (#110).
+- 播放页右侧的歌词工具随鼠标移动重新出现，悬停操作时保持可见。翻译失败时，重试提示会避开顶部工具栏。
+- 自动识别音源插件未标注语种的歌词，避免将中文歌词误当作未知语种再翻译成中文。
+- Marketplace cards show the installed plugin or theme version beside
+  the author and offer an update only for a newer release.
+- Marketplace cards in the same row line up along the bottom, including
+  their buttons, even when permissions wrap or a card shows an account.
+- Keep Now Playing open when restoring a minimized window. Back and Forward
+  restore scroll positions, search filters, tabs and the player queue.
+- The Now Playing background fades smoothly from top to bottom without
+  horizontal stripes over the blurred cover (#110).
+- 修复桌面端更换或刷新歌词后，仍显示上一版译文或罗马音的问题。
+- Keep the output device menu above the Linux player bar so releasing the opening click cannot select a device by accident.
+- 手机音乐库切换分类时保留标签栏和各列表的滚动位置。喜欢和歌单直接显示已登录插件的内容，清空收藏也会留在当前分类。
+- 手机多选时点歌名或封面只切换选择，取消最后一项不再误播放。
+- Keep playback controls close to their final position when opening Now Playing from the player bar in tall windows.
+- Keep cached playlist covers visible while switching tracks.
+- Sign in to YouTube Music and manage Spotify, Navidrome, Jellyfin and WebDAV accounts directly from their plugin cards without leaving the marketplace or installed plugins.
+- Show which source could not load its account, liked songs or playlists
+  in Library. Retry that source without reloading the others.
+- A busy music plugin now has its own limits on concurrent requests, timers and response sizes. Plugin diagnostics distinguish resource limits from service failures.
+- MixYun stops a plugin that gets stuck or fills its callback queue.
+  Disabling or updating a plugin discards queued callbacks and prevents
+  old errors from marking its replacement as failed.
+- Switching accounts or disabling a music source now discards pending playlist, search suggestion, lyrics and playback results from the previous session.
+- Music source diagnostics now count responses rejected by the player, including unusable stream addresses and invalid playlist pages.
+- 修复连续切歌时已跳过的封面突然出现在播放页背景中，以及封面加载失败后仍显示上一首背景的问题。
+- Expand or collapse the sidebar without switching pages. The folded sidebar now has a Your mixes menu for opening playlists, liked songs and downloads or creating a mix.
+- The tray menu, tooltip and paused window title follow the app language
+  when you switch between English and Simplified Chinese.
+- Keep the floating player bar’s volume knob in sync with the pointer while dragging.
+- Prevent blank windows and stale lyrics when switching workspaces on NVIDIA-only Wayland desktops.
 
 ## [0.9.1] - 2026-12-11
 
@@ -2501,8 +2779,8 @@ player, for macOS, Windows and Linux.
 - Apps for macOS 12 and later (Apple silicon and Intel), Windows 10 and 11,
   and Linux, on x64 and Arm64.
 
-[Unreleased]: https://github.com/mixyun/mixyun/compare/v0.9.2...HEAD
-[0.9.2]: https://github.com/mixyun/mixyun/compare/v0.9.1...v0.9.2
+[Unreleased]: https://github.com/mixyun/mixyun/compare/v1.0.0-beta.1...HEAD
+[1.0.0-beta.1]: https://github.com/mixyun/mixyun/compare/v0.9.1...v1.0.0-beta.1
 [0.9.1]: https://github.com/mixyun/mixyun/compare/v0.9.0...v0.9.1
 [0.9.0]: https://github.com/mixyun/mixyun/compare/v0.8.0...v0.9.0
 [0.8.0]: https://github.com/mixyun/mixyun/compare/v0.7.4...v0.8.0

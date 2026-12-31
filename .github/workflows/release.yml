@@ -347,7 +347,7 @@ jobs:
             arch="${target#*/}"
             stage="$(mktemp -d)"
             name=mixyun
-            archive="$GITHUB_WORKSPACE/tui-release/$name-$v-$os-$arch"
+            archive="$GITHUB_WORKSPACE/tui-release/$name-tui-$v-$os-$arch"
             bin="$name"
             if [ "$os" = windows ]; then bin+=.exe; fi
             CGO_ENABLED=0 GOOS="$os" GOARCH="$arch" go build -trimpath -ldflags="-s -w -X main.version=$v" -o "$stage/$bin" ./cmd/mixyun-tui
@@ -624,7 +624,8 @@ jobs:
         run: |
           set -euo pipefail
           v="${TAG#v}"
-          prev="$(git describe --tags --abbrev=0 --match 'v*' "$TAG^" 2>/dev/null || true)"
+          # v0.9.2 was retired as a draft. Compare against the last public tag.
+          prev="$(git describe --tags --abbrev=0 --match 'v*' --exclude v0.9.2 "$REF^" 2>/dev/null || true)"
           if [ -n "$prev" ]; then
             link="https://github.com/$GITHUB_REPOSITORY/compare/$prev...$TAG"
           else
@@ -653,6 +654,8 @@ jobs:
             sed -i '/^\*\*First launch on Windows\.\*\*/d' "$downloads"
           fi
           {
+            echo '[下载安装包 · Downloads](#get-it)'
+            echo
             # The version's section of CHANGELOG.md, without its link
             # references, with each wrapped paragraph and bullet on one line:
             # release pages break lines where the file does.
@@ -713,7 +716,7 @@ jobs:
       # the tap, the release goes out without it. (GoReleaser's
       # homebrew_casks can't write it: see .goreleaser.yaml.)
       - name: The Homebrew cask
-        if: env.DRY_RUN != 'true'
+        if: env.DRY_RUN != 'true' && !contains(env.TAG, '-')
         env:
           GH_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
           TAP: mixyun/homebrew-tap

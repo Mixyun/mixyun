@@ -67,7 +67,7 @@ type release struct {
 
 // heading starts the section of a released version; ## [Unreleased]
 // doesn't match.
-var heading = regexp.MustCompile(`^## \[(\d+\.\d+\.\d+)\] - (\d{4}-\d{2}-\d{2})\s*$`)
+var heading = regexp.MustCompile(`^## \[(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)\] - (\d{4}-\d{2}-\d{2})\s*$`)
 
 // releases returns the released versions of a changelog, newest first, as
 // it lists them.
@@ -137,7 +137,11 @@ func metainfo(tmpl, changelog string) (string, error) {
 	var b strings.Builder
 	b.WriteString("<releases>\n")
 	for _, r := range rs {
-		fmt.Fprintf(&b, "%s  <release version=%q date=%q>\n", indent, r.version, r.date)
+		fmt.Fprintf(&b, "%s  <release version=%q date=%q", indent, r.version, r.date)
+		if strings.Contains(r.version, "-") {
+			b.WriteString(` type="development"`)
+		}
+		b.WriteString(">\n")
 		fmt.Fprintf(&b, "%s    <url type=\"details\">%s%s</url>\n", indent, releasePage, r.version)
 		if r.summary != "" {
 			fmt.Fprintf(&b, "%s    <description>\n%s      <p>%s</p>\n%s    </description>\n", indent, indent, escape(r.summary), indent)

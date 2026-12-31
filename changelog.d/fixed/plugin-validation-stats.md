@@ -1,1 +1,0 @@
-- Music source diagnostics now count responses rejected by the player, including unusable stream addresses and invalid playlist pages.

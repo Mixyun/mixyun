@@ -60,7 +60,7 @@ ARTIST = "MixYun CI"
 TONE_HZ = 440
 # The track's cover: the system's controls show covers of https addresses
 # alone: MixYun's icon at a tag, whose address stays when files move.
-COVER = "https://raw.githubusercontent.com/mixyun/mixyun/v0.9.2/brand/icon.png"
+COVER = "https://raw.githubusercontent.com/mixyun/mixyun/8ab87156358b23bdad00fc110614845863b1d638/brand/icon.png"
 MPRIS = "org.mpris.MediaPlayer2.mixyun"  # outside a Flatpak
 MPRIS_PATH = "/org/mpris/MediaPlayer2"
 PLAYER = "org.mpris.MediaPlayer2.Player"

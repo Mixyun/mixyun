@@ -1,1 +1,0 @@
-- Desktop search moves above Home in the sidebar. In a collapsed sidebar, click the magnifier or press Ctrl+F (Command+F on Mac) to expand the field.

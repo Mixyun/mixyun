@@ -24,7 +24,7 @@ import (
 	"github.com/mixyun/mixyun/internal/tui"
 )
 
-var version = "0.9.2"
+var version = "1.0.0-beta.1"
 
 func main() {
 	args := os.Args[1:]

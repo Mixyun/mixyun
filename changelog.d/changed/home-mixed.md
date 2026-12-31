@@ -1,1 +1,0 @@
-- The Home tab that brings all sources together is now called Mixed.
