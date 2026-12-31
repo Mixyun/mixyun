@@ -808,17 +808,18 @@ func TestUninstallRejectsOutOfScopePendingPath(t *testing.T) {
 func TestOfficialRegistryMigration(t *testing.T) {
 	m := NewManager(t.TempDir(), nil)
 	const key = "plugins/hello"
-	sources := map[string]string{key: settings.GitHubRegistryURL}
-	if err := m.checkInstallable(m.Dir, sources, key, settings.DefaultRegistryURL); err != nil {
-		t.Fatal(err)
-	}
-	sources[key] = settings.PersonalRegistryURL
-	if err := m.checkInstallable(m.Dir, sources, key, settings.DefaultRegistryURL); err != nil {
-		t.Fatal(err)
-	}
-	sources[key] = settings.GitHubRegistryURL + "?custom"
-	if err := m.checkInstallable(m.Dir, sources, key, settings.DefaultRegistryURL); !errors.Is(err, ErrOtherSource) {
-		t.Fatalf("custom registry: %v", err)
+	for _, old := range []string{settings.GitHubRegistryURL, settings.PersonalRegistryURL, settings.WorkersRegistryURL} {
+		sources := map[string]string{key: old}
+		if err := m.checkInstallable(m.Dir, sources, key, settings.DefaultRegistryURL); err != nil {
+			t.Errorf("migrating %s: %v", old, err)
+		}
+		if err := m.checkInstallable(m.Dir, sources, key, "https://example.org/registry.json"); !errors.Is(err, ErrOtherSource) {
+			t.Errorf("moving %s to a custom registry: %v", old, err)
+		}
+		sources[key] = old + "?custom"
+		if err := m.checkInstallable(m.Dir, sources, key, settings.DefaultRegistryURL); !errors.Is(err, ErrOtherSource) {
+			t.Errorf("custom registry %s: %v", sources[key], err)
+		}
 	}
 }
 
