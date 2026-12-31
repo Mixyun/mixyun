@@ -111,6 +111,7 @@ func (s *shell) view() {
 	if onPhone {
 		s.lyricStage(root)
 	}
+	s.wallArtistDialog()
 	ui.DynamicOn(func() uint64 { return s.dialogsRev.Get() }, func(_ uint64) { s.dialogs() })
 }
 
@@ -361,7 +362,6 @@ func (s *shell) dialogs() {
 	s.lyricsChoiceDialog()
 	s.tagDialog()
 	s.moveDialog()
-	s.wallArtistDialog()
 	s.copiesDialog()
 	s.promptDialog()
 	s.failureDialog()

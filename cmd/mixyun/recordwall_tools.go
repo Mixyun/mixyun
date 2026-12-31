@@ -41,12 +41,12 @@ func (s *shell) emptyWall(notices []wallNotice) {
 		}
 		ui.Text(hint).Style(style.FontSize(k.bodySize()), style.MaxWidth(420), style.TextAlign(style.Center))
 		switch s.wall.source {
-		case "artist":
-			s.button("wall-choose-artist", locales.RecordWallChooseArtist(), true).OnClick(s.chooseWallArtist)
 		case "computer":
 			s.button("add-folder", locales.ComputerSettingsAddFolder(), true).OnClick(s.addMusicFolder)
 		case "mixes":
 			s.button("create-mix", locales.RailNewMix(), true).OnClick(s.newMix)
+		case "", "artist":
+			s.button("wall-choose-artist", locales.RecordWallChooseArtist(), true).Style(style.AlignSelf(style.Center)).OnClick(s.chooseWallArtist)
 		default:
 			s.button("find-music", locales.RailSearch(), true).OnClick(func() { s.navigate("/search") })
 		}
@@ -76,6 +76,7 @@ func (s *shell) wallTools(g *wallGridView, notices []wallNotice) {
 			m.Item(source.label).Radio(w.source == source.id).OnClick(func() {
 				w.source = source.id
 				w.artist = media.Ref{}
+				w.artistSearch = wallArtistSearch{}
 				w.camera.reset()
 				s.refreshPageView()
 			})

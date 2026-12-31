@@ -22,6 +22,7 @@ import (
 type wallView struct {
 	source, order string
 	artist        media.Ref
+	artistSearch  wallArtistSearch
 	seed          uint64
 	camera        wallCamera
 }
@@ -134,12 +135,16 @@ func (s *shell) wallLibrary(source string) (lists [][]media.Track, mixes []media
 		return err != nil || !done
 	}
 	if source == "artist" {
-		if s.wall.artist.ID == "" {
-			// A name selected from the library includes all of its sources.
-			source = ""
-		} else {
+		switch {
+		case s.wall.artist.ID != "":
 			tracks := s.wallArtistSongs(s.wall.artist.ID, loading)
 			return [][]media.Track{tracks}, nil, notices
+		case s.wall.artistSearch.source != "":
+			tracks := s.wallSearchSongs(loading)
+			return [][]media.Track{tracks}, nil, notices
+		default:
+			// A name selected from the library includes all of its sources.
+			source = ""
 		}
 	}
 	if source == "" || source == "liked" || source == "mixes" {
@@ -208,6 +213,10 @@ func (s *shell) recordWall() {
 			records = append(records, wallRecord{title: p.Title, artist: locales.LibraryTrackCount(p.TrackCount), art: p.Artwork, playlist: &mixes[i]})
 		}
 		s.wallCanvas(records, notices)
+		return
+	}
+	if source == "artist" && w.artist.ID == "" && w.artistSearch.source != "" {
+		s.wallCanvas(wallSongs(lists, w.artist.Name), notices)
 		return
 	}
 	if source == "artist" && w.artist.ID != "" {

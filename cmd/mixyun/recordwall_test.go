@@ -12,6 +12,7 @@ import (
 	"github.com/mixyun/mixyun/internal/media"
 	"github.com/mixyun/mixyun/internal/player"
 	"github.com/mixyun/mixyun/internal/pluginsources"
+	"github.com/mixyun/mixyun/internal/settings"
 	"github.com/mixyun/mixyun/locales"
 )
 
@@ -61,6 +62,8 @@ func TestWallChooseArtist(t *testing.T) {
 	tt.Advance(time.Second)
 	tt.Type("sigur ros")
 	tt.Frame()
+	click(t, s, tt, locales.RailLibrary())
+	tt.Frame()
 	if tt.HasText("M83") {
 		t.Fatal("unrelated artist still visible")
 	}
@@ -90,22 +93,126 @@ func TestWallArtistSearch(t *testing.T) {
 	tt.Advance(time.Second)
 	tt.Type("harbour")
 	tt.Frame()
-	click(t, s, tt, locales.RecordWallSearchArtist())
 	tt.Advance(time.Second)
-	if s.router.Location() != searchPath("harbour") || searchPivots[s.searchPivot] != "artists" {
-		t.Fatalf("search location %s, pivot %d", s.router.Location(), s.searchPivot)
+	if s.router.Location() != "/wall" || !tt.HasText("YouTube Music") {
+		t.Fatal(tt.Texts())
 	}
-	if err := tt.RightClick(a.Name); err != nil {
-		t.Fatalf("%v: %q", err, tt.Texts())
+	click(t, s, tt, a.Name)
+	if s.router.Path() != "/wall" || s.wall.artist.ID != a.ID || s.wallPicker.open.Peek() {
+		t.Fatal(s.wall)
 	}
-	if err := tt.ChooseMenuItem(locales.RecordWallOpenArtist()); err != nil {
+	show(s, tt, searchPath("harbour"))
+	s.wall = wallView{}
+	click(t, s, tt, locales.RecordWallOpenArtist())
+	tt.Advance(time.Second)
+	if s.router.Path() != "/wall" || s.wall.artist.ID != a.ID {
+		t.Fatal(s.wall)
+	}
+}
+
+func TestWallArtistPluginSearch(t *testing.T) {
+	s := newTestShell(t)
+	customize(t, s, func(c *settings.Customize) {
+		c.SourcesOff = []string{settings.SourceYouTubeMusic, settings.SourceYouTube, settings.SourceSpotify}
+	})
+	guest := media.Ref{Name: "Guest", ID: "2"}
+	artist := media.Ref{Name: "Night Sky", ID: "1"}
+	duet := media.Track{ID: "duet", Title: "Duet", Artists: []media.Ref{guest, artist}}
+	solo := media.Track{ID: "other", Title: "Another", Artists: []media.Ref{artist}}
+	remove, err := s.a.PluginSources().Register("night", "Plugin", "test", "Test music", []string{"example.org"}, func(ctx context.Context, q string) ([]media.Track, error) {
+		if q != "Night" {
+			t.Errorf("query %q", q)
+		}
+		return []media.Track{duet}, nil
+	}, func(context.Context, media.Track) (pluginsources.Audio, error) { return pluginsources.Audio{}, nil }, pluginsources.Options{
+		Artist: func(_ context.Context, id string) (media.Artist, error) {
+			if id != "1" {
+				t.Errorf("wrong artist %s", id)
+			}
+			return media.Artist{ID: id, Name: artist.Name, TopTracks: []media.Track{duet}, SongsID: "all"}, nil
+		},
+		Playlist: func(_ context.Context, id string) (media.Playlist, error) {
+			return media.Playlist{ID: id, Title: "All", Tracks: []media.Track{duet, solo}}, nil
+		},
+	})
+	if err != nil {
 		t.Fatal(err)
 	}
-	s.drain()
+	defer remove()
+	tt := tester(t, s)
+	defer tt.Close()
+	show(s, tt, "/wall")
+	click(t, s, tt, locales.RecordWallTools())
+	click(t, s, tt, locales.RecordWallChooseArtist())
+	tt.Advance(time.Second)
+	tt.Type("Night")
 	tt.Frame()
 	tt.Advance(time.Second)
-	if s.router.Path() != "/wall" || s.wall.artist.ID != a.ID || s.wall.source != "artist" {
+	waitText(t, s, tt, artist.Name)
+	if tt.HasText(guest.Name) || !tt.HasText("Test music") || len(s.svc.Collection.Searches()) != 0 {
+		t.Fatal(tt.Texts())
+	}
+	click(t, s, tt, artist.Name)
+	if s.wall.artist.ID != media.PluginSourceID("night", "test", "1") || s.router.Path() != "/wall" {
 		t.Fatal(s.wall)
+	}
+	until(t, s, tt, "artist playlist", func() bool {
+		lists, _, _ := s.wallLibrary(s.wall.source)
+		return len(lists) == 1 && len(lists[0]) == 2 && lists[0][1].Title == solo.Title
+	})
+}
+
+func TestWallArtistNewQueryCancelsPrevious(t *testing.T) {
+	s := newTestShell(t)
+	customize(t, s, func(c *settings.Customize) {
+		c.SourcesOff = []string{settings.SourceYouTubeMusic, settings.SourceYouTube, settings.SourceSpotify}
+	})
+	started, canceled := make(chan struct{}, 1), make(chan struct{}, 1)
+	remove, _ := registerDesktopSource(t, s, "shift", "Shift", func(ctx context.Context, q string) ([]media.Track, error) {
+		if q == "Sky" {
+			started <- struct{}{}
+			<-ctx.Done()
+			canceled <- struct{}{}
+			return nil, ctx.Err()
+		}
+		return []media.Track{{ID: "two", Title: "Other", Artists: []media.Ref{{Name: "Skyline Band"}}}}, nil
+	})
+	defer remove()
+	tt := tester(t, s)
+	defer tt.Close()
+	show(s, tt, "/wall")
+	click(t, s, tt, locales.RecordWallChooseArtist())
+	tt.Advance(time.Second)
+	tt.Type("Sky")
+	tt.Frame()
+	tt.Advance(time.Second)
+	until(t, s, tt, "first query", func() bool { return len(started) > 0 })
+	tt.Type("line")
+	tt.Frame()
+	tt.Advance(time.Second)
+	until(t, s, tt, "new query", func() bool { return len(canceled) > 0 && tt.HasText("Skyline Band") })
+	click(t, s, tt, "Skyline Band")
+	if s.wall.artistSearch.query != "Skyline" {
+		t.Fatal(s.wall)
+	}
+}
+
+func TestWallSearchTracksOnly(t *testing.T) {
+	s := newTestShell(t)
+	remove, src := registerDesktopSource(t, s, "plain", "Plain", func(context.Context, string) ([]media.Track, error) { return nil, nil })
+	defer remove()
+	a := testTrack(media.ID(src, "a"), "Solo", "Sky", "Studio", src)
+	b := testTrack(media.ID(src, "b"), "Other", "Skyline", "Studio", src)
+	response := app.SearchResponse{Additional: map[media.Source]media.SearchResults{src: {Tracks: []media.Track{a, b}}}}
+	s.loads["search:Sky"] = &loaded[app.SearchResponse]{done: true, value: response}
+	tt := tester(t, s)
+	defer tt.Close()
+	show(s, tt, searchPath("Sky"))
+	click(t, s, tt, locales.RecordWallOpenArtist())
+	tt.Advance(time.Second)
+	lists, _, _ := s.wallLibrary(s.wall.source)
+	if s.router.Path() != "/wall" || len(lists) != 1 || len(lists[0]) != 1 || lists[0][0].ID != a.ID {
+		t.Fatalf("wrong artist songs: %+v", lists)
 	}
 }
 

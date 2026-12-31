@@ -321,6 +321,9 @@ func (s *shell) searchPage(q string) {
 				}
 			}
 			pivot := searchPivots[s.searchPivot]
+			if !s.phone.on && (pivot == "all" || pivot == "artists" || pivot == "songs") {
+				s.searchArtistWallButton(q, r)
+			}
 			var target searchPlayTarget
 			if run != nil {
 				target, run.activePlay = run.activePlay, searchPlayTarget{}
