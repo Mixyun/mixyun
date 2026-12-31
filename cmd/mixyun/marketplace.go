@@ -103,7 +103,7 @@ func (s *shell) marketplacePage(tab string) {
 			s.emptyLine(locales.MarketplaceNothingHere())
 			return
 		}
-		ui.Row().Style(style.Wrap(true), style.Gap(10), style.Align(style.Start)).Children(func() {
+		ui.Row().Style(style.Wrap(true), style.Gap(10), style.Align(style.Stretch)).Children(func() {
 			for _, e := range entries {
 				s.marketCard(kind, e, reg.value.BaseURL, reg.value.SourceURL, confirming, pending, pendingSource)
 			}
@@ -258,7 +258,7 @@ func (s *shell) marketCard(kind addons.Kind, e addons.Entry, baseURL, sourceURL 
 				})
 			}
 		})
-		ui.Column().Style(style.Padding(16), style.Gap(6)).Children(func() {
+		ui.Column().Style(style.Grow(1), style.Padding(16), style.Gap(6)).Children(func() {
 			ui.Text(k.words(e.Name)).Style(style.FontSize(k.size(1.5)), style.FontWeight(style.Weight(k.titleWeight())), style.Font(k.display), style.SingleLine(true))
 			ui.Text(locales.MarketplaceByAuthor(versionLabel, e.Author)).Style(style.FontSize(k.captionSize()), style.TextColor(k.muted))
 			if e.Description != "" {
@@ -268,7 +268,7 @@ func (s *shell) marketCard(kind addons.Kind, e addons.Entry, baseURL, sourceURL 
 				ui.Text(k.sentence(locales.MarketplaceAsksForList(strings.Join(e.Permissions, ", ")))).Style(style.FontSize(k.captionSize()), style.TextColor(k.muted))
 			}
 			busy := s.installingAddon == e.ID
-			ui.Row().Style(style.Wrap(true), style.Gap(8), style.Margin(8, 0, 0, 0)).Children(func() {
+			ui.Row().Style(style.Wrap(true), style.Gap(8), style.MarginTop(style.AutoMargin), style.PaddingTop(8)).Children(func() {
 				switch {
 				case builtin:
 					ui.Text(k.sentence(locales.MarketplaceBuiltIn())).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted))
@@ -445,7 +445,7 @@ func (s *shell) pluginAccountActions(p addons.Plugin, market bool) {
 				if res.value.Name != "" {
 					who = locales.AccountSettingsSignedInAs(res.value.Name)
 				}
-				ui.Text(who).Style(style.FontSize(k.captionSize()), style.TextColor(k.muted), style.SingleLine(true), style.MinWidth(0))
+				ui.Text(who).Style(style.Order(-1), style.Width(style.Fill), style.FontSize(k.captionSize()), style.TextColor(k.muted), style.SingleLine(true), style.MinWidth(0))
 			}
 			return
 		}
@@ -486,7 +486,7 @@ func (s *shell) providerAccountActions(p addons.Plugin, market bool) {
 		if yt := s.accounts().YouTube; yt.SignedIn {
 			s.button(key, locales.AccountSettingsSignOut(), false).Disabled(busy).OnClick(s.signOutOfYouTube)
 			if market && yt.Account != nil && yt.Account.Name != "" {
-				ui.Row().Style(style.Width(style.Fill), style.Align(style.Center), style.Gap(6)).Children(func() {
+				ui.Row().Style(style.Order(-1), style.Width(style.Fill), style.Align(style.Center), style.Gap(6)).Children(func() {
 					if photo := yt.Account.Photo; strings.HasPrefix(photo, "https://") {
 						s.cover("youtube-account-photo", []media.Image{{URL: photo}}, 22, true)
 					}

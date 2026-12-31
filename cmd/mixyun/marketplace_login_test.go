@@ -69,6 +69,8 @@ func TestMarketplacePluginLoginButton(t *testing.T) {
 		Plugins: []addons.Entry{{
 			ID: "authplug", Name: "Auth Plug", Version: "1.0.0", Author: "A", Source: "authsrc",
 			Path: "plugins/authplug", Files: []string{"plugin.json", "index.js"}, API: 2,
+		}, {
+			ID: "other", Name: "Other", Version: "1.0.0", API: 2, Description: "Another plugin.",
 		}},
 	}}
 	tt := tester(t, s)
@@ -90,6 +92,15 @@ func TestMarketplacePluginLoginButton(t *testing.T) {
 	waitText(t, s, tt, locales.AccountSettingsSignedInAs("Test listener"))
 	if !signedIn.Load() || tt.HasText(locales.AccountSettingsPluginQRSignIn()) {
 		t.Fatal("the signed-in card still offered sign-in")
+	}
+	install, hasInstall := tt.Find(locales.MarketplaceInstall())
+	removeButton, hasRemove := tt.Find(locales.MarketplaceRemove())
+	if !hasInstall || !hasRemove || install.X <= removeButton.X || install.Y != removeButton.Y {
+		t.Fatalf("expected aligned actions on adjacent cards, got install %v, remove %v", install, removeButton)
+	}
+	account, ok := tt.Find(locales.AccountSettingsSignedInAs("Test listener"))
+	if !ok || account.Y+account.H > removeButton.Y {
+		t.Fatalf("account %v should sit above the actions %v", account, removeButton)
 	}
 	click(t, s, tt, locales.AccountSettingsSignOut())
 	if s.asking == nil || s.asking.title != "Auth Plug" || !signedIn.Load() {
