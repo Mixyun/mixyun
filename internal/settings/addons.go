@@ -11,8 +11,11 @@ import (
 const LegacyRegistryURL = "https://raw.githubusercontent.com/mixyun/mixyun/main/community/registry-2.json"
 
 // MarketplaceBaseURL serves the official index and its plugin files.
-const MarketplaceBaseURL = "https://mixyun-market.shizuku11451.workers.dev/"
+const MarketplaceBaseURL = "https://mixyun.cc/market/"
 const DefaultRegistryURL = MarketplaceBaseURL + "registry.json"
+
+// WorkersRegistryURL was the default before the marketplace moved to mixyun.cc.
+const WorkersRegistryURL = "https://mixyun-market.shizuku11451.workers.dev/registry.json"
 
 // GitHubRegistryBaseURL also serves the frozen community registries.
 const GitHubRegistryBaseURL = "https://raw.githubusercontent.com/mixyun/plugins/main/"
@@ -53,8 +56,7 @@ func defaultAddons() Addons {
 	return a
 }
 
-// clean is a with each plugin once, and d's registry in place of one that
-// isn't on HTTPS, or is the web interface's.
+// clean keeps custom registries and moves former defaults to d's registry.
 func (a Addons) clean(d Addons) Addons {
 	plugins := []string{}
 	for _, id := range a.EnabledPlugins {
@@ -67,7 +69,7 @@ func (a Addons) clean(d Addons) Addons {
 	switch a.RegistryURL {
 	case "":
 		a.RegistryURL = d.RegistryURL
-	case WebRegistryURL, GitHubRegistryURL, PersonalRegistryURL:
+	case WebRegistryURL, GitHubRegistryURL, PersonalRegistryURL, WorkersRegistryURL:
 		a.RegistryURL = d.RegistryURL
 	case LegacyRegistryURL:
 		// The old default follows a new default, while any address the

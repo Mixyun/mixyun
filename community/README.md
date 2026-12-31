@@ -1,6 +1,6 @@
 # Community themes and plugins
 
-MixYun's default marketplace reads the Cloudflare catalog published from [mixyun/plugins](https://github.com/mixyun/plugins)
+MixYun's default marketplace reads the [mixyun.cc catalog](https://mixyun.cc/market/registry.json) published from [mixyun/plugins](https://github.com/mixyun/plugins)
 (`registry.json`, with SHA-256 checksums for every file). Users can also
 point Settings › Marketplace at any custom HTTPS registry or turn remote
 catalog fetching off.

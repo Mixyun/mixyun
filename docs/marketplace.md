@@ -3,7 +3,7 @@
 
 The MixYun marketplace distributes community themes, utility plugins, music-source plugins, and lyrics providers: install them, enable plugins, verify what a plugin asks for, configure custom HTTPS registries, and reload add-ons.
 
-Themes and plugins are add-ons: a theme sets MixYun's colours, typefaces and corners, and a plugin adds music sources, lyrics providers, pages, commands, track actions, and widgets. MixYun's default marketplace reads the Cloudflare registry published from [mixyun/plugins](https://github.com/mixyun/plugins) and verifies every downloaded file against its SHA-256 checksum when the registry supplies checksums.
+Themes and plugins are add-ons: a theme sets MixYun's colours, typefaces and corners, and a plugin adds music sources, lyrics providers, pages, commands, track actions, and widgets. MixYun's default marketplace reads the registry published from [mixyun/plugins](https://github.com/mixyun/plugins) and verifies every downloaded file against its SHA-256 checksum when the registry supplies checksums.
 
 ## Open the marketplace
 
@@ -21,7 +21,9 @@ requested permissions.
 
 ![The marketplace's themes: the Themes and Plugins pivots, "Made by the community, reviewed in the open", and the cards of Neon Nights and Paper Mint, each with its tile colours, its version and author, a line on what it is, and Install](shots/marketplace.webp)
 
-The marketplace reads the configured HTTPS registry (by default `https://mixyun-market.shizuku11451.workers.dev/registry.json`) when you open it, and caches it for ten minutes. Refresh the page (<kbd>F5</kbd>, <kbd>⇧</kbd> <kbd>⌘</kbd> <kbd>R</kbd> on macOS) to fetch it again sooner. You can point the marketplace at any custom HTTPS registry URL, verify a registry before switching, or turn off remote catalog fetching while keeping installed add-ons and built-in sources working.
+The marketplace reads the configured HTTPS registry (by default `https://mixyun.cc/market/registry.json`) when you open it, and caches it for ten minutes. Refresh the page (<kbd>F5</kbd>, <kbd>⇧</kbd> <kbd>⌘</kbd> <kbd>R</kbd> on macOS) to fetch it again sooner. You can point the marketplace at any custom HTTPS registry URL, verify a registry before switching, or turn off remote catalog fetching while keeping installed add-ons and built-in sources working.
+
+The index, icons and plugin files come from the same host. If you used the previous official Workers address, MixYun switches to the new address and can update those plugins in place. Custom registries and the remote marketplace switch keep their settings.
 
 ## Install a theme
 

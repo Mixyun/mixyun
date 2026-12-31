@@ -200,6 +200,18 @@ func TestCleanCopies(t *testing.T) {
 // earlier versions kept as theirs, migrates the old default only when the
 // default changes, and keeps a custom address and the off switch.
 func TestRegistryURL(t *testing.T) {
+	if got := Default().RegistryURL; got != "https://mixyun.cc/market/registry.json" {
+		t.Errorf("new marketplace URL: %q", got)
+	}
+	previous := Addons{RegistryURL: WorkersRegistryURL, RegistryOff: true, EnabledPlugins: []string{"files"}}
+	migrated := (Settings{Addons: previous}).Clean()
+	if migrated.RegistryURL != DefaultRegistryURL || !migrated.RegistryOff || len(migrated.EnabledPlugins) != 1 || migrated.EnabledPlugins[0] != "files" {
+		t.Errorf("migrating Workers registry: %+v", migrated.Addons)
+	}
+	custom := WorkersRegistryURL + "?custom"
+	if got := (Settings{Addons: Addons{RegistryURL: custom}}).Clean().RegistryURL; got != custom {
+		t.Errorf("custom registry became %q", got)
+	}
 	if got := (Settings{Addons: Addons{RegistryURL: PersonalRegistryURL}}).Clean().RegistryURL; got != DefaultRegistryURL {
 		t.Fatalf("pre-transfer registry migrated to %q", got)
 	}
