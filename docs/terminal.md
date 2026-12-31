@@ -1,5 +1,4 @@
 # Terminal client (`mixyun`)
-<!-- docs: group=using order=76 -->
 
 MixYun ships a pure-Go terminal client (`mixyun`) built from `cmd/mixyun-tui` on the same core packages as the desktop app. It requires no GPU, GTK, or WebView, and shares the desktop app's library, settings, system credential store, lyrics sources, and enabled plugins.
 

@@ -4,16 +4,14 @@ name: Rerun
 # the pull request, and the pull request is open: a newer commit has a run
 # of its own. A run that was rerun by hand meanwhile is left to that rerun.
 # The release and the publishing workflows aren't in the list: rerunning
-# them is a decision. Pages and Cloudflare deploy only main's newest
-# commit, which their own "Still main's newest commit" step checks, so a
-# rerun of an older commit's run deploys nothing.
+# them is a decision.
 #
 # It checks out nothing and runs no code of the run it reruns: it only asks
 # GitHub to rerun it.
 
 on:
   workflow_run:
-    workflows: [Linux tools, Site pages, Pages, Cloudflare]
+    workflows: [Linux tools]
     types: [completed]
 
 permissions:

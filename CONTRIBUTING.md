@@ -1,5 +1,4 @@
 # Contributing
-<!-- docs: group=project order=10 -->
 
 Thank you for helping. There are three ways in: themes and plugins for the
 community registry, fixes and features of the app, and reports of what does
@@ -125,7 +124,7 @@ same lines, as below, or waits for the other to merge.
 App-only pull requests (`cmd/mixyun/*.go`, `internal/app/*.go`, and
 catalogs) run the three desktop Go checks, audio, both Linux desktop
 checks and Android (ARM64 plus the emulator debug build). Documentation
-changes also select the website checks. Packaging, CI, unclassified paths,
+changes run the colour file tests. Packaging, CI, unclassified paths,
 merge queues and pushes to main run the full matrix. A newer push cancels
 the previous CI run for that pull request.
 
@@ -139,13 +138,12 @@ the previous CI run for that pull request.
   light and dark layouts at three widths plus recap and stats examples.
   These are rendered fixtures, not device screenshots. Pixel changes are
   for review; missing views and failed assertions are errors.
-- Site pages distributes the complete Playwright suite over three shards
-  using the same built site. Linux desktop checks use the Nix build and
+- Linux desktop checks use the Nix build and
   the very same amd64 archive that Flatpak consumes.
 - The Monday CI health report updates issue #124. For a read-only report
   run `GITHUB_REPOSITORY=owner/repo python3 .github/scripts/health.py`.
 - `bash .github/scripts/merge-reviewed.sh NUMBER` is an opt-in local gate
-  for approved, same-repository docs, translation or stylesheet PRs on a
+  for approved, same-repository docs or translation PRs on a
   protected main branch. It refuses other paths, pending checks and changed
   heads. No unattended merge or branch deletion is enabled by this PR.
 
@@ -158,8 +156,7 @@ a red check means something is wrong:
   [tools/gotest](tools/gotest/main.go), which runs a test that fails
   again, up to 3 more times. One that passes then is reported as flaky:
   a warning on the run, and a line in its summary. Look into it all the
-  same. The website's page checks run again up to twice, and
-  Playwright's report shows those that pass then as flaky.
+  same.
 - **Downloads.** Installs and downloads try again, waiting longer each
   time: Go's modules, Bun's and npm's packages, the browsers, Homebrew,
   Docker images and files fetched with curl for up to 30 or 45 minutes
@@ -173,7 +170,7 @@ a red check means something is wrong:
   the image, installing only the Node extension. Keep the versions in
   `.github/scripts/flatpak-build.sh` in sync with the manifest and image.
 - **Whole runs.** CI itself does not automatically rerun failed jobs.
-  A run of Linux tools, Site pages, Pages or Cloudflare
+  A run of Linux tools
   that fails retries its failed jobs once after a minute (`rerun.yml`).
 
 Check the first error before rerunning a job. An unavailable device does
@@ -236,10 +233,9 @@ APK with a key of its own, which it throws away.
 gh workflow run release.yml --ref <branch> -f tag=v<version> -f dry_run=true
 ```
 
-The [website](site/templates/index.html)'s download buttons open the latest
-release, and the page reads the latest version from GitHub's API. Once the
-release is published, set the two `data-version` spans to it, for when the
-API does not answer.
+The [website](https://mixyun.cc/#download) reads the latest release from
+GitHub. If package names change, update the matching rules in
+[downloads.js](https://github.com/Mixyun/website/blob/main/downloads.js).
 
 The release has four APKs for Android phones and tablets, one of every
 chip and one of each chip, signed with MixYun's upload key (see
@@ -389,50 +385,17 @@ MixYun whose Settings › About says "AUR package", and on an Android
 phone that the APK installs, and later that the next release's installs
 over it. Then take "(coming soon)" out of the README's AUR row. Then take "not notarized yet" and "not signed yet"
 out of the README's first launch, docs/troubleshooting.md and the
-website, its FAQ in site/data/faq.toml too. The
+website's installation guide. The
 release notes and the cask's caveats leave them out by themselves.
 
 ## The website
 
-The [website](site/templates/index.html) and the docs' pages are built with
-[Zola](https://www.getzola.org) from `site/` and `docs/` (see
-[site/zola.toml](site/zola.toml)), and go out to two places whenever what
-they're built from changes on main:
-
-- [pages.yml](.github/workflows/pages.yml) publishes them to GitHub Pages,
-  at https://mixyun.github.io/mixyun/.
-- [cloudflare.yml](.github/workflows/cloudflare.yml) builds them again with
-  `--base-url https://mixyun.functionx.dev` and deploys them to that
-  domain as the Worker of [site/wrangler.jsonc](site/wrangler.jsonc), which
-  serves only the built files. It needs two secrets in the repository: a
-  Cloudflare API token as `CLOUDFLARE_API_TOKEN`, made from the "Edit
-  Cloudflare Workers" template with the functionx.dev zone in it, and the
-  account's ID as `CLOUDFLARE_ACCOUNT_ID`. Pull requests that change the
-  site check the Worker without deploying it, and keep the built site as
-  their `site-cloudflare` artifact.
-
-After Zola, [tools/sitefinish](tools/sitefinish) finishes the site:
-
-- **The landing page in each language** of the README's translations, at
-  `/hi/`, `/zh-cn/`, `/id/`, `/ur/` (right to left), `/pt-br/`, `/bn/`,
-  `/ru/`, `/am/` and `/ha/`. It replaces each piece of the English page with its
-  translation from `site/i18n/<language>.json`, keyed by its English.
-  [site/i18n/strings.json](site/i18n/strings.json) lists every piece, with
-  where it is. The working copy of the player and the made-up queue keep
-  their English (`translate="no"`). The docs
-  stay in English.
-- **The alternates search engines read**: each landing page's `hreflang`
-  links, canonical address and Open Graph locale, the language menus, and
-  the sitemap.
-- **`llms.txt` and `llms-full.txt`**, for AI agents: what MixYun is, and
-  every page of the docs.
-
-After changing the landing page's words, build the site, run
-`go run ./tools/sitefinish -extract` to update strings.json, and translate
-what changed in each language's file (`go test ./tools/sitefinish` checks
-that each translation keeps its piece's tags and placeholders). A piece
-without a translation shows in English, and the build says how many each
-language lacks.
+The [homepage](https://mixyun.cc/) and [Chinese guides](https://mixyun.cc/docs/)
+are maintained in [Mixyun/website](https://github.com/Mixyun/website).
+Keep the English [technical documentation](docs/) here. When changing a
+workflow, setting or SDK interface, link the related website PR so reviewers
+can check both against the same client commit. Plugin packages and their
+publication instructions live in [Mixyun/plugins](https://github.com/Mixyun/plugins).
 
 ## The Flatpak
 

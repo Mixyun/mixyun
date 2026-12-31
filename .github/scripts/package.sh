@@ -86,7 +86,7 @@ for dir in "${linux[@]}"; do
 		echo "release: 1"
 		echo "maintainer: MixYun contributors"
 		echo "description: Spotify and YouTube Music in one customizable player"
-		echo "homepage: https://github.com/mixyun/mixyun"
+		echo "homepage: https://mixyun.cc/"
 		echo "license: MIT"
 		echo "depends: ['gtk4 >= 4.14', 'webkitgtk6.0', '(pulseaudio-libs or alsa-lib)']"
 		echo "recommends: [libsecret]"

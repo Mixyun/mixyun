@@ -33,8 +33,7 @@ func colorSources() []struct {
 	}
 }
 
-// colorFileHelp is where docs/themes.md tells how to set up a colour file.
-const colorFileHelp = "https://mixyun.github.io/mixyun/docs/themes/#colours-from-a-file"
+const colorFileHelp = "https://mixyun.cc/docs/index.html#/appearance/从文件获取颜色"
 
 func init() { addSettings(colorTypeRows, 10, (*shell).colorFileSettings) }
 

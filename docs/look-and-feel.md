@@ -1,5 +1,4 @@
 # Look and feel
-<!-- docs: group=using order=50 -->
 
 MixYun's look is a layout and a theme: four layouts, fifteen built-in
 themes, light and dark, and colours from the artwork or from pywal and matugen.

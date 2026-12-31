@@ -1,5 +1,4 @@
 # Remote control
-<!-- docs: group=using order=75 -->
 
 With MixYun on two computers of the same network, as a desktop and a
 laptop, one can show what the other plays and control it: play, pause,

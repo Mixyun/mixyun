@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Tells ci.yml's jobs what a pull request changes, as the step outputs of
-# its "What changed" job, so that one that changes only the website, the
+# its "What changed" job, so that one that changes only the
 # docs or the changelog's fragments runs the checks of those, and one that
 # changes only files nothing reads, as CONTRIBUTORS.md, runs none:
 #
@@ -8,7 +8,6 @@
 #             `packages` alone, and the changelog's check. none: nothing.
 #   packages  the Go packages whose tests read what changed, for `some`.
 #   audio     run output-device and media-control integration tests.
-#   site      true: the website builds (the Website job).
 #
 # Pushes to main and merge queues test everything, and so does a pull
 # request this can't read the files of, or that changes any unclassified file.
@@ -31,7 +30,6 @@ all() {
 	out go full
 	out audio true
 	out packages ""
-	out site true
 	out distribution true
 	exit 0
 }
@@ -47,15 +45,11 @@ files="$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR/files" \
 # GitHub lists 3000 files of a pull request at most.
 [ "$(wc -l <<<"$files")" -lt 3000 ] || all "the pull request changes 3000 files or more"
 
-site=false docs=false changelog=false app=false audio=false
+docs=false changelog=false app=false audio=false
 while IFS= read -r f; do
 	case "$f" in
-	# tools/sitefinish's tests read site/i18n.
-	site/* | tools/sitefinish/*) site=true ;;
-	# tools/sitedocs makes the docs' pages of these; internal/colorfile's
-	# tests read docs/themes.md.
-	docs/* | tools/sitedocs/* | README*.md | CONTRIBUTING.md | CODE_OF_CONDUCT.md | SECURITY.md)
-		site=true
+	# internal/colorfile's tests read docs/themes.md.
+	docs/* | README*.md | CONTRIBUTING.md | CODE_OF_CONDUCT.md | SECURITY.md)
 		docs=true
 		;;
 	changelog.d/*) changelog=true ;;
@@ -69,7 +63,6 @@ while IFS= read -r f; do
 done <<<"$files"
 
 packages=""
-$site && packages+=" ./tools/sitefinish ./tools/sitedocs"
 $docs && packages+=" ./internal/colorfile"
 $changelog && packages+=" ./tools/changelog"
 packages="${packages# }"
@@ -86,5 +79,4 @@ out packages "$packages"
 # Only the allowlisted application, locale and documentation paths reach
 # here. Changes to audio, media controls, dependencies or CI take all().
 out audio "$audio"
-out site "$site"
 out distribution false

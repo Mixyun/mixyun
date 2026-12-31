@@ -1,0 +1,29 @@
+name: 权利反馈 / Rights concern
+description: 反馈版权、商标或平台接入问题。Report a copyright, trademark or platform access concern.
+title: "[Rights] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **此表单将创建公开 Issue。** 请仅提供可公开核查的信息。请勿上传证件、合同、私人联系方式、账号凭据或受保护的作品副本。
+
+        **This form creates a public issue.** Share only public references. Omit identity documents, contracts, personal contact details, credentials and copies of protected works.
+  - type: textarea
+    id: location
+    attributes:
+      label: 涉及的内容或功能 / Content or feature
+      description: 请提供公开链接、仓库文件路径或插件名称与版本。Give a public URL, repository path or plugin name and version.
+    validations:
+      required: true
+  - type: textarea
+    id: concern
+    attributes:
+      label: 权利说明 / Rights involved
+      description: 请说明相关权利或条款，可附公开依据。Describe the rights or terms at issue and link to any public references.
+    validations:
+      required: true
+  - type: textarea
+    id: request
+    attributes:
+      label: 希望如何处理 / Requested action
+      description: 例如更正署名、移除材料或暂停分发。For example, correct a credit, remove material or suspend distribution.

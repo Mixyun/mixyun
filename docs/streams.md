@@ -1,5 +1,4 @@
 # Where the audio streams come from
-<!-- docs: group=inside order=30 -->
 
 MixYun finds the audio streams of YouTube Music tracks itself, through YouTube's player API, and with yt-dlp for the rest. Here are the formats and rules.
 

@@ -1,5 +1,4 @@
 # Spotify
-<!-- docs: group=start order=30 -->
 
 MixYun reads your Spotify library and searches Spotify through the Spotify
 Web API, and plays Spotify tracks itself, on Spotify Connect, or from their

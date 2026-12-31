@@ -1,5 +1,4 @@
 # On the desktop
-<!-- docs: group=using order=60 -->
 
 MixYun on your desktop: the mini player, floating lyrics, taskbar & menu bar lyrics, the MacBook notch player, the tray,
 media keys and media controls, global shortcuts, notifications and Discord.

@@ -1,5 +1,4 @@
 # Podcasts
-<!-- docs: group=using order=40 -->
 
 MixYun finds and plays podcasts from YouTube Music and Spotify, follows shows, and starts each episode where you left it, here or on another device.
 

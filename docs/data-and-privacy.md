@@ -1,5 +1,4 @@
 # Your data and privacy
-<!-- docs: group=inside order=50 -->
 
 MixYun has no account, server, analytics or telemetry of its own. This page tells where it keeps your data and what each feature sends where.
 

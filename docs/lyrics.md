@@ -1,5 +1,4 @@
 # Lyrics
-<!-- docs: group=using order=30 -->
 
 MixYun shows synced and word-by-word lyrics across every built-in and plugin music source, lets you pick sources and timing per track, translates with Unison or OpenAI-compatible LLMs, romanizes 20+ scripts offline, and displays lyrics in full-screen, floating, notch, menu bar, and taskbar views.
 

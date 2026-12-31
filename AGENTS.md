@@ -4,6 +4,11 @@ Use `origin` (`Mixyun/mixyun`) for host changes, issues and PRs.
 The marketplace lives in `Mixyun/plugins`. Skip routine fetches, reviews
 and ports from any legacy `upstream` remote.
 
+The website and Chinese guides at https://mixyun.cc/ live in `Mixyun/website`.
+Keep the English technical docs here. For changes to settings, the SDK or
+user workflows, check the corresponding Chinese guides against current source
+and link related website changes in the PR.
+
 ## Music sources and plugins
 
 The host embeds themes (`builtin/embed.go`). Install music sources through

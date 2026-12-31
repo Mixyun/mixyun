@@ -1,5 +1,4 @@
 # Themes
-<!-- docs: group=make order=10 -->
 
 A theme sets the colors, the typefaces and the corners of MixYun, which
 draws everything with them. A theme is a folder:

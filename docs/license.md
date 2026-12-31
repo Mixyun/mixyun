@@ -1,5 +1,4 @@
 # License
-<!-- docs: group=project order=30 -->
 
 MixYun is free and open source, under the MIT license or the GNU GPL version 3, whichever you choose. Here is what that means, and what else it includes.
 
@@ -85,7 +84,7 @@ Settings › About › Licenses shows each of them in the app.
 - **yt-dlp and the JavaScript runtimes** are programs of their own, which
   MixYun runs, under their own licences. MixYun downloads yt-dlp from
   its releases when you install it.
-- **The music on this website** is by Kevin MacLeod
+- **Music in earlier website demos** is by Kevin MacLeod
   ([incompetech.com](https://incompetech.com)), under
   [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), and is not
   part of the app. [Credits](credits.md) names each song.

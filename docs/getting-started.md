@@ -1,9 +1,8 @@
 # Getting started
-<!-- docs: group=start order=10 -->
 
 MixYun is a free native music player for macOS, Windows, Linux, and Android, plus a pure-Go terminal client (`mixyun`). This page installs it and shows you around.
 
-MixYun brings YouTube Music, Spotify, Navidrome, Jellyfin, WebDAV NAS, local music files, and installable music-source plugins into one window: one progressive search queries every enabled source at once and groups matching recordings across platforms, one queue plays tracks from any source, and built-in multi-source Roam finds what to play next. YouTube Music plays as soon as you open it, with no account. MixYun has no account, server, analytics or telemetry of its own, and it is open source, under the MIT license or the GPL 3.0.
+MixYun searches enabled sources together, groups matching recordings and plays them in one queue. Open [Marketplace → Plugins](marketplace.md#install-and-enable-a-plugin) to choose sources, including local music, Navidrome, Jellyfin and WebDAV. To start with a folder on your computer, install the local music plugin (`files`), then open Settings → Storage → Music on this computer and add the folder. No MixYun account is required. Check [service terms and permissions](../README.en.md#copyright-and-disclaimer) before connecting an online service.
 
 ## Install
 
@@ -16,7 +15,7 @@ Download the file for your system from the
 - **Android 8 and later**, phones and tablets: `mixyun-<version>-android.apk`, for every chip. Or the smaller APK of your device's chip: `-arm64-v8a.apk` for nearly every phone and tablet since 2017, `-armeabi-v7a.apk` for older and low-cost ones, `-x86_64.apk` for Chromebooks. Open it on the device, and let your browser install apps when Android asks.
 - **Terminal client (`mixyun`)**, on Linux, macOS and Windows (x64 or Arm64): `mixyun-<version>-<os>-<arch>.tar.gz` (`.zip` on Windows). Runs as an interactive TUI, a headless daemon, or a scriptable CLI — see [Terminal client](terminal.md).
 
-`<arch>` is `amd64` for x64 and `arm64` for Arm. Desktop archives currently keep the `mixyun-` filename prefix; the installed application is MixYun. Each release lists `SHA256SUMS` to check the downloads with, and update files you don't need manually. The [README](../README.en.md#install) has the full table of downloads.
+`<arch>` is `amd64` for x64 and `arm64` for Arm. Older packages may start with `mixmusic-` on desktop or `mixyun-tui-` for the terminal instead of `mixyun-`. Use the release's `SHA256SUMS` to check downloads. You don't need the update files for a first install. See the [download table](../README.en.md#install).
 
 The installers, the portable zip and the Linux archive update themselves: MixYun looks for a new version at start and every few hours, and asks before it installs one, unless you let it install updates by itself. The `.deb`, the `.rpm`, the AppImage and the Flatpak can't replace their own files, so MixYun tells you when a new version is out and downloads its file for you. The Android APK tells you when a new version is out too, and offers its APK: the button opens its address on the release in your browser, and it installs over your copy once downloaded. [Settings › About](settings.md#about) shows your version and the newest one.
 
@@ -113,12 +112,11 @@ On macOS, ⌘ takes the place of Ctrl in every one of them. The [media keys](des
 
 ## What works without an account
 
-With no account at all, MixYun:
+Depending on which plugins you've enabled and what each source permits, MixYun can:
 
-- searches YouTube Music (and local files) and plays them, with Home shelves, Roam, artists, albums, playlists, [podcasts](podcasts.md) and [radios](playing-music.md#autoplay-and-radios);
-- keeps your liked songs, dislikes, mixes, history and stats on your computer, in [your library](library.md);
-- shows [lyrics](lyrics.md), [downloads tracks](library.md#downloads) to play without the network, and keeps the tracks you played in its [offline cache](library.md#the-offline-cache);
-- shows what plays on your [Discord profile](desktop.md#discord), from the Discord app on your computer, with nothing to set up (Settings › Desktop turns it off).
+- search local files and public catalogs, play music and [podcasts](podcasts.md), and use Roam;
+- keep your liked songs, dislikes, mixes, history and stats on your computer in [your library](library.md);
+- show [lyrics](lyrics.md) and use an [offline cache](library.md#the-offline-cache) for eligible tracks.
 
 Every account is optional, and you add them in Settings › Accounts: [Accounts](accounts.md) tells each step.
 

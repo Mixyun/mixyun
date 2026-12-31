@@ -1,5 +1,4 @@
 # Overlays for streams
-<!-- docs: group=using order=65 -->
 
 MixYun can tell a streaming program what plays, so that an overlay shows
 the cover, the title and a progress bar without reading a window's title.

@@ -39,7 +39,7 @@ func TestLiteralsNameTheSection(t *testing.T) {
 		}
 		if d.IsDir() {
 			switch d.Name() {
-			case ".git", "node_modules", "site", "testdata", "dist":
+			case ".git", "node_modules", "testdata", "dist":
 				return filepath.SkipDir
 			}
 			return nil

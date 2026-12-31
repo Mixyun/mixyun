@@ -1,5 +1,4 @@
 # Settings
-<!-- docs: group=using order=90 -->
 
 MixYun's settings page by page, finding a setting by typing, settings.json,
 the command palette, refreshing a page and the keyboard shortcuts.

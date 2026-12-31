@@ -1,5 +1,4 @@
 # The audio engine
-<!-- docs: group=inside order=20 -->
 
 MixYun plays YouTube Music through an audio engine of its own, written in Go. This page covers its decoders, loudness, equalizer, crossfade, speed and 5.1.
 

@@ -1,5 +1,4 @@
 # Home
-<!-- docs: group=using order=15 -->
 
 Home is where MixYun opens: your own tiles first, then shelves of what you played and made, followed by shelves from YouTube Music, Spotify, and enabled music-source plugins. You choose which shelves it shows, in which order, and add shelves of your own.
 

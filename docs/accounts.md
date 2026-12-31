@@ -1,5 +1,4 @@
 # Accounts
-<!-- docs: group=start order=20 -->
 
 Sign in to YouTube Music, Spotify, Navidrome, Jellyfin, WebDAV NAS, plugin music sources, Last.fm and ListenBrainz in MixYun, all optional:
 the sign-in window, your own browser, a browser's session, brand channels, self-hosted libraries, plugin QR sign-in, scrobbling and signing out.

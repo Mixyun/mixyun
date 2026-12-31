@@ -31,11 +31,10 @@ profile of it. Nothing plays unless the player is muted,
 or `MIXYUN_SILENT=1` has the audio engine play into no device, which
 keeps the visualizer and the lyrics moving without a sound.
 `MIXYUN_CAPTURE_COMMUNITY=<dir>` has the marketplace read the community
-registry from a copy of `community/`, for add-ons not on GitHub yet. The
-site's screenshots are made this way, from a throwaway profile, at
-1536x900 (`MIXYUN_CAPTURE_SIZE=1552x909`: the size includes the
-window's invisible borders). `go test ./cmd/mixyun -run Render` with
-`MIXYUN_RENDER=<dir>` draws the pages and themes without a window.
+registry from a copy of `community/`, for add-ons not on GitHub yet.
+`go test ./cmd/mixyun -run Render` with `MIXYUN_RENDER=<dir>` draws the
+pages and themes without a window. The website keeps its own
+[screenshot tools](https://github.com/Mixyun/website/tree/main/tools).
 
 On Linux, [linux-app.py](../../.github/scripts/linux-app.py) starts a build
 in capture mode, then again as a desktop does, and checks it from outside:

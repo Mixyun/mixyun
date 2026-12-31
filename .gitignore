@@ -8,11 +8,6 @@ node_modules/
 /result
 /result-*
 /.mygo/
-/site/public/
-# The star count a deploy writes for the build (pages.yml, cloudflare.yml).
-/site/data/stars.json
-# The docs' pages, which go run ./tools/sitedocs makes from docs/*.md.
-/site/content/docs/*/
 # The Flatpak's inputs, and what flatpak-builder and its action leave.
 /packaging/flatpak/dist/
 /packaging/flatpak/flatpak-github-action-modified-*
@@ -50,8 +45,6 @@ DESIGN.md
 # which the registry branch publishes and main does not keep.
 /community/plugins/*/*.js
 
-# What wrangler keeps beside site/wrangler.jsonc.
-.wrangler/
 # The binaries `go build ./cmd/...` writes at the root.
 /mixyun
 /mixyun
