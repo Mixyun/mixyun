@@ -221,6 +221,56 @@ func TestWallArtistNewQueryCancelsPrevious(t *testing.T) {
 	}
 }
 
+func TestWallArtistTranslatedName(t *testing.T) {
+	s := newTestShell(t)
+	customize(t, s, func(c *settings.Customize) {
+		c.SourcesOff = []string{settings.SourceYouTubeMusic, settings.SourceYouTube, settings.SourceSpotify}
+	})
+	artist := media.Ref{ID: "123", Name: "ヨルシカ"}
+	first := media.Track{ID: "a", Title: "First", Artists: []media.Ref{artist, {ID: "guest", Name: "Guest"}}}
+	second := media.Track{ID: "b", Title: "Second", Artists: []media.Ref{artist}}
+	remove, err := s.a.PluginSources().Register("music", "Plugin", "songs", "Music", []string{"example.org"}, func(_ context.Context, q string) ([]media.Track, error) {
+		if q != "夜鹿" {
+			t.Errorf("unexpected query %q", q)
+		}
+		return []media.Track{first, second}, nil
+	}, func(context.Context, media.Track) (pluginsources.Audio, error) { return pluginsources.Audio{}, nil }, pluginsources.Options{
+		Artist: func(_ context.Context, id string) (media.Artist, error) {
+			return media.Artist{ID: id, Name: artist.Name, TopTracks: []media.Track{first, second}}, nil
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer remove()
+	removeUploads, _ := registerDesktopSource(t, s, "uploads", "Uploads", func(context.Context, string) ([]media.Track, error) {
+		var tracks []media.Track
+		for i := range 5 {
+			tracks = append(tracks, media.Track{ID: count(i + 1), Title: "Video", Artists: []media.Ref{{Name: "Uploader"}}})
+		}
+		return tracks, nil
+	})
+	defer removeUploads()
+	removeFailed, _ := registerDesktopSource(t, s, "failed", "Failed", func(context.Context, string) ([]media.Track, error) { return nil, context.DeadlineExceeded })
+	defer removeFailed()
+	tt := tester(t, s)
+	defer tt.Close()
+	show(s, tt, "/wall")
+	click(t, s, tt, locales.RecordWallChooseArtist())
+	tt.Advance(time.Second)
+	tt.Type("夜鹿")
+	tt.Frame()
+	tt.Advance(time.Second)
+	until(t, s, tt, "all sources", func() bool { return s.searchRun != nil && s.searchRun.result.done })
+	if tt.HasText("Uploader") || tt.HasText("Guest") || !tt.HasText(artist.Name) {
+		t.Fatal(tt.Texts())
+	}
+	click(t, s, tt, artist.Name)
+	if s.router.Path() != "/wall" || s.wall.artist.ID != media.PluginSourceID("music", "songs", artist.ID) || s.wall.artistSearch.query != "夜鹿" {
+		t.Fatal(s.wall)
+	}
+}
+
 func TestWallArtistMultipleSources(t *testing.T) {
 	s := newTestShell(t)
 	yt := media.Artist{ID: "yt:sky", Source: media.SourceYouTube, Name: "Sky", TopTracks: testTracks[:1]}
@@ -228,6 +278,10 @@ func TestWallArtistMultipleSources(t *testing.T) {
 	s.loads["search:Sky"] = &loaded[app.SearchResponse]{done: true, value: app.SearchResponse{
 		YouTube: media.SearchResults{Artists: []media.Artist{yt}}, Spotify: media.SearchResults{Artists: []media.Artist{sp}}, SpotifySignedIn: true,
 	}}
+	// Keep background source loads from rebuilding the search menu mid-click.
+	s.loads["nas-index"] = &loaded[*app.NASLibrary]{done: true}
+	s.loads["accounts"] = &loaded[app.AccountsStatus]{done: true}
+	s.loads["search-podcasts:Sky"] = &loaded[app.PodcastSearch]{done: true}
 	s.loads["artist:"+yt.ID] = &loaded[media.Artist]{done: true, value: yt}
 	tt := tester(t, s)
 	defer tt.Close()

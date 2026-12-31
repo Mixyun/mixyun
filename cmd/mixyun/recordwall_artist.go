@@ -203,7 +203,8 @@ func (s *shell) wallSearchSongs(loading func(string, string, bool, error) bool) 
 // pages as the credits on a track, including an artist's full song list.
 func (s *shell) wallSearchArtists(q string, r media.SearchResults) []wallArtistChoice {
 	var choices []wallArtistChoice
-	words := strings.Fields(fold(q))
+	exact := fold(q)
+	words := strings.Fields(exact)
 	type identity struct {
 		source   media.Source
 		id, name string
@@ -212,9 +213,6 @@ func (s *shell) wallSearchArtists(q string, r media.SearchResults) []wallArtistC
 	add := func(src media.Source, ref media.Ref, art []media.Image, track *media.Track) {
 		name := strings.TrimSpace(ref.Name)
 		if name == "" || !s.searchSourceEnabled(src) {
-			return
-		}
-		if track != nil && !allIn(words, fold(name)) {
 			return
 		}
 		if _, _, plugin := media.ParsePluginSource(src); plugin {
@@ -232,12 +230,20 @@ func (s *shell) wallSearchArtists(q string, r media.SearchResults) []wallArtistC
 		}
 		i, ok := seen[key]
 		if !ok {
+			folded := fold(name)
+			// A source without artist IDs may return uploader names.
+			if ref.ID == "" && !allIn(words, folded) {
+				return
+			}
 			i = len(choices)
 			seen[key] = i
-			choices = append(choices, wallArtistChoice{name: name, folded: fold(name), id: ref.ID, source: src, art: art})
+			choices = append(choices, wallArtistChoice{name: name, folded: folded, id: ref.ID, source: src, art: art})
 		}
 		if track != nil {
-			choices[i].tracks = append(choices[i].tracks, *track)
+			tracks := choices[i].tracks
+			if len(tracks) == 0 || tracks[len(tracks)-1].ID != track.ID || track.ID == "" {
+				choices[i].tracks = append(tracks, *track)
+			}
 		}
 	}
 	for _, a := range r.Artists {
@@ -245,18 +251,33 @@ func (s *shell) wallSearchArtists(q string, r media.SearchResults) []wallArtistC
 			add(a.Source, media.Ref{ID: a.ID, Name: a.Name}, a.Artwork, nil)
 		}
 	}
+	listed := len(choices)
+	// A provider can resolve a translated name or nickname and return only
+	// songs credited under the artist's original name. Count distinct songs
+	// within each source so other providers and repeated hits cannot skew it.
+	totals := make(map[media.Source]int)
+	seenSongs := make(map[string]bool)
 	for i, t := range r.Tracks {
-		if t.IsEpisode() || s.hides(t) {
+		if t.IsEpisode() || s.hides(t) || t.ID != "" && seenSongs[t.ID] {
 			continue
 		}
+		seenSongs[t.ID] = true
+		totals[t.Source]++
 		for _, ref := range t.Artists {
 			add(t.Source, ref, t.Artwork, &r.Tracks[i])
 		}
 	}
-	exact := fold(q)
+	// Keep explicit artist results and name matches. For an indirect match
+	// require a catalog ID credited on a majority of at least two songs.
+	inferred := slices.DeleteFunc(choices[listed:], func(a wallArtistChoice) bool {
+		return !allIn(words, a.folded) && (len(a.tracks) < 2 || len(a.tracks)*2 <= totals[a.source])
+	})
+	choices = choices[:listed+len(inferred)]
 	rank := func(a wallArtistChoice) int {
 		n := 0
-		if a.folded != exact {
+		if !allIn(words, a.folded) {
+			n += 4
+		} else if a.folded != exact {
 			n += 2
 		}
 		if a.id == "" {
