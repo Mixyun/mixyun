@@ -90,8 +90,16 @@ func TestNowPlayingPointerControls(t *testing.T) {
 			}
 		}
 	}
+	// The folded icons float directly over the stationary lyrics backdrop.
+	before := tt.Image()
 	tt.MoveTo(ui.Point{X: 900, Y: 410})
 	check(true)
+	after := tt.Image()
+	for _, x := range []int{8, foldedRailWidth - 1} {
+		if at(before, x, 160) != at(after, x, 160) {
+			t.Errorf("showing the folded rail painted over the backdrop at x=%d", x)
+		}
+	}
 	tt.Advance(2 * time.Second)
 	tt.MoveTo(ui.Point{X: 900, Y: 420})
 	tt.Frame()

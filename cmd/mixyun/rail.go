@@ -153,12 +153,19 @@ func (s *shell) railContent(edges playbackEdges) {
 		railAttrs = append(railAttrs, style.Overflow(style.Clip))
 	}
 	if edges.active {
+		if !collapsed {
+			// Expanded playlist labels overlap the sleeve.
+			railAttrs = append(railAttrs, style.Background(withAlpha(k.bg, 0.96)))
+		}
 		railAttrs = append(railAttrs, style.Position(style.Absolute), style.Top(0), style.Left(0), style.Bottom(0), style.ZIndex(2))
 	}
 	rail := ui.Column().Style(railAttrs...)
 	edges.slide(rail, s.railWidth(), 0, s.searchFocused)
 	rail.Children(func() {
-		s.railGlass(edges.active, wall)
+		// The player's icons float directly over the lyrics backdrop.
+		if path != "/now-playing" {
+			s.railGlass(wall)
+		}
 		ui.Column().Style(style.Grow(1), style.MinHeight(0), style.Gap(gap)).Children(func() {
 			brandHeight := s.brand(collapsed, s.railWidth()-2*pad)
 			least := brandHeight + 3*gap + controlsHeight + navLeast
@@ -212,7 +219,7 @@ func (s *shell) railContent(edges playbackEdges) {
 // railGlass sits behind the controls so the folded search can still extend
 // past the rail. On ordinary pages the ground can be a solid colour, so
 // reuse the player thumbnail as the light behind the glass.
-func (s *shell) railGlass(overlay, wall bool) {
+func (s *shell) railGlass(wall bool) {
 	c := ui.Current()
 	k := &s.lk
 	ui.Dynamic(func() {
@@ -227,7 +234,7 @@ func (s *shell) railGlass(overlay, wall bool) {
 		if wall {
 			// Let the outlines of the moving sleeves show through the rail.
 			radius, opacity = 20, 0.66
-		} else if !overlay && !s.onBackdrop() {
+		} else {
 			var cover *ui.Bitmap
 			if track, ok := s.currentTrack(); ok {
 				size := k.playerArtSize()

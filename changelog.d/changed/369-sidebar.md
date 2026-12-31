@@ -1,1 +1,1 @@
-- Frost the desktop sidebar over the scrolling record wall, using the current cover or theme on other pages (#369).
+- Frost the desktop sidebar over the moving record wall and keep the collapsed icons transparent on Now Playing (#369).
