@@ -23,7 +23,7 @@ func (s *shell) showArtistWall(artist media.Ref, search wallArtistSearch) {
 	s.wall.artistSearch = search
 	s.wall.source = "artist"
 	s.wall.artist = artist
-	s.wall.camera.reset()
+	s.resetWall()
 	if s.router.Path() == "/wall" {
 		s.refreshPageView()
 		return

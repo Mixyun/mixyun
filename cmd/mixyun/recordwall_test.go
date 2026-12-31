@@ -345,6 +345,73 @@ func TestWallArtistPage(t *testing.T) {
 	}
 }
 
+func TestWallShelfReleases(t *testing.T) {
+	s := newTestShell(t)
+	a := media.Artist{
+		ID: "yt:lights", Name: "Lights", Source: media.SourceYouTube,
+		Albums:  []media.Album{{ID: "al:1", Title: "An album"}},
+		Singles: []media.Album{{ID: "al:2", Title: "A single"}},
+	}
+	s.loads["artist:"+a.ID] = &loaded[media.Artist]{done: true, value: a}
+	s.wall.source = "artist"
+	s.wall.artist = media.Ref{ID: a.ID, Name: a.Name}
+	tt := tester(t, s)
+	defer tt.Close()
+	show(s, tt, "/wall")
+	check := func(album, single bool) {
+		t.Helper()
+		_, hasAlbum := tt.Find(a.Albums[0].Title)
+		_, hasSingle := tt.Find(a.Singles[0].Title)
+		if hasAlbum != album || hasSingle != single {
+			t.Fatalf("release filter %q: album=%v single=%v", s.wall.release, hasAlbum, hasSingle)
+		}
+	}
+	check(true, true)
+	click(t, s, tt, locales.CollectionPivotAlbums())
+	check(true, false)
+	click(t, s, tt, locales.CollectionPivotSingles())
+	check(false, true)
+	click(t, s, tt, locales.RecordWallTools())
+	click(t, s, tt, locales.RecordWallMosaic())
+	if !s.wall.mosaic {
+		t.Fatal("mosaic was not selected")
+	}
+	click(t, s, tt, locales.RecordWallTools())
+	click(t, s, tt, locales.RecordWallShelves())
+	check(false, true)
+}
+
+func TestWallShelfActions(t *testing.T) {
+	s := newTestShell(t)
+	s.wall.source = "liked"
+	track := testTracks[0]
+	if _, err := s.svc.Collection.LikeTracks([]media.Track{track}); err != nil {
+		t.Fatal(err)
+	}
+	tt := tester(t, s)
+	defer tt.Close()
+	show(s, tt, "/wall")
+	box, ok := tt.Find(track.Album.Name)
+	if !ok {
+		t.Fatal("missing sleeve")
+	}
+	tt.MoveTo(box.Center())
+	tt.Advance(time.Second)
+	click(t, s, tt, locales.LibraryAddToQueue())
+	s.settle(t, func(st player.State) bool { return len(st.Queue) == 1 && st.Queue[0].Track.ID == track.ID })
+	for clicks := 1; clicks <= 2; clicks++ {
+		tt.PressButton(box.Center(), 0, clicks)
+		tt.ReleaseButton(box.Center(), 0)
+	}
+	tt.Advance(time.Second)
+	s.settle(t, func(st player.State) bool {
+		return st.Playing && len(st.Queue) == 1 && st.Queue[0].Track.ID == track.ID
+	})
+	if s.router.Path() != "/wall" {
+		t.Fatal("double click also opened the album")
+	}
+}
+
 func TestWallVerticalRepeat(t *testing.T) {
 	for _, n := range []int{1, 2, 6, 17, 64, 100, 512, 10000} {
 		stride := wallStride(n)
@@ -422,6 +489,7 @@ func TestWallCamera(t *testing.T) {
 // The glass must sample the moving wall even without a playing track.
 func TestWallBehindRail(t *testing.T) {
 	s := newTestShell(t)
+	s.wall.mosaic = true
 	if _, err := s.svc.Collection.LikeTracks(testTracks); err != nil {
 		t.Fatal(err)
 	}
@@ -458,6 +526,7 @@ func TestWallBehindRail(t *testing.T) {
 
 func TestWallGestures(t *testing.T) {
 	s := newTestShell(t)
+	s.wall.mosaic = true
 	if _, err := s.svc.Collection.LikeTracks(testTracks); err != nil {
 		t.Fatal(err)
 	}
@@ -512,9 +581,7 @@ func TestWallLocalAlbum(t *testing.T) {
 	tt := tester(t, s)
 	defer tt.Close()
 	show(s, tt, "/wall")
-	p := ui.Point{X: 340, Y: 170}
-	tt.PressButton(p, 0, 1)
-	tt.ReleaseButton(p, 0)
+	click(t, s, tt, "Local album")
 	tt.Advance(time.Second)
 	s.drain()
 	tt.Frame()
@@ -524,6 +591,7 @@ func TestWallLocalAlbum(t *testing.T) {
 
 func TestWallQueueDuplicates(t *testing.T) {
 	s := newTestShell(t)
+	s.wall.mosaic = true
 	s.wall.source = "queue"
 	s.p.PlayTracks([]media.Track{testTracks[0], testTracks[0]}, 0)
 	s.settle(t, func(st player.State) bool { return st.Playing })

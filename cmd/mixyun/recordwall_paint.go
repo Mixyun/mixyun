@@ -31,7 +31,7 @@ func (s *shell) paintWall(p *ui.Painter, bounds ui.Rect, g *wallGridView, v wall
 			if box.X+box.W*1.36 > bounds.X+bounds.W {
 				side = -1
 			}
-			wallVinyl(p, box, bmp, side*lift)
+			wallVinyl(p, box, bmp, side*lift, 0)
 			p.Shadow(box, 0, 0, 5, 18, 2, style.RGBA(0, 0, 0, 0.53))
 		}
 		active := ok && r.current(current)
@@ -64,9 +64,9 @@ func (s *shell) paintWall(p *ui.Painter, bounds ui.Rect, g *wallGridView, v wall
 	}
 }
 
-func wallVinyl(p *ui.Painter, box ui.Rect, bmp *ui.Bitmap, lift float32) {
+func wallVinyl(p *ui.Painter, box ui.Rect, bmp *ui.Bitmap, dx, dy float32) {
 	d := box.W * 0.94
-	x, y := box.X+box.W*(0.5+0.41*lift), box.Y+box.H/2
+	x, y := box.X+box.W*(0.5+0.41*dx), box.Y+box.H*(0.5+0.41*dy)
 	circle := func(d float32) ui.Rect { return ui.Rect{X: x - d/2, Y: y - d/2, W: d, H: d} }
 	dark, glint := style.RGB(10, 10, 13), style.RGB(84, 84, 92)
 	p.Shadow(circle(d), d/2, 2, 4, 12, 1, style.RGBA(0, 0, 0, 0.55))

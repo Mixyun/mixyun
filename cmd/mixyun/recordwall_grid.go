@@ -412,7 +412,7 @@ func (g *wallGridView) bind(s *shell) {
 			} else {
 				cancelClick = c.After(300*time.Millisecond, func() {
 					cancelClick = nil
-					g.open(s, r)
+					r.open(s, g.selected)
 				})
 			}
 		}
@@ -455,15 +455,15 @@ func (g *wallGridView) bind(s *shell) {
 		if e.Key != ui.KeyEnter || !g.over {
 			return false
 		}
-		g.open(s, g.records[g.at(g.hover)])
+		g.records[g.at(g.hover)].open(s, g.selected)
 		return true
 	})
 }
 
-func (g *wallGridView) locate(s *shell) int {
+func (s *shell) locateWallRecord(records []wallRecord) int {
 	it, ok := s.p.State().Current()
 	if !ok {
 		return -1
 	}
-	return slices.IndexFunc(g.records, func(r wallRecord) bool { return r.current(it) })
+	return slices.IndexFunc(records, func(r wallRecord) bool { return r.current(it) })
 }

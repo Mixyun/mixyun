@@ -21,6 +21,8 @@ import (
 // account's tracks or the decoded artwork.
 type wallView struct {
 	source, order string
+	mosaic        bool
+	release       string
 	artist        media.Ref
 	artistSearch  wallArtistSearch
 	seed          uint64
@@ -33,6 +35,7 @@ type wallRecord struct {
 	tracks        []media.Track
 	uid           string
 	playlist      *media.Playlist
+	release       *media.Album
 }
 
 // An album ID takes precedence even on compilations. Without one, keep
@@ -79,6 +82,9 @@ func wallAlbums(lists [][]media.Track) []wallRecord {
 }
 
 func (r wallRecord) current(it player.Item) bool {
+	if r.release != nil {
+		return it.Track.Album != nil && it.Track.Album.ID == r.release.ID
+	}
 	if r.uid != "" {
 		return r.uid == it.UID
 	}
@@ -91,6 +97,8 @@ func (r wallRecord) playable() bool {
 
 func (r wallRecord) play(s *shell) {
 	switch {
+	case r.release != nil:
+		s.playAlbum(r.release.ID)
 	case r.uid != "":
 		if it, ok := s.p.State().Current(); ok && it.UID == r.uid {
 			s.p.Toggle()
@@ -108,6 +116,8 @@ func (r wallRecord) play(s *shell) {
 
 func (r wallRecord) menu(s *shell, m *ui.Menu) {
 	switch {
+	case r.release != nil:
+		s.albumTileMenu(m, *r.release)
 	case r.playlist != nil:
 		s.playlistMenu(*r.playlist, nil)(m)
 	case len(r.tracks) > 1:
@@ -301,6 +311,11 @@ func (s *shell) sortWallColors(records []wallRecord, publish func([]wallRecord))
 
 func (s *shell) wallCanvas(records []wallRecord, notices []wallNotice) {
 	w := &s.wall
+	var artist media.Artist
+	if w.source == "artist" && w.artist.ID != "" && (!w.mosaic || len(records) == 0) {
+		artist = s.wallArtistInfo()
+		records = w.artistRecords(artist, records)
+	}
 	canvas := ui.Box().Key("record-wall").Style(style.Grow(1), style.MinWidth(0), style.MinHeight(0), style.Background(s.lk.bg))
 	canvas.Children(func() {
 		if len(records) == 0 {
@@ -311,12 +326,19 @@ func (s *shell) wallCanvas(records []wallRecord, notices []wallNotice) {
 		if w.order == "shuffle" && w.source != "queue" {
 			rand.New(rand.NewPCG(w.seed, 1)).Shuffle(len(records), func(i, j int) { records[i], records[j] = records[j], records[i] })
 		}
+		show := func(items []wallRecord) {
+			if w.mosaic {
+				s.wallGrid(items, notices)
+			} else {
+				s.wallShelves(items, notices, artist)
+			}
+		}
 		if w.order == "color" && w.source != "queue" {
 			sorted := ui.NewSignalFunc(records, nil)
 			s.sortWallColors(records, func(rs []wallRecord) { sorted.Set(rs) })
-			ui.Dynamic(func() { s.wallGrid(sorted.Get(), notices) })
+			ui.Dynamic(func() { show(sorted.Get()) })
 		} else {
-			s.wallGrid(records, notices)
+			show(records)
 		}
 	})
 }

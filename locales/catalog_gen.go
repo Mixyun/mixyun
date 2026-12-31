@@ -22658,6 +22658,18 @@ func (msgs Messages) RecordWallLocate() string {
 	return Catalog.Format(msgs.locale, "recordWallLocate", nil)
 }
 
+// RecordWallMosaic says "Infinite mosaic"
+// in the language the app shows.
+func RecordWallMosaic() string {
+	return Catalog.Say("recordWallMosaic", nil)
+}
+
+// RecordWallMosaic says "Infinite mosaic"
+// in the language of msgs.
+func (msgs Messages) RecordWallMosaic() string {
+	return Catalog.Format(msgs.locale, "recordWallMosaic", nil)
+}
+
 // RecordWallNoArtist says "No matching artists."
 // in the language the app shows.
 func RecordWallNoArtist() string {
@@ -22704,6 +22716,18 @@ func RecordWallSearchArtist() string {
 // in the language of msgs.
 func (msgs Messages) RecordWallSearchArtist() string {
 	return Catalog.Format(msgs.locale, "recordWallSearchArtist", nil)
+}
+
+// RecordWallShelves says "Record shelves"
+// in the language the app shows.
+func RecordWallShelves() string {
+	return Catalog.Say("recordWallShelves", nil)
+}
+
+// RecordWallShelves says "Record shelves"
+// in the language of msgs.
+func (msgs Messages) RecordWallShelves() string {
+	return Catalog.Format(msgs.locale, "recordWallShelves", nil)
 }
 
 // RecordWallShuffle says "Shuffle covers"

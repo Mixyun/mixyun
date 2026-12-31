@@ -1,4 +1,3 @@
-- Explore the desktop Record wall. Drag in any direction, zoom around
-  the pointer and hover over a cover to reveal the record and play button.
-  Search for an artist or choose one from your library right on the wall.
-  You can also open an artist’s song wall from search results or their page.
+- Browse the desktop Record wall on shelves or switch to the infinite
+  mosaic. Hover to lift a sleeve, play a record or add songs to the queue.
+  Search for artists on the wall or open their wall from search and artist pages.

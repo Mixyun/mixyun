@@ -262,21 +262,25 @@ func (s *shell) albumTile(key string, a media.Album) {
 		parts = append(parts, n)
 	}
 	s.artTile(key, a.Artwork, a.Title, strings.Join(parts, " · "), a.Source, false, nil, true, func(m *ui.Menu) {
-		m.Item(locales.TilesOpen()).OnClick(func() {
-			s.openAlbum(a.ID)
-		})
-		m.Item(locales.PlayerPlay()).OnClick(func() {
-			s.playAlbum(a.ID)
-		})
-		if a.Source != media.SourceLocal && a.Source != media.SourceFile {
-			m.Item(locales.TilesDownload()).OnClick(func() {
-				s.downloadAlbum(a.ID)
-			})
-		}
-		s.editAlbumItem(m, a)
-		s.copyLinkItem(m, a.URL)
-		s.shareItem(m, albumShare(a))
+		s.albumTileMenu(m, a)
 	}, func() { s.openAlbum(a.ID) }, func() { s.playAlbum(a.ID) })
+}
+
+func (s *shell) albumTileMenu(m *ui.Menu, a media.Album) {
+	m.Item(locales.TilesOpen()).OnClick(func() {
+		s.openAlbum(a.ID)
+	})
+	m.Item(locales.PlayerPlay()).OnClick(func() {
+		s.playAlbum(a.ID)
+	})
+	if a.Source != media.SourceLocal && a.Source != media.SourceFile {
+		m.Item(locales.TilesDownload()).OnClick(func() {
+			s.downloadAlbum(a.ID)
+		})
+	}
+	s.editAlbumItem(m, a)
+	s.copyLinkItem(m, a.URL)
+	s.shareItem(m, albumShare(a))
 }
 
 func (s *shell) playlistTile(key string, p media.Playlist) {

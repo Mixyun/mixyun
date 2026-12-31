@@ -54,7 +54,6 @@ func (s *shell) emptyWall(notices []wallNotice) {
 }
 
 func (s *shell) wallTools(g *wallGridView, notices []wallNotice) {
-	w := &s.wall
 	bar := ui.Current().TitleBar()
 	b := s.iconButton("wall-tools", "tune", locales.RecordWallTools(), false, 20).Style(
 		style.Position(style.Absolute), style.Right(16), style.Top(func() float32 { return bar.Get().Height + 16 }), style.Width(42), style.Height(42), style.Radius(21),
@@ -66,48 +65,8 @@ func (s *shell) wallTools(g *wallGridView, notices []wallNotice) {
 		if g != nil {
 			g.glide.Stop()
 		}
-		for _, source := range []struct{ id, label string }{
-			{"", locales.SearchScopeAll()}, {"liked", locales.LibraryLiked()}, {"history", locales.LibraryHistory()},
-			{"computer", locales.SourcesFiles()}, {"mixes", locales.RailYourMixes()}, {"queue", locales.PlayerQueue()},
-		} {
-			if source.id == "computer" && !s.sourceOn(media.SourceFile) {
-				continue
-			}
-			m.Item(source.label).Radio(w.source == source.id).OnClick(func() {
-				w.source = source.id
-				w.artist = media.Ref{}
-				w.artistSearch = wallArtistSearch{}
-				w.camera.reset()
-				s.refreshPageView()
-			})
-		}
-		artist := locales.RecordWallChooseArtist()
-		if w.source == "artist" {
-			artist = locales.RecordWallArtist(w.artist.Name)
-		}
-		m.Item(artist).Radio(w.source == "artist").OnClick(s.chooseWallArtist)
-		if len(notices) > 0 && g != nil {
-			m.Separator()
-			for _, n := range notices {
-				item := m.Item(n.label).Disabled(n.action == nil)
-				if n.action != nil {
-					item.OnClick(n.action)
-				}
-			}
-		}
-		m.Separator()
+		s.wallMenu(m, notices, g != nil)
 		if g != nil {
-			if w.source != "queue" {
-				m.Submenu(locales.TrackToolsSortBy(), func(sub *ui.Menu) {
-					for _, order := range []struct{ id, label string }{{"", locales.RecordWallOrder()}, {"color", locales.RecordWallColor()}, {"shuffle", locales.RecordWallShuffle()}} {
-						sub.Item(order.label).Radio(order.id == w.order).OnClick(func() {
-							w.order = order.id
-							w.seed = rand.Uint64()
-							s.refreshPageView()
-						})
-					}
-				})
-			}
 			v := g.camera
 			zoom := func(step float32) {
 				g.glide.Stop()
@@ -118,20 +77,83 @@ func (s *shell) wallTools(g *wallGridView, notices []wallNotice) {
 			}
 			m.Item(locales.MenuZoomIn()).Disabled(v.step >= wallMaxStep).OnClick(func() { zoom(v.step * 1.2) })
 			m.Item(locales.MenuZoomOut()).Disabled(v.step <= wallMinStep).OnClick(func() { zoom(v.step / 1.2) })
-			m.Item(locales.RecordWallLocate()).Disabled(g.locate(s) < 0).OnClick(func() {
-				if i := g.locate(s); i >= 0 {
+			m.Item(locales.RecordWallLocate()).Disabled(s.locateWallRecord(g.records) < 0).OnClick(func() {
+				if i := s.locateWallRecord(g.records); i >= 0 {
 					g.center(wallCell{i % g.stride, i / g.stride})
 				}
 			})
 		}
-		if s.win != nil {
-			m.Item(locales.RecordWallFullscreen()).OnClick(s.win.ToggleFullScreen)
-		}
-		m.Item(locales.TopbarBack()).Disabled(!s.router.CanGoBack()).OnClick(func() { s.router.Back() })
+		s.wallWindowMenu(m)
 	}, ui.PopoverMenuButtonOptions{Placement: ui.Placement{Side: ui.SideBottom, Align: style.End, Offset: 6}})
 }
 
-func (g *wallGridView) open(s *shell, r wallRecord) {
+func (s *shell) resetWall() {
+	s.wall.camera.reset()
+	s.wall.release = ""
+	delete(s.shelfScroll, "wall-shelves")
+}
+
+func (s *shell) wallMenu(m *ui.Menu, notices []wallNotice, hasItems bool) {
+	w := &s.wall
+	m.Item(locales.RecordWallShelves()).Radio(!w.mosaic).OnClick(func() { w.mosaic = false; s.refreshPageView() })
+	m.Item(locales.RecordWallMosaic()).Radio(w.mosaic).OnClick(func() { w.mosaic = true; s.refreshPageView() })
+	m.Separator()
+	for _, source := range []struct{ id, label string }{
+		{"", locales.SearchScopeAll()}, {"liked", locales.LibraryLiked()}, {"history", locales.LibraryHistory()},
+		{"computer", locales.SourcesFiles()}, {"mixes", locales.RailYourMixes()}, {"queue", locales.PlayerQueue()},
+	} {
+		if source.id == "computer" && !s.sourceOn(media.SourceFile) {
+			continue
+		}
+		m.Item(source.label).Radio(w.source == source.id).OnClick(func() {
+			w.source = source.id
+			w.artist = media.Ref{}
+			w.artistSearch = wallArtistSearch{}
+			s.resetWall()
+			s.refreshPageView()
+		})
+	}
+	artist := locales.RecordWallChooseArtist()
+	if w.source == "artist" {
+		artist = locales.RecordWallArtist(w.artist.Name)
+	}
+	m.Item(artist).Radio(w.source == "artist").OnClick(s.chooseWallArtist)
+	if len(notices) > 0 && hasItems {
+		m.Separator()
+		for _, n := range notices {
+			item := m.Item(n.label).Disabled(n.action == nil)
+			if n.action != nil {
+				item.OnClick(n.action)
+			}
+		}
+	}
+	m.Separator()
+	if hasItems && w.source != "queue" {
+		m.Submenu(locales.TrackToolsSortBy(), func(sub *ui.Menu) {
+			for _, order := range []struct{ id, label string }{{"", locales.RecordWallOrder()}, {"color", locales.RecordWallColor()}, {"shuffle", locales.RecordWallShuffle()}} {
+				sub.Item(order.label).Radio(order.id == w.order).OnClick(func() {
+					s.visitScroll("wall-shelves").ScrollTo(0, 0)
+					w.order = order.id
+					w.seed = rand.Uint64()
+					s.refreshPageView()
+				})
+			}
+		})
+	}
+}
+
+func (s *shell) wallWindowMenu(m *ui.Menu) {
+	if s.win != nil {
+		m.Item(locales.RecordWallFullscreen()).OnClick(s.win.ToggleFullScreen)
+	}
+	m.Item(locales.TopbarBack()).Disabled(!s.router.CanGoBack()).OnClick(func() { s.router.Back() })
+}
+
+func (r wallRecord) open(s *shell, selected *ui.Signal[*wallRecord]) {
+	if r.release != nil {
+		s.openAlbum(r.release.ID)
+		return
+	}
 	if p := r.playlist; p != nil {
 		s.navigate(playlistPath(p.ID))
 		return
@@ -148,7 +170,7 @@ func (g *wallGridView) open(s *shell, r wallRecord) {
 		s.showTrackInfo(r.tracks[0])
 		return
 	}
-	g.selected.Set(&r)
+	selected.Set(&r)
 }
 
 // Local files and some providers only supply an album name. In that case
