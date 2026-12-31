@@ -26,6 +26,8 @@ func (s *shell) emptyWall(notices []wallNotice) {
 		}
 		hint := locales.RecordWallEmpty()
 		switch s.wall.source {
+		case "artist":
+			hint = locales.CollectionNoArtistSongs()
 		case "history":
 			hint = locales.LibraryHistoryHint()
 		case "mixes":
@@ -39,6 +41,8 @@ func (s *shell) emptyWall(notices []wallNotice) {
 		}
 		ui.Text(hint).Style(style.FontSize(k.bodySize()), style.MaxWidth(420), style.TextAlign(style.Center))
 		switch s.wall.source {
+		case "artist":
+			s.button("wall-choose-artist", locales.RecordWallChooseArtist(), true).OnClick(s.chooseWallArtist)
 		case "computer":
 			s.button("add-folder", locales.ComputerSettingsAddFolder(), true).OnClick(s.addMusicFolder)
 		case "mixes":
@@ -71,10 +75,16 @@ func (s *shell) wallTools(g *wallGridView, notices []wallNotice) {
 			}
 			m.Item(source.label).Radio(w.source == source.id).OnClick(func() {
 				w.source = source.id
+				w.artist = media.Ref{}
 				w.camera.reset()
 				s.refreshPageView()
 			})
 		}
+		artist := locales.RecordWallChooseArtist()
+		if w.source == "artist" {
+			artist = locales.RecordWallArtist(w.artist.Name)
+		}
+		m.Item(artist).Radio(w.source == "artist").OnClick(s.chooseWallArtist)
 		if len(notices) > 0 && g != nil {
 			m.Separator()
 			for _, n := range notices {

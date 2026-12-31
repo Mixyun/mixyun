@@ -5458,11 +5458,16 @@
       }
     }
   },
+  "recordWallArtist": "Artist · {name}",
+  "recordWallChooseArtist": "Choose an artist",
   "recordWallColor": "By cover color",
   "recordWallEmpty": "Like a song, play music or add a local folder to start your record wall.",
+  "recordWallFindArtist": "Find an artist in your music",
   "recordWallFullscreen": "Full screen",
   "recordWallLocate": "Locate current track",
+  "recordWallOpenArtist": "Open artist wall",
   "recordWallOrder": "Collection order",
+  "recordWallSearchArtist": "Search music sources",
   "recordWallShuffle": "Shuffle covers",
   "recordWallTools": "Record wall options",
   "refreshFailed": "Couldn't refresh: {error}",

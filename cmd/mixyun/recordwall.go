@@ -21,6 +21,7 @@ import (
 // account's tracks or the decoded artwork.
 type wallView struct {
 	source, order string
+	artist        media.Ref
 	seed          uint64
 	camera        wallCamera
 }
@@ -132,6 +133,15 @@ func (s *shell) wallLibrary(source string) (lists [][]media.Track, mixes []media
 		}
 		return err != nil || !done
 	}
+	if source == "artist" {
+		if s.wall.artist.ID == "" {
+			// A name selected from the library includes all of its sources.
+			source = ""
+		} else {
+			tracks := s.wallArtistSongs(s.wall.artist.ID, loading)
+			return [][]media.Track{tracks}, nil, notices
+		}
+	}
 	if source == "" || source == "liked" || source == "mixes" {
 		liked, playlists := s.librarySources(s.pluginLibraryEntries())
 		entries := liked
@@ -200,7 +210,11 @@ func (s *shell) recordWall() {
 		s.wallCanvas(records, notices)
 		return
 	}
-	if source != "" && source != "queue" {
+	if source == "artist" && w.artist.ID != "" {
+		s.wallCanvas(wallSongs(lists, ""), notices)
+		return
+	}
+	if source != "" && source != "queue" && source != "artist" {
 		s.wallCanvas(wallAlbums(lists), notices)
 		return
 	}
@@ -220,7 +234,12 @@ func (s *shell) recordWall() {
 		for i, it := range q {
 			tracks[i] = it.Track
 		}
-		s.wallCanvas(wallAlbums(append(lists, tracks)), notices)
+		all := append(lists, tracks)
+		if source == "artist" {
+			s.wallCanvas(wallSongs(all, w.artist.Name), notices)
+			return
+		}
+		s.wallCanvas(wallAlbums(all), notices)
 	})
 }
 

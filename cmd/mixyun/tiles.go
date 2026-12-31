@@ -342,6 +342,11 @@ func (s *shell) artistTile(key string, a media.Artist) {
 		m.Item(locales.PlayerShuffle()).OnClick(func() {
 			playArtistID(s, a.ID, true)
 		})
+		if !s.phone.on && a.ID != "" {
+			m.Item(locales.RecordWallOpenArtist()).OnClick(func() {
+				s.openArtistWall(media.Ref{ID: a.ID, Name: a.Name})
+			})
+		}
 		s.followItem(m, a)
 		s.copyLinkItem(m, a.URL)
 	}, func() { s.navigate(artistPath(a.ID)) }, func() { playArtistID(s, a.ID, true) })

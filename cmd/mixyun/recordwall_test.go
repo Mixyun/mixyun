@@ -8,6 +8,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
+	"github.com/mixyun/mixyun/internal/app"
 	"github.com/mixyun/mixyun/internal/media"
 	"github.com/mixyun/mixyun/internal/player"
 	"github.com/mixyun/mixyun/internal/pluginsources"
@@ -33,6 +34,108 @@ func TestWallAlbums(t *testing.T) {
 	got = wallAlbums([][]media.Track{{first, other, next}})
 	if len(got) != 2 || len(got[0].tracks) != 2 || len(got[0].art) != 1 {
 		t.Fatalf("grouping by album and artist: %+v", got)
+	}
+}
+
+func TestWallArtistSongs(t *testing.T) {
+	duet := testTrack("yt:duet", "Together", "Guest", "Studio", media.SourceYouTube)
+	duet.Artists = append(duet.Artists, media.Ref{Name: "Star"})
+	solo := testTrack("yt:solo", "Solo", "Star", "Studio", media.SourceYouTube)
+	other := testTrack("yt:other", "Other", "Starship", "Studio", media.SourceYouTube)
+	got := wallSongs([][]media.Track{{duet, solo, other}, {solo}}, "star")
+	if len(got) != 2 || got[0].title != duet.Title || got[1].title != solo.Title || len(got[0].tracks) != 1 {
+		t.Fatalf("artist wall lost a collaboration, grouped songs or included a namesake: %+v", got)
+	}
+}
+
+func TestWallChooseArtist(t *testing.T) {
+	s := newTestShell(t)
+	if _, err := s.svc.Collection.LikeTracks(testTracks); err != nil {
+		t.Fatal(err)
+	}
+	tt := tester(t, s)
+	defer tt.Close()
+	show(s, tt, "/wall")
+	click(t, s, tt, locales.RecordWallTools())
+	click(t, s, tt, locales.RecordWallChooseArtist())
+	tt.Advance(time.Second)
+	tt.Type("sigur ros")
+	tt.Frame()
+	if tt.HasText("M83") {
+		t.Fatal("unrelated artist still visible")
+	}
+	click(t, s, tt, "Sigur Rós")
+	if s.wall.source != "artist" || s.wall.artist.Name != "Sigur Rós" || s.wallPicker.open.Peek() {
+		t.Fatal(s.wall)
+	}
+	click(t, s, tt, locales.RecordWallTools())
+	click(t, s, tt, locales.SearchScopeAll())
+	if s.wall.source != "" || s.wall.artist.Name != "" {
+		t.Fatal(s.wall)
+	}
+}
+
+func TestWallArtistSearch(t *testing.T) {
+	s := newTestShell(t)
+	a := media.Artist{ID: "yt:UCharbour", Source: media.SourceYouTube, Name: "Harbour Lights", TopTracks: testTracks[:2]}
+	s.loads["search:harbour"] = &loaded[app.SearchResponse]{done: true, value: app.SearchResponse{
+		YouTube: media.SearchResults{Artists: []media.Artist{a}},
+	}}
+	s.loads["artist:"+a.ID] = &loaded[media.Artist]{done: true, value: a}
+	tt := tester(t, s)
+	defer tt.Close()
+	show(s, tt, "/wall")
+	click(t, s, tt, locales.RecordWallTools())
+	click(t, s, tt, locales.RecordWallChooseArtist())
+	tt.Advance(time.Second)
+	tt.Type("harbour")
+	tt.Frame()
+	click(t, s, tt, locales.RecordWallSearchArtist())
+	tt.Advance(time.Second)
+	if s.router.Location() != searchPath("harbour") || searchPivots[s.searchPivot] != "artists" {
+		t.Fatalf("search location %s, pivot %d", s.router.Location(), s.searchPivot)
+	}
+	if err := tt.RightClick(a.Name); err != nil {
+		t.Fatalf("%v: %q", err, tt.Texts())
+	}
+	if err := tt.ChooseMenuItem(locales.RecordWallOpenArtist()); err != nil {
+		t.Fatal(err)
+	}
+	s.drain()
+	tt.Frame()
+	tt.Advance(time.Second)
+	if s.router.Path() != "/wall" || s.wall.artist.ID != a.ID || s.wall.source != "artist" {
+		t.Fatal(s.wall)
+	}
+}
+
+func TestWallArtistPage(t *testing.T) {
+	s := newTestShell(t)
+	a := media.Artist{ID: "yt:UCall", Source: media.SourceYouTube, Name: "Lights", TopTracks: testTracks[:1], SongsID: "yt:all"}
+	s.loads["artist:"+a.ID] = &loaded[media.Artist]{done: true, value: a}
+	tracks := append([]media.Track(nil), testTracks[:3]...)
+	tracks[1].Explicit = true
+	s.set.HideExplicit = true
+	s.loads["playlist:"+a.SongsID] = &loaded[media.Playlist]{done: true, value: media.Playlist{ID: a.SongsID, Tracks: tracks}}
+	tt := tester(t, s)
+	defer tt.Close()
+	show(s, tt, artistPath(a.ID))
+	click(t, s, tt, locales.RecordWallOpenArtist())
+	tt.Advance(time.Second)
+	if s.router.Path() != "/wall" || s.wall.artist.ID != a.ID || s.wall.source != "artist" {
+		t.Fatal(s.wall)
+	}
+	lists, _, notices := s.wallLibrary(s.wall.source)
+	if len(notices) > 0 || len(lists) != 1 || len(lists[0]) != 2 || lists[0][1].ID != tracks[2].ID {
+		t.Fatalf("wrong songs: %v %v", lists, notices)
+	}
+	if len(s.p.State().Queue) != 0 {
+		t.Fatal("opening artist wall started playback")
+	}
+	s.router.Back()
+	tt.Advance(time.Second)
+	if s.router.Path() != artistPath(a.ID) {
+		t.Fatal(s.router.Path())
 	}
 }
 

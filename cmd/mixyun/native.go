@@ -407,6 +407,7 @@ type shell struct {
 	nasScanToken                  *int
 	nasResults                    nasSearchResults
 	wall                          wallView
+	wallPicker                    wallArtistPicker
 	libraryLikes                  libraryLikes
 	likedRequests                 map[string]*likedRequest
 	likedAction                   *likedAction

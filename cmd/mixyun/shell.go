@@ -361,6 +361,7 @@ func (s *shell) dialogs() {
 	s.lyricsChoiceDialog()
 	s.tagDialog()
 	s.moveDialog()
+	s.wallArtistDialog()
 	s.copiesDialog()
 	s.promptDialog()
 	s.failureDialog()
