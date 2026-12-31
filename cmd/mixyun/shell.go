@@ -453,9 +453,10 @@ func (s *shell) page(r *ui.Route) {
 	case r.Match("/settings"):
 		r.Title(locales.SettingsTitle())
 		s.settingsPage("", r.Query("q"))
-	case r.Match(phoneThemesPath):
-		r.Title(locales.AppearanceThemes())
-		s.themesPage()
+	case r.Match("/settings/appearance/themes"):
+		s.router.Replace("/marketplace/themes")
+		r.Title(locales.MarketplaceTitle())
+		s.marketplacePage("themes")
 	case r.Match("/settings/sources"), r.Match("/marketplace/sources"):
 		s.router.Replace("/marketplace/plugins")
 		r.Title(locales.MarketplaceTitle())

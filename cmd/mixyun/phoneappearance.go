@@ -11,8 +11,6 @@ import (
 	"github.com/mixyun/mixyun/locales"
 )
 
-const phoneThemesPath = "/settings/appearance/themes"
-
 const (
 	timeWheelItemH float32 = 36
 	timeWheelRows          = 5
@@ -117,16 +115,11 @@ func (s *shell) phoneAppearance() {
 			s.darkModeTime("dark-mode-start", locales.AppearanceDarkModeStart(), &s.set.DarkModeStart)
 			s.darkModeTime("dark-mode-end", locales.AppearanceDarkModeEnd(), &s.set.DarkModeEnd)
 		}
-		title := locales.AppearanceThemes()
-		keywords := []string{locales.AppearanceInLightMode(), locales.AppearanceInDarkMode()}
-		if s.find.on() {
-			for _, t := range s.inv.Themes {
-				keywords = append(keywords, t.Name, themeBy(t), t.Scheme)
-			}
+		title := locales.AppearanceThemeMarketplace()
+		if s.findable(title, "", s.themeKeywords()...) {
+			s.show(func() { s.listRow("appearance-themes", title, icon("palette"), "/marketplace/themes") })
 		}
-		if s.findable(title, "", keywords...) {
-			s.show(func() { s.listRow("appearance-themes", title, icon("palette"), phoneThemesPath) })
-		}
+		s.automaticThemeRows(ui.NewSignal(s.set.FollowSystem))
 	})
 }
 
@@ -315,24 +308,4 @@ func (s *shell) timeWheelColumn(key string, total, current int, axis *timeWheelA
 		ui.Box().Style(style.Height(2*timeWheelItemH), style.NoShrink(true))
 	})
 	return current
-}
-
-func (s *shell) themesPage() {
-	k := &s.lk
-	s.pageScroll(func() {
-		s.pageHeader(locales.AppearanceThemes(), nil, nil)
-		if s.set.FollowSystem || s.set.ScheduleDarkMode {
-			s.group(locales.AppearanceDisplayMode(), func() {
-				s.automaticThemeSettings()
-			})
-		} else if !s.wornColors().Empty() {
-			s.hint(locales.AppearanceColourFileSetsColours())
-		}
-		ui.Row().Style(style.Padding(0, 12, 0, 12), style.Gap(16), style.Align(style.Center), style.Margin(0, 0, 8)).Children(func() {
-			ui.Text(k.words(locales.AppearanceThemeTitle())).Style(style.FontSize(k.smallSize()), style.FontWeight(600), style.TextColor(k.muted), style.Grow(1), style.MinWidth(0))
-			ui.Row().Style(style.Gap(16), style.NoShrink(true)).Children(func() { s.themeLinks() })
-		})
-		s.themeCards()
-		s.themeOptionSettings()
-	})
 }

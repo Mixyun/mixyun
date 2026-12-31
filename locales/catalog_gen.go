@@ -2348,6 +2348,18 @@ func (msgs Messages) AppearanceColourFileSetsColours() string {
 	return Catalog.Format(msgs.locale, "appearanceColourFileSetsColours", nil)
 }
 
+// AppearanceCurrentTheme says "Current theme"
+// in the language the app shows.
+func AppearanceCurrentTheme() string {
+	return Catalog.Say("appearanceCurrentTheme", nil)
+}
+
+// AppearanceCurrentTheme says "Current theme"
+// in the language of msgs.
+func (msgs Messages) AppearanceCurrentTheme() string {
+	return Catalog.Format(msgs.locale, "appearanceCurrentTheme", nil)
+}
+
 // AppearanceDarkModeEnd says "Dark mode ends"
 // in the language the app shows.
 func AppearanceDarkModeEnd() string {
@@ -2456,13 +2468,13 @@ func (msgs Messages) AppearanceFollowComputer() string {
 	return Catalog.Format(msgs.locale, "appearanceFollowComputer", nil)
 }
 
-// AppearanceFollowComputerDescription says "Show one theme while the computer is in light mode and another in dark mode. The theme you pick below is the one for …"
+// AppearanceFollowComputerDescription says "Show one theme while the computer is in light mode and another in dark mode. Choosing a theme in the marketplace chan…"
 // in the language the app shows.
 func AppearanceFollowComputerDescription() string {
 	return Catalog.Say("appearanceFollowComputerDescription", nil)
 }
 
-// AppearanceFollowComputerDescription says "Show one theme while the computer is in light mode and another in dark mode. The theme you pick below is the one for …"
+// AppearanceFollowComputerDescription says "Show one theme while the computer is in light mode and another in dark mode. Choosing a theme in the marketplace chan…"
 // in the language of msgs.
 func (msgs Messages) AppearanceFollowComputerDescription() string {
 	return Catalog.Format(msgs.locale, "appearanceFollowComputerDescription", nil)
@@ -2514,18 +2526,6 @@ func AppearanceFrostedGlassTitle() string {
 // in the language of msgs.
 func (msgs Messages) AppearanceFrostedGlassTitle() string {
 	return Catalog.Format(msgs.locale, "appearanceFrostedGlassTitle", nil)
-}
-
-// AppearanceGetMoreThemes says "get more themes"
-// in the language the app shows.
-func AppearanceGetMoreThemes() string {
-	return Catalog.Say("appearanceGetMoreThemes", nil)
-}
-
-// AppearanceGetMoreThemes says "get more themes"
-// in the language of msgs.
-func (msgs Messages) AppearanceGetMoreThemes() string {
-	return Catalog.Format(msgs.locale, "appearanceGetMoreThemes", nil)
 }
 
 // AppearanceHapticsAbout says "Play subtle vibration feedback when tapping tabs, playback controls, likes and wheels."
@@ -2816,6 +2816,18 @@ func (msgs Messages) AppearanceThemeInLightMode() string {
 	return Catalog.Format(msgs.locale, "appearanceThemeInLightMode", nil)
 }
 
+// AppearanceThemeMarketplace says "theme marketplace"
+// in the language the app shows.
+func AppearanceThemeMarketplace() string {
+	return Catalog.Say("appearanceThemeMarketplace", nil)
+}
+
+// AppearanceThemeMarketplace says "theme marketplace"
+// in the language of msgs.
+func (msgs Messages) AppearanceThemeMarketplace() string {
+	return Catalog.Format(msgs.locale, "appearanceThemeMarketplace", nil)
+}
+
 // AppearanceThemeOptions says "{name} options"
 // in the language the app shows.
 func AppearanceThemeOptions(name string) string {
@@ -2838,18 +2850,6 @@ func AppearanceThemeTitle() string {
 // in the language of msgs.
 func (msgs Messages) AppearanceThemeTitle() string {
 	return Catalog.Format(msgs.locale, "appearanceThemeTitle", nil)
-}
-
-// AppearanceThemes says "Themes"
-// in the language the app shows.
-func AppearanceThemes() string {
-	return Catalog.Say("appearanceThemes", nil)
-}
-
-// AppearanceThemes says "Themes"
-// in the language of msgs.
-func (msgs Messages) AppearanceThemes() string {
-	return Catalog.Format(msgs.locale, "appearanceThemes", nil)
 }
 
 // AppearanceUseFile says "use the file's"

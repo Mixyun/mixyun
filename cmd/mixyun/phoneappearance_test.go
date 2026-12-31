@@ -20,7 +20,7 @@ func TestPhoneAppearance(t *testing.T) {
 	s.refresh()
 	tt := testerOf(t, s, 360, 800)
 	show(s, tt, settingsPath("appearance", ""))
-	if tt.HasText(s.lk.words(locales.AppearanceLayoutTitle())) || tt.HasText("Daylight") || !tt.HasText(s.lk.sentence(locales.AppearanceFollowSystem())) {
+	if tt.HasText(s.lk.words(locales.AppearanceLayoutTitle())) || tt.HasText("Aurora") || !tt.HasText(s.lk.sentence(locales.AppearanceFollowSystem())) {
 		t.Fatalf("unexpected Appearance items: %q", tt.Texts())
 	}
 	choose := func(mode string) {
@@ -56,8 +56,11 @@ func TestPhoneAppearance(t *testing.T) {
 	if dir := os.Getenv("MIXYUN_RENDER"); dir != "" {
 		renderTo(t, s, tt, dir, "phone-appearance-scheduled")
 	}
-	tapOn(t, s, tt, s.lk.words(locales.AppearanceThemes()))
-	if path := s.router.Path(); path != phoneThemesPath || !tt.HasText(locales.AppearanceInLightMode()) || !tt.HasText(locales.AppearanceInDarkMode()) || !tt.HasText("Daylight") {
+	if !tt.HasText(locales.AppearanceInLightMode()) || !tt.HasText(locales.AppearanceInDarkMode()) {
+		t.Fatalf("missing automatic theme choices: %q", tt.Texts())
+	}
+	tapOn(t, s, tt, s.lk.words(locales.AppearanceThemeMarketplace()))
+	if path := s.router.Path(); path != "/marketplace/themes" || !tt.HasText("Daylight") {
 		t.Fatalf("Themes opened %q with %q", path, tt.Texts())
 	}
 	// Themes sit two across on a phone.
@@ -77,7 +80,7 @@ func TestPhoneAppearance(t *testing.T) {
 	if st := s.svc.Preferences.Get(); st.FollowSystem || st.ScheduleDarkMode || st.DarkModeStart != "21:30" {
 		t.Fatalf("manual saved follow=%v, scheduled=%v, start=%s", st.FollowSystem, st.ScheduleDarkMode, st.DarkModeStart)
 	}
-	tapOn(t, s, tt, s.lk.words(locales.AppearanceThemes()))
+	tapOn(t, s, tt, s.lk.words(locales.AppearanceThemeMarketplace()))
 	tapOn(t, s, tt, "Aurora")
 	if got := s.svc.Preferences.Get().Theme; got != "aurora" {
 		t.Fatalf("theme selection saved %q, want aurora", got)

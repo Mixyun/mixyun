@@ -341,6 +341,7 @@
   "appearanceArtworkAccentOverFile": "Take the accent colour from the artwork of what plays, over your colour file's.",
   "appearanceColourAndType": "Colour and type",
   "appearanceColourFileSetsColours": "Your colour file sets the colours. The theme sets the type, corners and effects.",
+  "appearanceCurrentTheme": "Current theme",
   "appearanceDarkModeEnd": "Dark mode ends",
   "appearanceDarkModeStart": "Dark mode starts",
   "appearanceDensity": "Density",
@@ -350,12 +351,11 @@
   "appearanceDisplayMode": "Display mode",
   "appearanceFollowArtwork": "Follow the artwork",
   "appearanceFollowComputer": "Follow the computer",
-  "appearanceFollowComputerDescription": "Show one theme while the computer is in light mode and another in dark mode. The theme you pick below is the one for the mode it is in now.",
+  "appearanceFollowComputerDescription": "Show one theme while the computer is in light mode and another in dark mode. Choosing a theme in the marketplace changes the current mode’s theme.",
   "appearanceFollowComputerOneModeDescription": "Show one theme in light mode and another in dark mode. Your colour file's colours are light or dark, so the theme of their mode shows.",
   "appearanceFollowSystem": "Follow system",
   "appearanceFrostedGlassAbout": "Blurs the page under the bottom tabs, the player bar and the cover buttons in the now playing sheet. May use more battery.",
   "appearanceFrostedGlassTitle": "Frosted glass",
-  "appearanceGetMoreThemes": "get more themes",
   "appearanceHapticsAbout": "Play subtle vibration feedback when tapping tabs, playback controls, likes and wheels.",
   "appearanceHapticsTitle": "Haptic feedback",
   "appearanceIconsOnlySidebar": "Icons only in the sidebar",
@@ -397,6 +397,7 @@
   },
   "appearanceThemeInDarkMode": "Theme in dark mode",
   "appearanceThemeInLightMode": "Theme in light mode",
+  "appearanceThemeMarketplace": "theme marketplace",
   "appearanceThemeOptions": "{name} options",
   "@appearanceThemeOptions": {
     "placeholders": {
@@ -406,7 +407,6 @@
     }
   },
   "appearanceThemeTitle": "Theme",
-  "appearanceThemes": "Themes",
   "appearanceUseFile": "use the file's",
   "appearanceUseTheme": "use the theme's",
   "assistantsAbout": "Local MCP assistants can read playback status, the queue, current lyrics and source sign-in status, and search for music. The permissions below apply to all connected assistants.",

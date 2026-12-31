@@ -236,7 +236,7 @@ func TestSpaceAfterClicks(t *testing.T) {
 	t.Run("theme card", func(t *testing.T) {
 		s := playing(t)
 		tt := testerOf(t, s, 1600, 1400)
-		show(s, tt, "/settings/appearance")
+		show(s, tt, "/marketplace/themes")
 		click(t, s, tt, "Aurora")
 		spacePlays(t, s, tt, "a click on a theme")
 	})

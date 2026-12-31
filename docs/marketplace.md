@@ -8,17 +8,16 @@ Themes and plugins are add-ons: a theme sets MixYun's colours, typefaces and cor
 ## Open the marketplace
 
 - **Marketplace** in the sidebar, the store icon;
-- **get more themes** in [Settings › Appearance](look-and-feel.md#themes) ›
+- **Theme marketplace** in [Settings › Appearance](look-and-feel.md#themes) ›
   Theme, or **get plugins** in [Settings › Plugins](settings.md#plugins);
 - **Marketplace** in the [command palette](settings.md#the-command-palette)
   (<kbd>Ctrl</kbd> <kbd>K</kbd>, <kbd>⌘</kbd> <kbd>K</kbd> on macOS).
 
-Its pivots, **themes**, **plugins** and **sources**, say how many of each
-there are. The **sources** pivot manages MixYun's built-in music sources
-and stays available offline and while the remote marketplace is off. Each
-add-on has a card: a preview (a theme's own ground and tile
-colours, or its picture), its name, version and author, what it is in one
-sentence, and for a plugin, what it asks for.
+The **Themes** and **Plugins** tabs show the number of items in each.
+Choose a built-in or local theme by clicking its card, even offline.
+The active theme has an accent outline. Each community card shows a
+preview, name, version, author and description. Plugin cards also list
+requested permissions.
 
 ![The marketplace's themes: the Themes and Plugins pivots, "Made by the community, reviewed in the open", and the cards of Neon Nights and Paper Mint, each with its tile colours, its version and author, a line on what it is, and Install](shots/marketplace.webp)
 
@@ -28,9 +27,8 @@ The marketplace reads the configured HTTPS registry (by default `https://mixyun-
 
 Choose **install** on its card. Once it's installed, a toast says so, with
 **use it**, which wears the theme; the card has **use it** too, while you
-wear another theme. An installed theme joins the
-[theme cards](look-and-feel.md#themes) of Settings › Appearance, and works
-with every [layout](look-and-feel.md#layouts) and option there.
+wear another theme. Installed themes work with every
+[layout](look-and-feel.md#layouts) in Settings › Appearance.
 
 While your themes follow the computer's light or dark mode, "use it" makes
 it the theme of the mode the computer is in now.

@@ -19,7 +19,7 @@ my-theme/
 3. Change `id`, `name` and `author`, then the colors.
 4. Run **[Reload add-ons](marketplace.md#reload-add-ons)** from the command
    palette (<kbd>Ctrl</kbd> <kbd>K</kbd>) and pick the theme in
-   [Settings › Appearance](look-and-feel.md#themes). Themes that fail to load
+   [Marketplace › Themes](look-and-feel.md#themes). Themes that fail to load
    are listed there, with the reason.
 
 Every change to `theme.json` shows after a reload.

@@ -60,13 +60,25 @@ func (s *shell) layoutSettings() {
 
 func init() { addSettings("appearance", 20, (*shell).themeSettings) }
 
-// themeSettings choose the theme, or one for each mode of the computer.
+// themeSettings links to the picker and configures automatic switching.
 func (s *shell) themeSettings() {
 	if onPhone {
 		s.phoneAppearance()
 		return
 	}
-	s.groupWith(locales.AppearanceThemeTitle(), func() { s.themeLinks() }, func() {
+	s.groupWith(locales.AppearanceThemeTitle(), func() {
+		if opensFolders() {
+			s.settingsLink("themes-folder", locales.AppearanceOpenThemesFolder(), func() {
+				s.openFolder(addons.KindTheme)
+			})
+		}
+	}, func() {
+		theme, _ := s.activeTheme()
+		s.valueRow(locales.AppearanceCurrentTheme(), theme.Name, func() string { return theme.Name }, func() {
+			s.settingsLink("theme-market", locales.AppearanceThemeMarketplace(), func() {
+				s.navigate("/marketplace/themes")
+			})
+		}, s.themeKeywords()...)
 		follow := locales.AppearanceFollowComputerDescription()
 		if s.oneMode {
 			follow = locales.AppearanceFollowComputerOneModeDescription()
@@ -81,23 +93,16 @@ func (s *shell) themeSettings() {
 			})
 		})
 		s.automaticThemeRows(followSig)
-		s.themeCards()
 	})
 }
 
-func (s *shell) themeLinks() {
-	s.settingsLink("more-themes", locales.AppearanceGetMoreThemes(), func() {
-		s.navigate("/marketplace/themes")
-	})
-	if opensFolders() {
-		s.settingsLink("themes-folder", locales.AppearanceOpenThemesFolder(), func() {
-			s.openFolder(addons.KindTheme)
-		})
+// Keep the marketplace shortcut searchable by theme name, author and scheme.
+func (s *shell) themeKeywords() []string {
+	words := []string{locales.AppearanceThemeMarketplace()}
+	for _, t := range s.inv.Themes {
+		words = append(words, t.Name, themeBy(t), t.Scheme)
 	}
-}
-
-func (s *shell) automaticThemeSettings() {
-	s.automaticThemeRows(ui.NewSignal(s.set.FollowSystem))
+	return words
 }
 
 func (s *shell) automaticThemeRows(followSig *ui.Signal[bool]) {
@@ -110,44 +115,7 @@ func (s *shell) automaticThemeRows(followSig *ui.Signal[bool]) {
 	}
 }
 
-func (s *shell) themeCards() {
-	// The search finds a theme's card by the theme's name, who made it,
-	// and whether it is light or dark.
-	active := s.set.ActiveTheme(s.lk.systemDark)
-	cards := s.inv.Themes
-	pg := s.find.building
-	if len(cards) > 0 {
-		if s.lk.phone {
-			ui.Box().Style(style.Columns(style.Repeat(2, style.Fr(1))), style.GapX(10), style.GapY(10), style.Margin(0, 0, s.lk.sections())).Children(func() {
-				for _, t := range cards {
-					card := s.themeCard(t, active == t.ID)
-					if pg != nil && pg.inside == 0 {
-						pg.registerItem(card, t.Name, themeBy(t)+" "+t.Scheme, "")
-					}
-				}
-			})
-			s.problems(addons.KindTheme)
-			return
-		}
-		ui.Row().Style(style.Wrap(true), style.Gap(10), style.Padding(14, 0)).Children(func() {
-			for _, t := range cards {
-				card := s.themeCard(t, active == t.ID)
-				if pg != nil && pg.inside == 0 {
-					pg.registerItem(card, t.Name, themeBy(t)+" "+t.Scheme, "")
-				}
-			}
-		})
-	}
-	s.problems(addons.KindTheme)
-}
-
-func init() {
-	addSettings("appearance", 30, func(s *shell) {
-		if !onPhone {
-			s.themeOptionSettings()
-		}
-	})
-}
+func init() { addSettings("appearance", 30, (*shell).themeOptionSettings) }
 
 // themeOptionSettings show the options of the built-in themes, whose
 // effects the native interface draws itself.
@@ -311,77 +279,6 @@ func (s *shell) themeSelect(key, label string, id *string) {
 			s.save()
 		}
 	}).Style(style.Width(220))
-}
-
-// themeCard shows a theme in its own ground and ink, with its four tiles;
-// the current one wears an accent outline.
-func (s *shell) themeCard(t addons.Theme, current bool) ui.Element {
-	k := &s.lk
-	id, name := t.ID, t.Name
-	tk := s.cardLook(id)
-	attrs := []style.Attr{
-		style.Direction(style.Vertical), style.Align(style.Start), style.Justify(style.SpaceBetween),
-		style.Padding(14), style.Background(tk.bg), style.BorderWidth(1), style.BorderColor(tk.border),
-		style.Cursor(style.CursorPointer),
-	}
-	if k.phone {
-		attrs = append(attrs, style.Radius(k.radiusSm+4), style.Height(108))
-	} else {
-		attrs = append(attrs, style.Width(200), style.Height(124))
-		if k.cards {
-			attrs = append(attrs, style.Radius(k.radiusSm))
-		}
-	}
-	if current {
-		attrs = append(attrs, style.BorderWidth(3), style.BorderColor(k.accent))
-	}
-	card := s.buttonBase().Style(attrs...).Label(name)
-	card.OnClick(func() {
-		s.chooseTheme(id)
-	})
-	titleSize, swatch := k.size(1.5), float32(22)
-	if k.phone {
-		titleSize, swatch = k.size(1.15), 20
-	}
-	card.Children(func() {
-		ui.Text(name).Style(style.FontSize(titleSize), style.FontWeight(style.Weight(tk.titleWeight())), style.Font(tk.display), style.TextColor(tk.text), style.MinWidth(0), style.SingleLine(true))
-		ui.Row().Style(style.Gap(4)).Children(func() {
-			for i := range 4 {
-				attrs := []style.Attr{style.Width(swatch), style.Height(swatch), style.Background(tk.tile(i))}
-				if k.phone {
-					attrs = append(attrs, style.Radius(4))
-				}
-				ui.Box().Style(attrs...)
-			}
-		})
-		ui.Text(themeBy(t)).Style(style.FontSize(k.captionSize()), style.TextColor(tk.muted), style.MinWidth(0), style.SingleLine(true)).Hidden(func() bool { return t.Builtin && s.helpHidden() })
-	})
-	return card
-}
-
-// themeBy tells who made a theme: "built in", or "by" its author.
-func themeBy(t addons.Theme) string {
-	if t.Builtin {
-		return locales.AppearanceThemeBuiltIn()
-	}
-	return locales.AppearanceThemeBy(t.Author)
-}
-
-// cardLook is the look of theme id's card, made once for the themes
-// installed.
-func (s *shell) cardLook(id string) *look {
-	themes := s.inv.Themes
-	if s.cardLooks == nil || len(themes) != len(s.cardThemes) || len(themes) > 0 && &themes[0] != &s.cardThemes[0] ||
-		s.cardLayout != s.set.Layout {
-		s.cardLooks, s.cardThemes, s.cardLayout = map[string]*look{}, themes, s.set.Layout
-	}
-	tk, ok := s.cardLooks[id]
-	if !ok {
-		l := newLook(settings.Settings{Appearance: settings.Appearance{Theme: id, FontScale: 1, Layout: s.set.Layout}}, themes, false, "", colorfile.Colors{})
-		tk = &l
-		s.cardLooks[id] = tk
-	}
-	return tk
 }
 
 // accentControl chooses the accent colour.

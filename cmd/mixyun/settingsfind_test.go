@@ -116,7 +116,7 @@ func TestSettingsFindMatches(t *testing.T) {
 		{"version", []string{"Version", "This is the newest version"}, []string{"Crossfade"}},
 		{"desktop", []string{"Media keys", "Show what plays on Discord"}, []string{"Crossfade", "Close to the tray"}},
 		{"TRAY", []string{"Close to the tray"}, []string{"Media keys", "Crossfade"}},
-		{"aurora", []string{"Aurora", "Theme: Aurora"}, []string{"Mochi", "Crossfade"}},
+		{"aurora", []string{locales.AppearanceThemeMarketplace(), "Theme: Aurora"}, []string{"Mochi", "Crossfade"}},
 		{"lévelling", []string{"Volume levelling"}, []string{"Crossfade"}},
 		{"follow each other", []string{"Crossfade"}, []string{"Volume levelling"}},
 		{"settings.json", []string{"Settings file"}, []string{"Crossfade", "Close to the tray"}},

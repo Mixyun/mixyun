@@ -35,8 +35,7 @@ type materialKey struct {
 	dark bool
 }
 
-// materialOf is the scheme of seed, light or dark, made once: the
-// settings' theme cards make the look of each theme at each frame.
+// materialOf caches the light and dark schemes for each seed.
 func materialOf(seed color.NRGBA, dark bool) *materialColors {
 	key := materialKey{hct.RGB(seed.R, seed.G, seed.B), dark}
 	materials.Lock()

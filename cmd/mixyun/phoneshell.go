@@ -308,7 +308,7 @@ func (s *shell) phonePage() {
 	path := ui.Untrack(s.router.Path)
 	sec := section(path)
 	search := sec == "home" || sec == "search"
-	if ui.Untrack(s.router.CanGoBack) && !search && (sec != "settings" || path == phoneThemesPath) {
+	if ui.Untrack(s.router.CanGoBack) && !search && sec != "settings" {
 		s.phoneTopBar()
 	}
 	if search && !onPhone {

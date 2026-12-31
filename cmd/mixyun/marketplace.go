@@ -13,6 +13,7 @@ import (
 
 	"github.com/mixyun/mixyun/internal/addons"
 	"github.com/mixyun/mixyun/internal/app"
+	"github.com/mixyun/mixyun/internal/colorfile"
 	"github.com/mixyun/mixyun/internal/media"
 	"github.com/mixyun/mixyun/internal/pluginsources"
 	"github.com/mixyun/mixyun/internal/settings"
@@ -35,7 +36,122 @@ var marketSourceQRLogin = map[string]bool{
 	"bilibili": true,
 }
 
-// marketplacePage shows the themes and plugins of the community registry.
+// Each theme gets one card. Installed community themes keep their registry
+// actions, while built-ins and themes outside this registry use local previews.
+func (s *shell) marketThemes(reg addons.Registry) ([]addons.Theme, []addons.Entry) {
+	var local []addons.Theme
+	seen := make(map[string]bool)
+	for _, t := range s.inv.Themes {
+		if t.Builtin {
+			local = append(local, t)
+			seen[t.ID] = true
+		}
+	}
+	var community []addons.Entry
+	for _, e := range reg.Themes {
+		if !seen[e.ID] {
+			community = append(community, e)
+			seen[e.ID] = true
+		}
+	}
+	for _, t := range s.inv.Themes {
+		if !seen[t.ID] {
+			local = append(local, t)
+		}
+	}
+	return local, community
+}
+
+func (s *shell) themeCards(themes []addons.Theme) {
+	k := &s.lk
+	active := s.set.ActiveTheme(k.systemDark)
+	const gap = 10
+	columns := max(1, int((s.catalogWidth()+gap)/(k.size(11.75)+gap)))
+	if k.phone {
+		columns = 2
+	}
+	ui.Box().Style(
+		style.Columns(style.Repeat(columns, style.Fr(1))), style.GapX(gap), style.GapY(gap),
+		style.MarginBottom(k.tokens().Space5),
+	).Children(func() {
+		for _, t := range themes {
+			s.themeCard(t, active == t.ID)
+		}
+	})
+	s.problems(addons.KindTheme)
+}
+
+// themeCard shows a theme in its own ground and ink, with its four tiles;
+// the current one wears an accent outline.
+func (s *shell) themeCard(t addons.Theme, current bool) {
+	k := &s.lk
+	id, name := t.ID, t.Name
+	tk := s.cardLook(id)
+	attrs := []style.Attr{
+		style.Direction(style.Vertical), style.Align(style.Start), style.Justify(style.SpaceBetween),
+		style.Padding(14), style.Background(tk.bg), style.BorderWidth(1), style.BorderColor(tk.border),
+		style.Cursor(style.CursorPointer),
+	}
+	if k.phone {
+		attrs = append(attrs, style.Radius(k.radiusSm+4), style.Height(108))
+	} else {
+		attrs = append(attrs, style.Height(124))
+		if k.cards {
+			attrs = append(attrs, style.Radius(k.radiusSm))
+		}
+	}
+	if current {
+		attrs = append(attrs, style.BorderWidth(3), style.BorderColor(k.accent))
+	}
+	card := s.buttonBase().Key("theme-" + id).Style(attrs...).Label(name).AccessSelected(func() bool { return current })
+	card.OnClick(func() {
+		s.chooseTheme(id)
+	})
+	titleSize, swatch := k.size(1.5), float32(22)
+	if k.phone {
+		titleSize, swatch = k.size(1.15), 20
+	}
+	card.Children(func() {
+		ui.Text(name).Style(style.FontSize(titleSize), style.FontWeight(style.Weight(tk.titleWeight())), style.Font(tk.display), style.TextColor(tk.text), style.MinWidth(0), style.SingleLine(true))
+		ui.Row().Style(style.Gap(4)).Children(func() {
+			for i := range 4 {
+				attrs := []style.Attr{style.Width(swatch), style.Height(swatch), style.Background(tk.tile(i))}
+				if k.phone {
+					attrs = append(attrs, style.Radius(4))
+				}
+				ui.Box().Style(attrs...)
+			}
+		})
+		ui.Text(themeBy(t)).Style(style.FontSize(k.captionSize()), style.TextColor(tk.muted), style.MinWidth(0), style.SingleLine(true))
+	})
+}
+
+// themeBy tells who made a theme: "built in", or "by" its author.
+func themeBy(t addons.Theme) string {
+	if t.Builtin {
+		return locales.AppearanceThemeBuiltIn()
+	}
+	return locales.AppearanceThemeBy(t.Author)
+}
+
+// cardLook is the look of theme id's card, made once for the themes
+// installed.
+func (s *shell) cardLook(id string) *look {
+	themes := s.inv.Themes
+	if s.cardLooks == nil || len(themes) != len(s.cardThemes) || len(themes) > 0 && &themes[0] != &s.cardThemes[0] ||
+		s.cardLayout != s.set.Layout {
+		s.cardLooks, s.cardThemes, s.cardLayout = map[string]*look{}, themes, s.set.Layout
+	}
+	tk, ok := s.cardLooks[id]
+	if !ok {
+		l := newLook(settings.Settings{Appearance: settings.Appearance{Theme: id, FontScale: 1, Layout: s.set.Layout}}, themes, false, "", colorfile.Colors{})
+		tk = &l
+		s.cardLooks[id] = tk
+	}
+	return tk
+}
+
+// marketplacePage shows local themes even before the registry is available.
 func (s *shell) marketplacePage(tab string) {
 	k := &s.lk
 	selected := max(slices.Index(marketTabs, tab), 0)
@@ -52,14 +168,23 @@ func (s *shell) marketplacePage(tab string) {
 		}
 	})
 	s.pageScroll(func() {
-		counts := []int{-1, -1}
-		if cached, ok := s.loads["registry"].(*loaded[addons.Registry]); ok && cached.done && cached.err == nil {
-			counts[0], counts[1] = len(cached.value.Themes), len(cached.value.Plugins)
+		local := s.inv.Themes
+		var community []addons.Entry
+		pluginCount := -1
+		if reg.done && reg.err == nil {
+			local, community = s.marketThemes(reg.value)
+			pluginCount = len(reg.value.Plugins)
 		}
+		counts := []int{len(local) + len(community), pluginCount}
 		s.pageHeaderCounts(locales.MarketplaceTitle(), marketTabLabels(), counts, sel)
-		kind := addons.KindTheme
+		kind, entries := addons.KindTheme, community
 		if selected == 1 {
-			kind = addons.KindPlugin
+			kind, entries = addons.KindPlugin, reg.value.Plugins
+		} else {
+			s.themeCards(local)
+			if reg.done && reg.err == nil && len(entries) == 0 {
+				return
+			}
 		}
 		ui.Row().Style(style.Align(style.Center), style.Margin(0, 0, 24, 0), style.Gap(12)).Children(func() {
 			ui.RichText(func() {
@@ -94,10 +219,6 @@ func (s *shell) marketplacePage(tab string) {
 		case reg.err != nil:
 			s.problem(reg.err, func() { s.forget("registry") })
 			return
-		}
-		entries := reg.value.Themes
-		if kind == addons.KindPlugin {
-			entries = reg.value.Plugins
 		}
 		if len(entries) == 0 {
 			s.emptyLine(locales.MarketplaceNothingHere())
@@ -197,7 +318,12 @@ func (s *shell) marketCard(kind addons.Kind, e addons.Entry, baseURL, sourceURL 
 	if s.phone.on {
 		width = s.catalogWidth()
 	}
-	ui.Column().Key(string(kind)+"-"+e.ID).Style(style.Width(width), style.BorderWidth(1), style.BorderColor(k.border), style.Radius(k.radius), style.Overflow(style.Clip)).Children(func() {
+	card := ui.Column().Key(string(kind)+"-"+e.ID).Style(style.Width(width), style.BorderWidth(1), style.BorderColor(k.border), style.Radius(k.radius), style.Overflow(style.Clip))
+	current := kind == addons.KindTheme && has && s.set.ActiveTheme(k.systemDark) == e.ID
+	if current {
+		card.Style(style.BorderWidth(3), style.BorderColor(k.accent))
+	}
+	card.Children(func() {
 		previewAttrs := []style.Attr{style.Height(120), style.Width(style.Fill), style.Align(style.Center), style.Justify(style.Center)}
 		if kind == addons.KindTheme {
 			if bg, ok := parseColor(e.Colors["bg"]); ok {
@@ -304,9 +430,7 @@ func (s *shell) marketCard(kind addons.Kind, e addons.Entry, baseURL, sourceURL 
 					p, _ := s.installedPlugin(e)
 					s.pluginAccountActions(p, true)
 				}
-				// The theme shown, which, while the themes follow the system,
-				// is the light or the dark one.
-				if has && kind == addons.KindTheme && s.set.ActiveTheme(s.lk.systemDark) != e.ID {
+				if has && kind == addons.KindTheme && !current {
 					use := s.buttonBase().Label(locales.MarketplaceUse(e.Name)).Style(style.Cursor(style.CursorPointer))
 					if s.phone.on {
 						use.Style(style.MinHeight(44), style.Padding(0, 10))

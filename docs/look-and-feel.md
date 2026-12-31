@@ -4,7 +4,8 @@
 MixYun's look is a layout and a theme: four layouts, fifteen built-in
 themes, light and dark, and colours from the artwork or from pywal and matugen.
 
-Everything on this page is in [Settings › Appearance](settings.md#appearance).
+Choose a theme in [Marketplace › Themes](marketplace.md#install-a-theme)
+and customise it in [Settings › Appearance](settings.md#appearance).
 The layout sets the shapes, the density, the player bar, the headings and
 the motion; the theme sets the colours, the typefaces and the corners.
 Every theme works in every layout, and each change shows at once, with
@@ -33,15 +34,15 @@ In `settings.json`, the layout is `"layout"`: `"blend"`, `"expressive"`,
 
 ## Themes
 
-Settings › Appearance › Theme shows a card for every theme you have, drawn
-in its own colours, with its name, its four tile colours, and "built in" or
-the name of who made it. Click a card to wear its theme; the theme you wear
-has an outline in the accent. The
+Open **Marketplace › Themes** from the sidebar or choose **Theme marketplace**
+in Settings › Appearance. Click a built-in or local theme card to apply it.
+For an installed community theme, choose **Use it**. An accent outline
+marks the active theme. The
 [command palette](settings.md#the-command-palette)
 (<kbd>Ctrl</kbd> <kbd>K</kbd>, <kbd>⌘</kbd> <kbd>K</kbd> on macOS) lists
 every theme too, as "Theme: Aurora" and so on.
 
-![Settings › Appearance › Theme: Get more themes and Open themes folder beside its title, the Follow the computer switch, off, then a card for each of the fourteen built-in themes, from Anime to Walnut Light, each drawn in its own colours with its four tile colours and "built in", Mix outlined as the one worn](shots/theme-cards.webp)
+![Built-in theme previews in an earlier version, with Mix outlined as the active theme](shots/theme-cards.webp)
 
 The title bar of the window is light or dark as the theme is.
 
@@ -67,10 +68,10 @@ The title bar of the window is light or dark as the theme is.
 
 ### Theme options
 
-A built-in theme with options shows them in a group under the theme cards,
-named after it, as **Aurora options**: switches for its effects, sliders
-for its blur or glow, and Aurora's colour of light. Each theme keeps its
-own options.
+Settings › Appearance shows options for the active built-in theme in a
+section named after it. For example, **Aurora options** lets you switch on
+drifting lights, adjust the blur and pick a light colour. Each theme keeps
+its own options.
 
 ![MixYun wearing Aurora, its northern lights behind the settings: the last rows of theme cards, then the Aurora options group, with the Drifting lights switch on, the Glass blur slider at 22px and the Light color swatch, violet](shots/theme-options.webp)
 
@@ -225,11 +226,8 @@ or animations turned off on a Linux desktop), MixYun moves less:
 
 ## Marketplace themes
 
-The community makes more themes, which you install from the marketplace:
-the Marketplace in the sidebar, or "get more themes" in Settings ›
-Appearance › Theme. A theme you install joins the theme cards; "use it",
-on its card in the marketplace or in the toast after the install, wears
-it. [Marketplace](marketplace.md) tells more.
+Install community themes in [Marketplace › Themes](marketplace.md#install-a-theme).
+Choose **Use it** on the card or in the toast after installation.
 
 To make a theme of your own, start from [Themes](themes.md): it lists
 every colour, font and corner a theme sets, and shows a complete one. Put

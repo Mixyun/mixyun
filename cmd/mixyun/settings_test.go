@@ -84,7 +84,7 @@ func TestAccentLink(t *testing.T) {
 	}
 	s.refresh()
 	// The link is under the fold of a window of the usual size, past the
-	// layouts and the themes' cards.
+	// layouts and theme options.
 	tt := testerOf(t, s, 1280, 2600)
 	show(s, tt, "/settings/appearance")
 	click(t, s, tt, "use the theme's")
@@ -315,40 +315,6 @@ func TestCacheSizeLabel(t *testing.T) {
 		if got := cacheSizeLabel(mb); got != want {
 			t.Errorf("cacheSizeLabel(%d) = %q, not %q", mb, got, want)
 		}
-	}
-}
-
-// TestThemeCards says who made each theme: MixYun, or its author.
-func TestThemeCards(t *testing.T) {
-	s := newTestShell(t)
-	s.settingsHelp().Set(true)
-	tt := testerOf(t, s, 1280, 1600)
-	show(s, tt, "/settings/appearance")
-	if !tt.HasText("built in") {
-		t.Errorf("the built-in themes don't say so: %q", tt.Texts())
-	}
-}
-
-// TestThemeCardLooks makes each theme card's look once, not in every
-// frame, until the themes installed change.
-func TestThemeCardLooks(t *testing.T) {
-	s := newTestShell(t)
-	tt := testerOf(t, s, 1280, 1600)
-	show(s, tt, "/settings/appearance")
-	if len(s.cardLooks) != len(s.inv.Themes) || len(s.cardLooks) == 0 {
-		t.Fatalf("%d looks of cards for %d themes", len(s.cardLooks), len(s.inv.Themes))
-	}
-	first := s.cardLook("aurora")
-	tt.Frame()
-	if s.cardLook("aurora") != first {
-		t.Error("a frame made the card's look again")
-	}
-	if first.bg == s.cardLook("daylight").bg {
-		t.Error("two themes' cards have one ground")
-	}
-	s.refresh()
-	if s.cardLook("aurora") == first {
-		t.Error("the themes read again kept the card's look")
 	}
 }
 
