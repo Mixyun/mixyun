@@ -241,8 +241,7 @@ func (s *shell) nowPlayingContent(r *ui.Route) {
 
 // onBackdrop tells whether the window shows the cover's backdrop: on the
 // now playing page, while a track is there, unless the user turned it
-// off in Settings. The rail and the player bar
-// leave their ground off over it.
+// off in Settings.
 func (s *shell) onBackdrop() bool {
 	_, ok := s.currentTrack()
 	return ok && s.set.CoverBackdrop && s.router.Path() == "/now-playing"

@@ -1,0 +1,1 @@
+- Frost the desktop sidebar with colours from the current cover or theme (#369).

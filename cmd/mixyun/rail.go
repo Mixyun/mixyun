@@ -4,6 +4,7 @@ import (
 	"math"
 	"strings"
 
+	"github.com/egoist/mygo/plugins/glass"
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
@@ -141,15 +142,8 @@ func (s *shell) railContent(edges playbackEdges) {
 	// Settings stays outside the scrolling pages, level with the player.
 	entries := float32(len(pages) - 1 + len(items))
 	navLeast := entries*s.leastEntry() + (entries-1)*navGap
-	railGround := k.bg
-	if edges.active && !collapsed {
-		// The expanded playlist labels overlap the artwork.
-		railGround = withAlpha(k.bg, 0.96)
-	} else if edges.active || s.onBackdrop() {
-		railGround = style.Color{} // the cover's backdrop shows through
-	}
 	extra := s.playerExtra()
-	railAttrs := []style.Attr{style.Width(s.railWidth()), style.NoShrink(true), style.Background(railGround), style.Padding(0, pad, k.barRoom()-k.player)}
+	railAttrs := []style.Attr{style.Width(s.railWidth()), style.NoShrink(true), style.Padding(0, pad, k.barRoom()-k.player)}
 	// A focused search field can extend past the folded rail.
 	if collapsed {
 		railAttrs = append(railAttrs, style.ZIndex(1))
@@ -162,6 +156,7 @@ func (s *shell) railContent(edges playbackEdges) {
 	rail := ui.Column().Style(railAttrs...)
 	edges.slide(rail, s.railWidth(), 0, s.searchFocused)
 	rail.Children(func() {
+		s.railGlass(edges.active)
 		ui.Column().Style(style.Grow(1), style.MinHeight(0), style.Gap(gap)).Children(func() {
 			brandHeight := s.brand(collapsed, s.railWidth()-2*pad)
 			least := brandHeight + 3*gap + controlsHeight + navLeast
@@ -209,6 +204,38 @@ func (s *shell) railContent(edges playbackEdges) {
 		ui.Column().Style(style.Height(k.player+extra), style.NoShrink(true), style.Justify(style.Center)).Children(func() {
 			s.navEntry("nav-settings", k.words(locales.RailSettings()), icon("settings"), "/settings", current == "settings", false)
 		})
+	})
+}
+
+// railGlass sits behind the controls so the folded search can still extend
+// past the rail. On ordinary pages the ground can be a solid colour, so
+// reuse the player thumbnail as the light behind the glass.
+func (s *shell) railGlass(overlay bool) {
+	c := ui.Current()
+	k := &s.lk
+	ui.Dynamic(func() {
+		layer := func() ui.Element {
+			return ui.Box().Style(style.Position(style.Absolute), style.Insets(0)).PassThrough(true)
+		}
+		if c.Preferences().ReduceTransparency {
+			layer().Style(style.Background(k.bg))
+			return
+		}
+		if !overlay && !s.onBackdrop() {
+			var cover *ui.Bitmap
+			if track, ok := s.currentTrack(); ok {
+				size := k.playerArtSize()
+				cover = s.art.watch(s.artAt(track.Artwork, size), s.artPixels(size))
+			}
+			if cover != nil {
+				layer().Draw(func(p *ui.Painter, r ui.Rect) { p.Image(cover, r, ui.Cover) })
+			} else {
+				layer().Style(ui.GradientFill(ui.LinearGradient{From: k.accent.Alpha(0.65), To: k.surface2, Angle: 155}))
+			}
+		}
+		tint := k.surface2.Alpha(0.24).Over(k.bg)
+		layer().Material(frost{glass.Blur{Radius: 32}, tint.Alpha(0.78)}).
+			Style(style.BorderWidth(0, 1, 0, 0), style.BorderColor(k.text.Alpha(0.1)))
 	})
 }
 
