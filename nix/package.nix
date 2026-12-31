@@ -52,7 +52,7 @@ in
   # The hash of the vendored Go modules: a change of go.sum changes it, as
   # does a first import of a module's package (the phones' packages of MyGo,
   # #63), and `nix build` then tells the new one.
-  vendorHash = "sha256-FRCsE1UQ96PIx+lHfNvzUU349q/nc0LhRV2ayM88XUI=";
+  vendorHash = "sha256-SLXX8cHbt9zNeUVmGp/NkKi6Bmwe+3KGPt2dkYxurXQ=";
 
   subPackages = [ "cmd/mixyun" ];
   env.CGO_ENABLED = "0";
@@ -99,7 +99,7 @@ in
 
   meta = {
     description = "Spotify and YouTube Music in one customizable desktop player";
-    homepage = "https://github.com/mixyun/mixyun";
+    homepage = "https://mixyun.cc/";
     license = with lib.licenses; [
       mit
       gpl3Only
