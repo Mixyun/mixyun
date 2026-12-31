@@ -30,6 +30,9 @@ import (
 // BetterLyrics for a track without an album).
 var ErrNotAsked = errors.New("lyrics: not asked")
 
+// VideoNote explains why a video's lyrics are displayed without timestamps.
+const VideoNote = "Not synced: the song's synced lyrics don't match this video."
+
 // Lookup queries one lyrics source for track using query q.
 type Lookup func(ctx context.Context, track media.Track, q lyrics.Query) (lyrics.Lyrics, error)
 

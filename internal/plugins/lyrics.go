@@ -145,22 +145,42 @@ func (pl *plugin) callLyricsProvider(ctx context.Context, fn jsFunc, track media
 			return
 		}
 		trackArg := pl.fromGo(track)
+		bili := track.RecordingSource() == media.PluginSource("bilibili", "bilibili")
 		queryArg := pl.fromGo(pluginLyricsQuery{
-			ParsedTitle: track.Source == media.PluginSource("bilibili", "bilibili"),
+			ParsedTitle: bili,
 			Title:       q.Title, Artist: q.Artist, Album: q.Album,
 			DurationMs: q.Duration.Milliseconds(), VideoID: q.VideoID,
 		})
-		if track.Source == media.PluginSource("bilibili", "bilibili") {
+		var ranked, plain bool
+		if bili {
 			obj := queryArg.(*sobek.Object)
 			if err := obj.Set("rankSongs", func(v sobek.Value) sobek.Value {
 				var songs []media.Track
 				pl.toGo(v, &songs)
-				indexes := lyricssources.RankVideoSongs(q.Title, q.Artist, track.DurationMs, songs)
+				var indexes []int
+				indexes, plain = lyricssources.RankVideoLyrics(track, q, songs)
+				ranked = true
 				return pl.fromGo(append([]int{}, indexes...))
 			}); err != nil {
 				deliver(lyricsProviderResult{err: err})
 				return
 			}
+		}
+		finish := func(value sobek.Value) {
+			l, err := pl.lyricsResult(value)
+			if err == nil && bili && !ranked && !l.Matched() {
+				// A cached ID may skip rankSongs and carry no duration.
+				plain = lyricssources.IsTaggedClip(track, q)
+			}
+			if err == nil && plain {
+				if l.Instrumental {
+					err = lyrics.ErrNotFound
+				} else if l.Synced {
+					l = l.Untimed()
+					l.Note = lyricssources.VideoNote
+				}
+			}
+			deliver(lyricsProviderResult{lyrics: l, err: err})
 		}
 		var v sobek.Value
 		var err error
@@ -177,8 +197,7 @@ func (pl *plugin) callLyricsProvider(ctx context.Context, fn jsFunc, track media
 					return
 				}
 				fulfilled := pl.vm.ToValue(func(call sobek.FunctionCall) sobek.Value {
-					l, err := pl.lyricsResult(call.Argument(0))
-					deliver(lyricsProviderResult{lyrics: l, err: err})
+					finish(call.Argument(0))
 					return sobek.Undefined()
 				})
 				rejected := pl.vm.ToValue(func(call sobek.FunctionCall) sobek.Value {
@@ -191,8 +210,7 @@ func (pl *plugin) callLyricsProvider(ctx context.Context, fn jsFunc, track media
 				return
 			}
 		}
-		l, err := pl.lyricsResult(v)
-		deliver(lyricsProviderResult{lyrics: l, err: err})
+		finish(v)
 	}) {
 		return lyrics.Lyrics{}, errStopped
 	}

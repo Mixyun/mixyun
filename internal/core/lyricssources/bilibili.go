@@ -6,6 +6,7 @@ import (
 
 	"github.com/mixyun/mixyun/internal/match"
 	"github.com/mixyun/mixyun/internal/media"
+	"github.com/mixyun/mixyun/lyrics"
 )
 
 var (
@@ -21,6 +22,7 @@ var (
 	biliComment     = regexp.MustCompile(`这首|一首|首歌|好听|循环|推荐|神曲|首发|单曲|经典|完整版|高音质|无损|治愈|演唱|带来|翻唱`)
 	biliNumber      = regexp.MustCompile(`(?i)^(?:P\d{1,4}(?:[ .、:：_-]+|$)|第\d{1,3}首[ :：.、_-]*|\d{1,3}[.、_]|\d{2,3} +)\s*`)
 	biliLabels      = regexp.MustCompile(`^(?:【[^】]+】\s*)+`)
+	biliChannel     = regexp.MustCompile(`【([\p{L}\p{N}_·. -]{1,32})】$`)
 	biliNoise       = regexp.MustCompile(`(?i)(?:\s*(?:[【(（\[]\s*)?(?:官方MV|Official (?:Music Video|MV)|MV|4K|Hi-?Res|无损音质|高音质|纯享版|歌词版|动态歌词|中日双语字幕|中文字幕|原创歌曲)(?:\s*[】)）\]])?)+$`)
 	biliQuoted      = regexp.MustCompile(`^([^《》]*)《([^《》]+)》([^《》]*)$`)
 	biliVersion     = regexp.MustCompile(`(?i)(?:\b(?:live|remix|cover|instrumental|ver\.)|现场版|伴奏|翻唱)`)
@@ -54,13 +56,9 @@ func biliClause(s string) string {
 	return s
 }
 
-// The uploader is a channel. Only use a singer credited in the upload or
-// part title, and leave the original track intact for display and playback.
-func lyricsRecording(t media.Track) media.Track {
-	if t.Source != media.PluginSource("bilibili", "bilibili") && !strings.HasPrefix(t.ID, "pl:bilibili/bilibili:") {
-		return t
-	}
-	t.Artists = nil
+// A trailing 【channel】 is common on clips from singing streams. It isn't
+// a song credit. Keep version and medley labels, even alongside a channel.
+func biliTitle(t media.Track) (title string, tagged bool) {
 	s := strings.TrimSpace(t.Title)
 	// Old queue entries combined the upload and part titles. New ones have a page URL.
 	if strings.Contains(t.ID, ".") && !strings.Contains(t.URL, "?p=") {
@@ -68,6 +66,33 @@ func lyricsRecording(t media.Track) media.Track {
 			s = strings.TrimSpace(part)
 		}
 	}
+	s = trimBiliNoise(s)
+	if m := biliChannel.FindStringSubmatch(s); m != nil {
+		label := strings.TrimSpace(m[1])
+		base := strings.TrimSpace(strings.TrimSuffix(s, m[0]))
+		if base != "" && !strings.HasSuffix(label, "版") && biliEdition(label) == VersionStudio && !biliVersion.MatchString(label) &&
+			!biliMedley.MatchString(label) && match.ParseVersion(s).Label == "" {
+			return base, true
+		}
+	}
+	return s, false
+}
+
+func trimBiliNoise(s string) string {
+	if clean := strings.TrimSpace(biliNoise.ReplaceAllString(s, "")); clean != "" {
+		return clean
+	}
+	return s
+}
+
+// The uploader is a channel. Only use a singer credited in the upload or
+// part title, and leave the original track intact for display and playback.
+func lyricsRecording(t media.Track) media.Track {
+	if t.RecordingSource() != media.PluginSource("bilibili", "bilibili") {
+		return t
+	}
+	t.Artists = nil
+	s, _ := biliTitle(t)
 	s = biliDate.ReplaceAllString(s, "")
 	s = biliNumber.ReplaceAllString(s, "")
 	labels := biliLabels.FindString(s)
@@ -80,9 +105,7 @@ func lyricsRecording(t media.Track) media.Track {
 	if !strings.ContainsAny(s, "《「『“") {
 		s = biliClause(s)
 	}
-	if clean := strings.TrimSpace(biliNoise.ReplaceAllString(s, "")); clean != "" {
-		s = clean
-	}
+	s = trimBiliNoise(s)
 	var singer string
 	if m := biliCredit.FindStringSubmatch(s); m != nil {
 		s = strings.TrimSpace(m[1])
@@ -176,6 +199,63 @@ func biliSongKey(title, edition string) string {
 	return biliKey(title)
 }
 
+// IsTaggedClip reports whether a Bilibili upload has only a channel label
+// for a credit. Explicit singers and versions require a recording match.
+func IsTaggedClip(track media.Track, q lyrics.Query) bool {
+	if track.RecordingSource() != media.PluginSource("bilibili", "bilibili") {
+		return false
+	}
+	_, tagged := biliTitle(track)
+	return tagged && q.Artist == "" && biliEdition(q.Title) == VersionStudio && track.DurationMs >= 60_000 &&
+		len([]rune(biliKey(q.Title))) >= 2 && !biliMedley.MatchString(q.Title)
+}
+
+// RankVideoLyrics keeps a single timing policy for the whole shortlist:
+// providers may try a second index without reporting which one succeeded.
+func RankVideoLyrics(track media.Track, q lyrics.Query, songs []media.Track) (indexes []int, plain bool) {
+	if !IsTaggedClip(track, q) {
+		return RankVideoSongs(q.Title, q.Artist, track.DurationMs, songs), false
+	}
+	// Without a singer credit, require the literal name (e.g. 轨迹 vs
+	// 軌跡). The latter can be a different song in another language.
+	title, duration := q.Title, track.DurationMs
+	var fallback []int
+	best, second := -1, -1
+	bestCost, secondCost := 0, 0
+	for i, song := range songs[:min(len(songs), 15)] {
+		if !strings.EqualFold(strings.TrimSpace(song.Title), title) || song.DurationMs <= 0 {
+			continue
+		}
+		delta := max(duration, song.DurationMs) - min(duration, song.DurationMs)
+		if delta > 10_000 {
+			// Skip short snippets and compilations. A video excerpt may
+			// be as short as half the song; a longer video is less likely.
+			if len(fallback) == 2 || song.DurationMs < duration-duration/6 || song.DurationMs/2 > duration {
+				continue
+			}
+			if len(fallback) == 0 || biliKey(song.ArtistNames()) == biliKey(songs[fallback[0]].ArtistNames()) {
+				fallback = append(fallback, i)
+			}
+			continue
+		}
+		// Prefer prominent results over near ties in length: a same-name
+		// song further down the list may be a different composition.
+		cost := delta + i*500
+		if best < 0 || cost < bestCost {
+			second, secondCost = best, bestCost
+			best, bestCost = i, cost
+		} else if second < 0 || cost < secondCost {
+			second, secondCost = i, cost
+		}
+	}
+	// A late hit on length alone is weaker evidence than the top song
+	// for a stream excerpt. In that case only offer the words.
+	if best < 0 || (best >= 4 && len(fallback) > 0 && fallback[0] == 0) {
+		return fallback, len(fallback) > 0
+	}
+	return videoShortlist(songs, best, second, secondCost-bestCost, false), false
+}
+
 // RankVideoSongs returns indexes into one provider's search results. Use
 // only the current part's query: the parent upload may name unrelated songs.
 func RankVideoSongs(title, artist string, duration int, songs []media.Track) []int {
@@ -237,11 +317,15 @@ func RankVideoSongs(title, artist string, duration int, songs []media.Track) []i
 	if best < 0 {
 		return nil
 	}
+	return videoShortlist(songs, best, second, bestScore-secondScore, credit != "")
+}
+
+func videoShortlist(songs []media.Track, best, second, gap int, credited bool) []int {
 	if second < 0 {
 		return []int{best}
 	}
-	if biliKey(songs[best].Title) != biliKey(songs[second].Title) || credit == "" && biliKey(songs[best].ArtistNames()) != biliKey(songs[second].ArtistNames()) {
-		if bestScore-secondScore < 1500 {
+	if biliKey(songs[best].Title) != biliKey(songs[second].Title) || !credited && biliKey(songs[best].ArtistNames()) != biliKey(songs[second].ArtistNames()) {
+		if gap < 1500 {
 			return nil
 		}
 		return []int{best}

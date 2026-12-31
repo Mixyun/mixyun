@@ -635,7 +635,7 @@ func isSong(t media.Track) bool { return !t.Video }
 
 // videoNote is the note of the lyrics of a music video its song's
 // synchronized lyrics don't keep time with, whichever lyrics show.
-const videoNote = "Not synced: the song's synced lyrics don't match this video."
+const videoNote = lyricssources.VideoNote
 
 // timeSlack is how much longer or shorter than its song a music video may
 // be for the song's synchronized lyrics to keep time with it: YouTube
