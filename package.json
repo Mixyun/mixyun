@@ -1,6 +1,6 @@
 {
   "name": "mixyun",
-  "version": "0.9.2",
+  "version": "1.0.0-beta.1",
   "private": true,
   "type": "module",
   "description": "YouTube Music, Spotify, local files and self-hosted libraries in one player. One search, one queue, mixed playlists, synced lyrics, themes and plugins.",

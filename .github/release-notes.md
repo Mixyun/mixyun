@@ -15,12 +15,12 @@
 | **Any Linux**, sandboxed, Arm64 | [`mixyun-{version}-linux-arm64.flatpak`](https://github.com/{repo}/releases/download/{tag}/mixyun-{version}-linux-arm64.flatpak): `flatpak install ./mixyun-{version}-linux-arm64.flatpak`, which fetches the GNOME runtime from Flathub the first time |
 | **Android** 8 and later, phones and tablets | [`mixyun-{version}-android.apk`](https://github.com/{repo}/releases/download/{tag}/mixyun-{version}-android.apk), for every chip, or the smaller one of your phone's chip: [`-arm64-v8a.apk`](https://github.com/{repo}/releases/download/{tag}/mixyun-{version}-android-arm64-v8a.apk), nearly every phone since 2017, [`-armeabi-v7a.apk`](https://github.com/{repo}/releases/download/{tag}/mixyun-{version}-android-armeabi-v7a.apk), older and low-cost ones, or [`-x86_64.apk`](https://github.com/{repo}/releases/download/{tag}/mixyun-{version}-android-x86_64.apk), Chromebooks. Open it on the phone, and let the browser install apps when Android asks; the next one installs over it |
 | **Any Linux**, x64 or Arm64 | `mixyun-{version}-linux-<arch>.tar.gz` and [`install.sh`](https://github.com/{repo}/releases/download/{tag}/install.sh) side by side, then `sh install.sh` |
-| **Terminal client (`mixyun`)**, Linux, macOS and Windows (x64 & Arm64) | `mixyun-{version}-<os>-<arch>.tar.gz` (or `.zip` on Windows): run `mixyun`. Keep both files together for scripts that use `mixyun-tui` |
+| **Terminal client (`mixyun`)**, Linux, macOS and Windows (x64 & Arm64) | `mixyun-tui-{version}-<os>-<arch>.tar.gz` (or `.zip` on Windows): run `mixyun`. Keep both files together for scripts that use `mixyun-tui` |
 
 **First launch on macOS.** The app is not notarized yet: open it once from System Settings › Privacy & Security › Open Anyway, or run `xattr -dr com.apple.quarantine /Applications/MixYun.app`.
 
 **First launch on Windows.** The installer is not signed yet: if SmartScreen warns, choose More info › Run anyway.
 
-**Playing music.** NetEase Cloud Music plays as it is; sign in to it in Settings › Accounts for your library and its higher qualities. Spotify needs Premium, and an app of your own, which the [setup guide](https://github.com/{repo}/blob/{tag}/docs/spotify.md) walks through.
+**Playing music.** Open Marketplace › Plugins to install a music source, including Local Music for folders on your computer. Connect your account from the plugin card. [Setup guide](https://github.com/{repo}/blob/{tag}/docs/getting-started.md)
 
 Verify downloads with `SHA256SUMS`.

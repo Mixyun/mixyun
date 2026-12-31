@@ -55,6 +55,16 @@ func TestReleases(t *testing.T) {
 	}
 }
 
+func TestPrereleaseMetadata(t *testing.T) {
+	got, err := metainfo("<releases/>", "## [1.0.0-beta.1] - 2027-01-01\n")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(got, `<release version="1.0.0-beta.1" date="2027-01-01" type="development">`) {
+		t.Errorf("unexpected prerelease metadata: %s", got)
+	}
+}
+
 func TestMetainfo(t *testing.T) {
 	tmpl := "<component>\n  <id>x</id>\n  <releases/>\n</component>\n"
 	got, err := metainfo(tmpl, changelog)
@@ -131,7 +141,7 @@ func TestFlatpakFiles(t *testing.T) {
 	if c.License != pkg.License {
 		t.Errorf("project_license %q, package.json's license %q", c.License, pkg.License)
 	}
-	headings := regexp.MustCompile(`(?m)^## \[(\d+\.\d+\.\d+)\] - `).FindAllStringSubmatch(log, -1)
+	headings := regexp.MustCompile(`(?m)^## \[([^\]]+)\] - `).FindAllStringSubmatch(log, -1)
 	if len(c.Releases) == 0 || len(c.Releases) != len(headings) {
 		t.Fatalf("%d releases in the metadata, %d in CHANGELOG.md", len(c.Releases), len(headings))
 	}

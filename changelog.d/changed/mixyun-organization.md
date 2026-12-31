@@ -1,1 +1,0 @@
-- Move release checks and marketplace links to the MixYun organization and recognize installations from the previous GitHub registry.

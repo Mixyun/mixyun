@@ -1,1 +1,0 @@
-- A busy music plugin now has its own limits on concurrent requests, timers and response sizes. Plugin diagnostics distinguish resource limits from service failures.

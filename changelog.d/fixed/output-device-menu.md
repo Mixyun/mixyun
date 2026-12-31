@@ -1,1 +1,0 @@
-- Keep the output device menu above the Linux player bar so releasing the opening click cannot select a device by accident.
