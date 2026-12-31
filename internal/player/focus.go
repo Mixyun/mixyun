@@ -5,6 +5,8 @@ import (
 	"time"
 )
 
+const focusPauseDelay = 1500 * time.Millisecond
+
 // All decisions run on the player goroutine, including a second Pause
 // while already paused. The right to resume never survives a new load.
 type audioFocus struct {
@@ -13,8 +15,10 @@ type audioFocus struct {
 	parent  context.Context
 	ctx     context.Context
 	stop    context.CancelFunc
-	// busy is set while another app's audio is active.
-	busy bool
+	// pending waits out short notifications. Once confirmed or manually
+	// overridden, the interruption stays busy until the quiet period ends.
+	pending *time.Timer
+	busy    bool
 	// override is set when the user plays or changes tracks during an
 	// interruption: the same other stream must not pause the track chosen
 	// during it. It ends when the other stream goes quiet or the user pauses.
@@ -49,6 +53,10 @@ func (p *Player) localPlayback() bool {
 // nothing: a later interruption still pauses it.
 func (p *Player) userFocus() {
 	f := &p.focus
+	if f.pending != nil {
+		f.cancelPending()
+		f.busy = true
+	}
 	if f.enabled && (p.s.Interrupted || f.busy || f.override) {
 		f.override = true
 	}
@@ -67,6 +75,7 @@ func (p *Player) followAudio() {
 		f.stop()
 		f.stop, f.ctx = nil, nil
 		f.busy = false
+		f.cancelPending()
 		f.cancelQuiet()
 		if !p.s.Loading {
 			f.override = false
@@ -84,6 +93,13 @@ func (p *Player) followAudio() {
 	})
 }
 
+func (f *audioFocus) cancelPending() {
+	if f.pending != nil {
+		f.pending.Stop()
+		f.pending = nil
+	}
+}
+
 func (f *audioFocus) cancelQuiet() {
 	if f.quiet != nil {
 		f.quiet.Stop()
@@ -95,6 +111,9 @@ func (f *audioFocus) cancelQuiet() {
 // tracks or during a route change. A lost server never means silence.
 func (p *Player) activity(active, known bool) {
 	f := &p.focus
+	if !known || !active {
+		f.cancelPending()
+	}
 	if !known || active {
 		f.cancelQuiet()
 	}
@@ -106,10 +125,21 @@ func (p *Player) activity(active, known bool) {
 			f.busy = true
 			return
 		}
-		if !f.busy {
+		if f.busy || f.pending != nil {
+			return
+		}
+		// Observers report changes only. Require continuous activity and
+		// ignore a callback already queued when its timer was canceled.
+		var timer *time.Timer
+		timer = p.after(focusPauseDelay, func() {
+			if f.pending != timer || f.ctx.Err() != nil {
+				return
+			}
+			f.pending = nil
 			f.busy = true
 			p.interrupt(false)
-		}
+		})
+		f.pending = timer
 		return
 	}
 	if f.override && !f.busy {

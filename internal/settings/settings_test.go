@@ -31,6 +31,15 @@ func TestLaunchDefaults(t *testing.T) {
 	}
 }
 
+func TestAutoPauseOptIn(t *testing.T) {
+	for input, want := range map[string]bool{`{}`: false, `{"autoPause":false}`: false, `{"autoPause":true}`: true} {
+		s, err := Decode([]byte(input))
+		if err != nil || s.AutoPause != want {
+			t.Errorf("%s: autoPause = %v, want %v, error = %v", input, s.AutoPause, want, err)
+		}
+	}
+}
+
 func TestDefaultIsClean(t *testing.T) {
 	d := Default()
 	a, _ := json.Marshal(d)

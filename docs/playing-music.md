@@ -36,10 +36,11 @@ A track that loads can't be paused or moved until you hear it: the play button s
 
 ## When another app plays audio
 
-Start a video or take a call and MixYun pauses the music playing on this device. On desktop it waits about three quarters of a second after the last other stream stops, so a short gap between clips keeps the music paused. Casting and Spotify Connect playback continue on the other device.
+**Settings › Playback › Sound › Pause when another app plays audio** is off by default. To enable it from the [terminal](terminal.md#cli-commands), use `mixyun auto-pause on`. If notifications interrupt your music after an update, turn the setting off or run `mixyun auto-pause off`.
+
+On desktop, MixYun pauses local music only after it detects other audio playing continuously for 1.5 seconds. This lets short notification sounds pass. Separate bursts don't add up if the monitor detects a gap. MixYun resumes about 0.75 seconds after the last other stream stops, so a short gap between clips keeps the music paused. Casting and Spotify Connect playback continue on the other device.
 
 - **Pause** keeps the music paused, even if you send it during an automatic pause. **Play**, **Next**, **Previous** or choosing another track lets you listen again during the interruption, and the track you chose keeps playing until the other audio stops; it doesn't carry over to a later interruption. Turning the setting off cancels the pending resume.
-- **Settings › Playback › Sound › Pause when another app plays audio** is on by default. In the [terminal](terminal.md#cli-commands), use `mixyun auto-pause off` to turn it off.
 - MixYun checks playback status locally and records no sound. An app that keeps an active stream open while playing silence can still cause a pause.
 - Linux uses `pw-dump` for native PipeWire streams and falls back to PulseAudio (including PipeWire's PulseAudio server). Windows uses audio sessions. On Mac this needs macOS 14.2 or later. Android and iOS depend on the interruptions and playback activity the system reports. Some apps can mix audio without notifying MixYun, and the system can prevent resuming after a call.
 

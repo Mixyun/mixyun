@@ -891,6 +891,7 @@ func (p *Player) poke() {
 
 func (p *Player) run() {
 	defer close(p.done)
+	defer p.focus.cancelPending()
 	defer p.focus.cancelQuiet()
 	for {
 		p.mu.Lock()

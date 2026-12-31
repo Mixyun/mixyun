@@ -3,6 +3,7 @@ package player
 import (
 	"context"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/mixyun/mixyun/internal/media"
@@ -10,13 +11,70 @@ import (
 
 func focusHarness(t *testing.T) *harness {
 	t.Helper()
-	h := newHarness(t, Saved{})
+	h := newHarness(t, Saved{}, func(f *fakeServices) { f.settings.AutoPause = true })
 	h.p.PlayTracks(tracks("a", "b"), 0)
 	h.wait("a playing", playing("a"))
 	return h
 }
 
 func interrupted(p *Player) bool { return p.s.Interrupted && !p.s.Playing && p.paused }
+
+func TestAudioFocusRequiresContinuousActivity(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		h := focusHarness(t)
+		ob := nextObserver(t, watchFocus(t, h.p))
+		// A quiet gap or a disconnected monitor breaks the streak. Even
+		// together, several short bursts must never pause the stream.
+		for _, known := range []bool{true, true, false} {
+			ob.report(true, true)
+			time.Sleep(time.Second)
+			ob.report(false, known)
+			time.Sleep(100 * time.Millisecond)
+		}
+		ob.report(true, true)
+		time.Sleep(time.Second)
+		ob.report(true, true) // a duplicate must not restart the delay
+		time.Sleep(499 * time.Millisecond)
+		if !h.p.State().Playing || h.stream.count("pause") != 0 {
+			t.Fatal("short audio interrupted playback")
+		}
+		time.Sleep(2 * time.Millisecond)
+		h.on(func(p *Player) {
+			if !interrupted(p) || h.stream.count("pause") != 1 {
+				t.Error("sustained audio did not pause once after 1.5 seconds")
+			}
+		})
+		ob.report(false, true)
+		time.Sleep(749 * time.Millisecond)
+		if h.p.State().Playing {
+			t.Fatal("resumed before the quiet period ended")
+		}
+		time.Sleep(2 * time.Millisecond)
+		if !h.p.State().Playing {
+			t.Fatal("did not resume after the quiet period")
+		}
+	})
+}
+
+func TestAudioFocusNextDuringDelay(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		h := focusHarness(t)
+		observers := watchFocus(t, h.p)
+		ob := nextObserver(t, observers)
+		ob.report(true, true)
+		time.Sleep(time.Second)
+		h.p.Next()
+		h.wait("b playing", playing("b"))
+		ob = nextObserver(t, observers)
+		ob.report(true, true)
+		time.Sleep(2 * time.Second)
+		h.on(func(p *Player) {
+			if !playing("b")(p) || p.s.Interrupted || p.focus.pending != nil {
+				t.Error("pending interruption followed the user to the next track")
+			}
+		})
+	})
+}
 
 func TestAudioFocus(t *testing.T) {
 	h := focusHarness(t)
@@ -120,11 +178,10 @@ func TestInterruptionHonorsUser(t *testing.T) {
 	}
 }
 
-func TestAutoPauseOff(t *testing.T) {
-	h := focusHarness(t)
-	s := h.svc.Settings()
-	s.AutoPause = false
-	h.p.SettingsChanged(s)
+func TestAutoPauseOffByDefault(t *testing.T) {
+	h := newHarness(t, Saved{})
+	h.p.PlayTracks(tracks("a"), 0)
+	h.wait("a playing", playing("a"))
 	h.p.WatchAudio(func(context.Context, func(bool, bool)) { t.Error("watch started with auto-pause off") })
 	h.on(func(p *Player) {
 		if p.focus.stop != nil {
@@ -139,6 +196,26 @@ func TestAutoPauseOff(t *testing.T) {
 	h.on(func(p *Player) {
 		if p.s.Playing || p.s.Interrupted || !p.paused {
 			t.Error("unexpected resume")
+		}
+	})
+}
+
+func TestAutoPauseDisabledDuringPlayback(t *testing.T) {
+	h := focusHarness(t)
+	ob := nextObserver(t, watchFocus(t, h.p))
+	ob.report(true, true)
+	s := h.svc.Settings()
+	s.AutoPause = false
+	h.p.SettingsChanged(s)
+	select {
+	case <-ob.ctx.Done():
+	case <-time.After(time.Second):
+		t.Fatal("watch still running after disabling auto-pause")
+	}
+	ob.report(true, true)
+	h.on(func(p *Player) {
+		if p.focus.stop != nil || p.focus.pending != nil || p.paused || !playing("a")(p) {
+			t.Error("old monitor interrupted playback after disabling auto-pause")
 		}
 	})
 }
@@ -159,6 +236,7 @@ func TestPhoneInterruptionAfterEngineStopped(t *testing.T) {
 func TestAudioFocusSpotify(t *testing.T) {
 	for _, local := range []bool{true, false} {
 		h := newHarness(t, Saved{}, func(f *fakeServices) {
+			f.settings.AutoPause = true
 			f.prepare = onDevice
 			if local {
 				f.prepare = here

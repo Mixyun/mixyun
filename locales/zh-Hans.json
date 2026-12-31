@@ -1587,7 +1587,7 @@
   "phoneMusicSettingsGroup": "此设备上的音乐",
   "playbackActiveDevice": "当前活动设备",
   "playbackAutoPause": "其他应用播放声音时自动暂停",
-  "playbackAutoPauseDesc": "其他应用停止播放后自动恢复。手动暂停后不会恢复。只检测播放状态，不录音。",
+  "playbackAutoPauseDesc": "桌面端检测到其他应用连续播放 1.5 秒才暂停。对方停止后自动恢复，手动暂停除外。只检测播放状态，不录音。",
   "playbackAutoSource": "播放失败时自动换源",
   "playbackAutoSourceDesc": "优先本地，最多换源两次。可能发送歌名和歌手。",
   "playbackAutoSourceNotice": "原音源播放失败，已切换到{source}。",
