@@ -20,17 +20,18 @@ encrypted for your Windows account.
 ## YouTube Music
 
 Choose **sign in to youtube music** on the plugin card or in Settings ›
-Accounts. On desktop, choose a browser to sign in with Google. If you
-already use YouTube Music in a browser, choose **Import from a browser**.
+Accounts. On desktop, choose one of the browsers MixYun found. If yours
+is missing or you want to reuse an existing Firefox or Zen session,
+choose **Import from a browser** and select it from the list.
 The dialog closes after a successful sign-in. To switch channels, open
 **accounts** on the same card.
 
-![YouTube Music sign-in dialog with Sign in with Firefox, Import from a browser and More sign-in options](shots/accounts-youtube.webp)
+![YouTube Music sign-in dialog offering Chrome, Firefox, browser import and more sign-in options](shots/accounts-youtube.webp)
 
 ### The sign-in window
 
 Choose **More sign-in options › Sign in with Google in MixYun**. If MixYun
-finds neither Firefox nor Zen, the Google button appears on the first screen.
+finds no supported browser, the Google button appears on the first screen.
 MixYun opens Google's sign-in page in a new window. Sign in there as
 you would in a browser. What you type
 goes to Google only, so MixYun never sees your password, and it keeps
@@ -43,14 +44,21 @@ again later or from another network, or use one of the ways below.
 
 ### Sign in with your browser
 
-Choose **sign in with Firefox** or **sign in with Zen** if available:
+**Chrome, Edge, Brave, Chromium, Opera, Vivaldi, Helium and Safari:** choose
+your browser, then **Open YouTube Music** if you need to sign in. This opens
+a normal tab in the browser you chose. If you're already signed in, skip
+that step. Close the browser, return to MixYun and choose **import**.
+MixYun only reads the session when you confirm. See [Import from a
+browser](#import-from-a-browser) for profile options and platform limits.
+
+**Firefox and Zen:** choose **sign in with Firefox** or **sign in with Zen**
+to start a temporary session:
 
 1. The browser opens with a new, empty profile of its own, made for this
    sign-in alone, at YouTube Music's sign-in. Your own profiles, with
    their tabs, bookmarks and sign-ins, stay as they are: MixYun neither
    opens nor reads them.
-2. Sign in there, as in any browser. Google knows the browser, so it
-   doesn't refuse it as it may refuse the window.
+2. Sign in to Google there.
 3. Once YouTube Music is signed in, MixYun takes the session from the new
    profile, keeps YouTube's cookies alone, encrypted on your computer, as
    the window does, closes the browser and deletes the profile.
@@ -59,11 +67,6 @@ Closing the browser or choosing **cancel** ends the sign-in, as
 do 10 minutes without one; the profile is deleted then too. On macOS,
 Firefox and Zen go on running once you close their last window: quit them
 to end it.
-
-Chrome, Edge and the other browsers made from Chromium aren't offered.
-One that another program opens tells the pages so, and Google then refuses
-the sign-in with "This browser or app may not be secure". To sign in with
-one of them, use **Import from a browser**, below.
 
 - **Where MixYun looks.** On Windows, where each browser installs, and
   the browsers Windows knows from the registry; on macOS, in Applications
@@ -75,8 +78,8 @@ one of them, use **Import from a browser**, below.
 - **How it reads the session.** Firefox and Zen keep the cookies in the
   profile's own cookie store, which MixYun reads. Nothing listens on the
   network.
-- If MixYun quits while you sign in, it closes the browser, and deletes
-  what's left of the profile at its next start.
+- If MixYun quits during a temporary sign-in, it closes the temporary
+  browser and deletes what's left of the profile at its next start.
 
 ### Import from a browser
 
@@ -86,7 +89,7 @@ that session:
 1. Sign in to music.youtube.com in the browser, if you aren't.
 2. **Close the browser.** While it runs, it may hold its cookies, or not
    have saved a new sign-in yet.
-3. In the sign-in dialog, choose **Import from a browser** and confirm the
+3. In the sign-in dialog, choose **Import from a browser** and select the
    browser. To change the default profile, choose **Use another profile**
    and enter its name or folder.
 4. Choose **import**.

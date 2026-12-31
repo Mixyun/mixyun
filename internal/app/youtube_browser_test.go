@@ -28,8 +28,34 @@ func TestYouTubeSignInBrowsers(t *testing.T) {
 	a, _ := cookieApp(t, signedIn(true))
 	fakeBrowsers(a, foundBrowsers, nil)
 	got := (&Accounts{a}).YouTubeSignInBrowsers()
-	if want := []YouTubeBrowser{{ID: "firefox", Name: "Firefox"}, {ID: "zen", Name: "Zen"}}; !slices.Equal(got, want) {
+	if want := []YouTubeSignInBrowser{{ID: "firefox", Name: "Firefox"}, {ID: "zen", Name: "Zen"}}; !slices.Equal(got, want) {
 		t.Errorf("listed %v, want %v", got, want)
+	}
+}
+
+func TestOpenYouTubeMusic(t *testing.T) {
+	a, requests := cookieApp(t, signedIn(true))
+	chrome := browser.Browser{ID: "chrome", Name: "Chrome", Engine: browser.External, Path: "google-chrome"}
+	fakeBrowsers(a, []browser.Browser{foundBrowsers[0], chrome}, func(context.Context, browser.Browser, browser.Options) ([]*http.Cookie, error) {
+		t.Fatal("ordinary tab started temporary sign-in")
+		return nil, nil
+	})
+	var opened []browser.Browser
+	a.opts.Browsers.Open = func(b browser.Browser) error { opened = append(opened, b); return nil }
+	s := &Accounts{a}
+	if !s.YouTubeSignInBrowsers()[1].External {
+		t.Fatal("Chrome should need confirmation")
+	}
+	for _, id := range []string{"firefox", "edge", "/tmp/browser"} {
+		if s.OpenYouTubeMusic(id) == nil {
+			t.Errorf("allowed %q", id)
+		}
+	}
+	if _, err := s.YouTubeBrowserLogin(t.Context(), "chrome"); err == nil {
+		t.Fatal("temporary sign-in accepted Chrome")
+	}
+	if err := s.OpenYouTubeMusic("chrome"); err != nil || !slices.Equal(opened, []browser.Browser{chrome}) || requests.Load() != 0 {
+		t.Fatalf("opened %v, error %v, requests %d", opened, err, requests.Load())
 	}
 }
 

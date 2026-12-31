@@ -7,9 +7,8 @@
 //
 // It reads the cookies of a browser made from Firefox from the profile's
 // own cookie store, an SQLite file, which a reader of its own reads
-// (sqlite.go). It opens no browser made from Chromium: one MixYun drives
-// tells the pages it opens so (navigator.webdriver), and Google won't sign
-// in to such a browser, "This browser or app may not be secure".
+// (sqlite.go). Find also lists browsers that can open an ordinary tab for
+// a separate, user-confirmed import. SignIn never drives those browsers.
 package browser
 
 import (
@@ -27,6 +26,8 @@ type Engine int
 const (
 	// Firefox is the engine of Firefox and Zen.
 	Firefox Engine = iota + 1
+	// External browsers only support opening a URL in the user's browser.
+	External
 )
 
 // Browser is a browser installed on this computer.

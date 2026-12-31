@@ -1784,13 +1784,13 @@ func (msgs Messages) AccountSettingsYouTubeImportButton() string {
 	return Catalog.Format(msgs.locale, "accountSettingsYouTubeImportButton", nil)
 }
 
-// AccountSettingsYouTubeImportDesc says "Already signed in to YouTube Music? Close that browser first, then import its session."
+// AccountSettingsYouTubeImportDesc says "Sign in to YouTube Music in this browser if needed. Then close the browser and choose Import here."
 // in the language the app shows.
 func AccountSettingsYouTubeImportDesc() string {
 	return Catalog.Say("accountSettingsYouTubeImportDesc", nil)
 }
 
-// AccountSettingsYouTubeImportDesc says "Already signed in to YouTube Music? Close that browser first, then import its session."
+// AccountSettingsYouTubeImportDesc says "Sign in to YouTube Music in this browser if needed. Then close the browser and choose Import here."
 // in the language of msgs.
 func (msgs Messages) AccountSettingsYouTubeImportDesc() string {
 	return Catalog.Format(msgs.locale, "accountSettingsYouTubeImportDesc", nil)
@@ -31388,25 +31388,49 @@ func (msgs Messages) WidgetsTryAgain() string {
 	return Catalog.Format(msgs.locale, "widgetsTryAgain", nil)
 }
 
-// YoutubeBrowserAbout says "Sign in to Google in a temporary browser window. It closes automatically when you’re done."
+// YoutubeBrowserAbout says "Choose a browser to sign in to YouTube Music."
 // in the language the app shows.
 func YoutubeBrowserAbout() string {
 	return Catalog.Say("youtubeBrowserAbout", nil)
 }
 
-// YoutubeBrowserAbout says "Sign in to Google in a temporary browser window. It closes automatically when you’re done."
+// YoutubeBrowserAbout says "Choose a browser to sign in to YouTube Music."
 // in the language of msgs.
 func (msgs Messages) YoutubeBrowserAbout() string {
 	return Catalog.Format(msgs.locale, "youtubeBrowserAbout", nil)
 }
 
-// YoutubeBrowserForm says "MixYun opens the browser with a new, empty profile of its own, at YouTube Music's sign-in. Sign in there as in any br…"
+// YoutubeBrowserChoose says "Choose a browser"
+// in the language the app shows.
+func YoutubeBrowserChoose() string {
+	return Catalog.Say("youtubeBrowserChoose", nil)
+}
+
+// YoutubeBrowserChoose says "Choose a browser"
+// in the language of msgs.
+func (msgs Messages) YoutubeBrowserChoose() string {
+	return Catalog.Format(msgs.locale, "youtubeBrowserChoose", nil)
+}
+
+// YoutubeBrowserChromeWindows says "Recent versions of Chrome on Windows block imports. You may need to choose another browser."
+// in the language the app shows.
+func YoutubeBrowserChromeWindows() string {
+	return Catalog.Say("youtubeBrowserChromeWindows", nil)
+}
+
+// YoutubeBrowserChromeWindows says "Recent versions of Chrome on Windows block imports. You may need to choose another browser."
+// in the language of msgs.
+func (msgs Messages) YoutubeBrowserChromeWindows() string {
+	return Catalog.Format(msgs.locale, "youtubeBrowserChromeWindows", nil)
+}
+
+// YoutubeBrowserForm says "Choose a browser. Sign in with Firefox or Zen in a temporary profile, or open YouTube Music in Chrome, Chromium, Edge…"
 // in the language the app shows.
 func YoutubeBrowserForm() string {
 	return Catalog.Say("youtubeBrowserForm", nil)
 }
 
-// YoutubeBrowserForm says "MixYun opens the browser with a new, empty profile of its own, at YouTube Music's sign-in. Sign in there as in any br…"
+// YoutubeBrowserForm says "Choose a browser. Sign in with Firefox or Zen in a temporary profile, or open YouTube Music in Chrome, Chromium, Edge…"
 // in the language of msgs.
 func (msgs Messages) YoutubeBrowserForm() string {
 	return Catalog.Format(msgs.locale, "youtubeBrowserForm", nil)
@@ -31434,6 +31458,30 @@ func YoutubeBrowserNone() string {
 // in the language of msgs.
 func (msgs Messages) YoutubeBrowserNone() string {
 	return Catalog.Format(msgs.locale, "youtubeBrowserNone", nil)
+}
+
+// YoutubeBrowserOpen says "Open YouTube Music in {browser}"
+// in the language the app shows.
+func YoutubeBrowserOpen(browser string) string {
+	return Catalog.Say("youtubeBrowserOpen", map[string]any{"browser": browser})
+}
+
+// YoutubeBrowserOpen says "Open YouTube Music in {browser}"
+// in the language of msgs.
+func (msgs Messages) YoutubeBrowserOpen(browser string) string {
+	return Catalog.Format(msgs.locale, "youtubeBrowserOpen", map[string]any{"browser": browser})
+}
+
+// YoutubeBrowserOpenFailed says "Couldn’t open {browser}. Open YouTube Music in that browser yourself, or choose another browser."
+// in the language the app shows.
+func YoutubeBrowserOpenFailed(browser string) string {
+	return Catalog.Say("youtubeBrowserOpenFailed", map[string]any{"browser": browser})
+}
+
+// YoutubeBrowserOpenFailed says "Couldn’t open {browser}. Open YouTube Music in that browser yourself, or choose another browser."
+// in the language of msgs.
+func (msgs Messages) YoutubeBrowserOpenFailed(browser string) string {
+	return Catalog.Format(msgs.locale, "youtubeBrowserOpenFailed", map[string]any{"browser": browser})
 }
 
 // YoutubeBrowserSignInNotice says "Sign in to YouTube Music in {browser}"

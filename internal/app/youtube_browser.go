@@ -5,6 +5,9 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"os/exec"
+	"path/filepath"
+	"runtime"
 	"slices"
 	"time"
 
@@ -17,10 +20,10 @@ import (
 const browserSignInTimeout = 10 * time.Minute
 
 // BrowserSignIn finds the browsers that sign in to YouTube Music, and runs
-// a sign-in in one, in place of the browsers installed: tests set it, and
-// either function left nil is the system's.
+// a sign-in in one. Tests can replace each operation independently.
 type BrowserSignIn struct {
 	Find   func() []browser.Browser
+	Open   func(b browser.Browser) error
 	SignIn func(ctx context.Context, b browser.Browser, opts browser.Options) ([]*http.Cookie, error)
 }
 
@@ -34,24 +37,57 @@ func (a *App) browsers() BrowserSignIn {
 	if b.Find == nil {
 		b.Find = browser.Find
 	}
+	if b.Open == nil {
+		b.Open = openYouTubeMusic
+	}
 	if b.SignIn == nil {
 		b.SignIn = browser.SignIn
 	}
 	return b
 }
 
-// YouTubeSignInBrowsers returns the browsers installed on this computer
-// that MixYun can open to sign in to YouTube Music, each with a profile
-// of its own: Firefox and Zen, as found.
-func (s *Accounts) YouTubeSignInBrowsers() []YouTubeBrowser {
-	var list []YouTubeBrowser
+// YouTubeSignInBrowser distinguishes a normal browser tab followed by
+// manual import from a temporary profile that completes automatically.
+type YouTubeSignInBrowser struct {
+	ID, Name string
+	External bool
+}
+
+func (s *Accounts) YouTubeSignInBrowsers() []YouTubeSignInBrowser {
+	var list []YouTubeSignInBrowser
 	for _, b := range s.a.browsers().Find() {
-		list = append(list, YouTubeBrowser{ID: b.ID, Name: b.Name})
+		list = append(list, YouTubeSignInBrowser{ID: b.ID, Name: b.Name, External: b.Engine == browser.External})
 	}
 	return list
 }
 
-// YouTubeBrowserLogin opens a browser of YouTubeSignInBrowsers with a new,
+// OpenYouTubeMusic opens only the selected installed browser. This does
+// not start a sign-in task, read a profile or take ownership of the browser.
+func (s *Accounts) OpenYouTubeMusic(id string) error {
+	ways := s.a.browsers()
+	for _, b := range ways.Find() {
+		if b.ID == id && b.Engine == browser.External {
+			return ways.Open(b)
+		}
+	}
+	return fmt.Errorf("MixYun no longer finds %q on this computer", id)
+}
+
+func openYouTubeMusic(b browser.Browser) error {
+	const url = "https://music.youtube.com/"
+	cmd := exec.Command(b.Path, url)
+	if runtime.GOOS == "darwin" {
+		bundle := filepath.Join(b.Path, "../../..")
+		cmd = exec.Command("/usr/bin/open", "-a", bundle, url)
+	}
+	if err := cmd.Start(); err != nil {
+		return err
+	}
+	go cmd.Wait()
+	return nil
+}
+
+// YouTubeBrowserLogin opens Firefox or Zen with a new,
 // empty profile of its own, at YouTube Music's sign-in, and signs MixYun
 // in with the session the user signs in to there. Once they did, the
 // browser closes and its profile is deleted, as when they close it first,
@@ -61,7 +97,7 @@ func (s *Accounts) YouTubeSignInBrowsers() []YouTubeBrowser {
 func (s *Accounts) YouTubeBrowserLogin(ctx context.Context, id string) (AccountsStatus, error) {
 	ways := s.a.browsers()
 	found := ways.Find()
-	i := slices.IndexFunc(found, func(b browser.Browser) bool { return b.ID == id })
+	i := slices.IndexFunc(found, func(b browser.Browser) bool { return b.ID == id && b.Engine == browser.Firefox })
 	if i < 0 {
 		return AccountsStatus{}, fmt.Errorf("MixYun no longer finds %q on this computer", id)
 	}

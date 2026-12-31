@@ -1,17 +1,14 @@
 # Signing in through a browser
 
-Settings › Accounts › YouTube Music signs in through a browser of the
-user's (#472), where Google refuses the sign-in window: `internal/browser`
-finds the browsers installed, and opens one with a profile of its own, made
-for the sign-in alone, at YouTube Music's sign-in. Once the profile holds
-YouTube's signing cookies, it takes them, closes the browser and deletes
-the profile, and `internal/app` (`youtube_browser.go`) signs in with them
-as every way does (`youtubeSignIn`), keeping those a request to
-music.youtube.com sends. The settings' row is `accounts_browser.go`.
+The YouTube Music dialog (`accounts_browser.go`) lists the supported browsers
+found by `internal/browser`. The user chooses a browser on the plugin card
+or in Settings › Accounts. Firefox and Zen can sign in through a temporary
+profile. Other browsers open a normal tab and require a separate import.
+Both paths finish through `youtubeSignIn` in `internal/app`.
 
 ## Finding the browsers
 
-`browser.Find` looks for Firefox and Zen, in that order, through a `system` that tests fake, so
+`browser.Find` lists browsers alphabetically through a `system` that tests fake, so
 that each system's search runs on every system:
 
 - **Windows**: where each installer puts the program, under Program Files,
@@ -25,7 +22,7 @@ that each system's search runs on every system:
   temporary folder: its profile goes in `~/snap/<name>/common`. MixYun's
   own Flatpak sees no program of the system, and finds none.
 
-## The profile
+## Temporary profiles (Firefox and Zen)
 
 Each sign-in makes a folder `mixyun-signin-*` in the temporary folder,
 readable by the user alone, and starts the browser with it, apart from the
@@ -54,14 +51,15 @@ The profile's `user.js` skips the first run's pages, and
   would read them too, but a Firefox under remote control tells the pages
   so (`navigator.webdriver`), which a sign-in page may refuse.
 
-## No browser made from Chromium
-
-Chrome, Edge, Brave, Chromium, Vivaldi and Helium aren't offered. The
-only way to read their cookies while they run is the DevTools protocol,
-and a Chromium under it tells the pages so (`navigator.webdriver`), even
-over `--remote-debugging-pipe`. Google's sign-in then refuses it: "This
-browser or app may not be secure".
-
 The sign-in is done once the cookies hold YouTube's signing cookie, and
 stopped changing from one read to the next, a second apart, as the site
 sets more once it comes back from Google.
+
+## Ordinary browser tabs
+
+For an external browser, choosing its button selects the corresponding
+importer. **Open YouTube Music** resolves the browser ID again and opens
+the fixed site URL in that application. MixYun does not control the tab,
+monitor the profile or close the browser. Only **import** starts
+`YouTubeImportCookies`. The separate import list also works for browsers
+that MixYun cannot launch, including Flatpak installations.
