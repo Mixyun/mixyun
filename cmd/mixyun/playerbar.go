@@ -446,7 +446,11 @@ func (s *shell) transportRow(deck bool) {
 	} else if s.phone.on {
 		row.Style(style.Width(style.Fill), style.Gap(0), style.Justify(style.SpaceBetween), style.Align(style.Center))
 		button = func(key, name, label string, main, disabled bool) ui.Element {
-			return s.sheetTransportButton(key, name, label, main, disabled).Style(s.phoneFlight(key, true))
+			b := s.sheetTransportButton(key, name, label, main, disabled)
+			if key == "previous" {
+				return b
+			}
+			return s.phone.pages.moveButton(b, key)
 		}
 	}
 	row.Children(func() {
@@ -494,7 +498,7 @@ func (s *shell) transportRow(deck bool) {
 		}
 		if s.phone.on && !deck {
 			ui.Row().Style(style.Gap(8), style.Align(style.Center)).Children(playback)
-			s.iconButton("sheet-queue", "queue", locales.PlayerQueue(), false, 22).Style(s.phoneFlight("queue", true), style.Width(44), style.Height(44)).OnClick(s.openPhoneQueue)
+			s.phone.pages.moveButton(s.iconButton("sheet-queue", "queue", locales.PlayerQueue(), false, 22), "queue").Style(style.Width(44), style.Height(44)).OnClick(s.openPhoneQueue)
 			return
 		}
 		playback()

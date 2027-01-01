@@ -27,12 +27,14 @@ func (s *shell) phoneHomeMusic(last *media.Track, liked, mixes string) {
 func (s *shell) phoneResumeCard(t media.Track) {
 	k := &s.lk
 	card := s.buttonBase().Key("tile-last").Label(locales.HomePlayAgain(t.Title)).Style(style.Radius(20), style.Padding(12), style.Gap(12), style.Align(style.Center), style.Justify(style.Start), style.Margin(0, 0, 10), ui.GradientFill(ui.LinearGradient{From: k.surface.Mix(k.text, 0.045), To: k.surface, Angle: 112}))
+	s.phone.pages.home = card
 	s.pressMotion(card, 0.98)
 	card.OnClick(func() {
 		if cur, ok := s.st.Current(); ok && cur.Track.ID == t.ID {
 			if !s.st.Playing && !s.st.Loading {
 				s.p.Toggle()
 			}
+			s.phone.pages.fromHome = true
 			s.openNowSheet()
 			return
 		}
@@ -40,16 +42,16 @@ func (s *shell) phoneResumeCard(t media.Track) {
 	})
 	card.Children(func() {
 		if len(t.Artwork) > 0 {
-			s.cover("last-art", t.Artwork, 68, false)
+			s.phone.pages.homeCover = s.cover("last-art", t.Artwork, 68, false)
 		} else {
-			ui.Icon(icon("disc")).Style(style.FontSize(44), style.TextColor(k.accent))
+			s.phone.pages.homeCover = ui.Icon(icon("disc")).Style(style.FontSize(44), style.TextColor(k.accent))
 		}
 		ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(3)).Children(func() {
 			ui.Text(k.words(locales.HomeJumpBack())).Style(style.FontSize(k.smallSize()), style.TextColor(k.accent), style.SingleLine(true))
 			k.labelWeight(ui.Text(t.Title).Style(style.FontSize(k.size(1.12)), style.SingleLine(true)))
 			ui.Text(names(t.Artists)).Style(style.TextColor(k.muted), style.FontSize(k.smallSize()), style.SingleLine(true))
 		})
-		ui.Box().Style(style.Width(38), style.Height(38), style.Radius(19), style.Background(k.accent), style.NoShrink(true), style.Align(style.Center), style.Justify(style.Center)).Children(func() { ui.Icon(solidIcons["play"]).Style(style.TextColor(k.accentText), style.FontSize(22)) })
+		s.phone.pages.homeToggle = ui.Box().Style(style.Width(38), style.Height(38), style.Radius(19), style.Background(k.accent), style.NoShrink(true), style.Align(style.Center), style.Justify(style.Center)).Children(func() { ui.Icon(solidIcons["play"]).Style(style.TextColor(k.accentText), style.FontSize(22)) })
 	})
 }
 

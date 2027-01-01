@@ -724,9 +724,9 @@ func (s *shell) phonePlayerBar() {
 	k := &s.lk
 	bar := ui.Row().Key("phone-player").Style(mygostyle.Height(phoneBar), mygostyle.Padding(0, 8, 0, 10), mygostyle.Gap(2), mygostyle.Align(mygostyle.Center))
 	cur, playing := s.st.Current()
-	if playing {
-		bar.Style(ui.Animate(&ui.Transition{Match: phonePlayerID(cur.UID)}))
-	}
+	pg := &s.phone.pages
+	pg.dock = bar
+	pg.dockButtons = make(map[string]ui.Element)
 	bar.Children(func() {
 		if !playing {
 			s.buttonBase().Key("phone-pick").Label(locales.PlayerPickSomething()).Style(mygostyle.Grow(1), mygostyle.MinWidth(0), mygostyle.Height(mygostyle.Fill)).OnClick(s.focusSearch).Children(func() {
@@ -737,7 +737,6 @@ func (s *shell) phonePlayerBar() {
 			open := s.buttonBase().Key("phone-now").Style(mygostyle.Height(mygostyle.Fill), mygostyle.Overflow(mygostyle.Clip), mygostyle.Grow(1), mygostyle.MinWidth(0), mygostyle.Gap(10), mygostyle.Justify(mygostyle.Start), mygostyle.Cursor(mygostyle.CursorPointer)).Label(locales.PlayerOpenNowPlaying())
 			open.ContextMenu(func(m *ui.Menu) { s.trackMenu(m, t) })
 
-			var cover ui.Element
 			offset := ui.NewSignal(ui.Point{})
 			open.Draggable(offset, ui.DraggableOptions{Axis: mygostyle.Horizontal, Snap: func(_ ui.Point) ui.Point {
 				at := offset.Peek()
@@ -753,16 +752,13 @@ func (s *shell) phonePlayerBar() {
 			}})
 			open.OnClick(func() {
 				s.tick(feelLight)
-				s.phone.pages.fromBar = cur.UID
-				s.phone.pages.origin = cover.Bounds()
-				s.phone.pages.origin.X -= bar.Bounds().X
-				s.phone.pages.origin.Y -= bar.Bounds().Y
+				pg.fromHome = false
 				s.openNowSheet()
 			})
 			open.Children(func() {
 				ring := ui.Box().Style(mygostyle.Width(phoneArt), mygostyle.Height(phoneArt), mygostyle.Align(mygostyle.Center), mygostyle.Justify(mygostyle.Center), mygostyle.NoShrink(true))
 				s.phoneBarProgress(ring, open)
-				ring.Children(func() { cover = s.cover("phone-cover", t.Artwork, phoneArt-6, true) })
+				ring.Children(func() { pg.dockCover = s.cover("phone-cover", t.Artwork, phoneArt-6, true) })
 				ui.Column().Style(mygostyle.Grow(1), mygostyle.MinWidth(0), mygostyle.Gap(2)).Children(func() {
 					ui.Text(t.Title).Style(mygostyle.FontWeight(600), mygostyle.FontSize(k.size(0.93)), mygostyle.SingleLine(true), mygostyle.MinWidth(0))
 					line := func() string {
@@ -778,7 +774,8 @@ func (s *shell) phonePlayerBar() {
 		}
 		ui.DynamicOn(s.phoneToggleKey, func(phoneToggleKey) {
 			name, label := toggleOf(s.st)
-			toggle := s.sheetTransportButton("toggle", name, label, false, s.st.Loading || !playing && len(s.st.Queue) == 0).Style(s.phoneFlight("toggle", false), mygostyle.Width(44), mygostyle.Height(44))
+			toggle := s.sheetTransportButton("toggle", name, label, false, s.st.Loading || !playing && len(s.st.Queue) == 0).Style(mygostyle.Width(44), mygostyle.Height(44))
+			pg.dockButtons["toggle"] = toggle
 			if pulses(s.st) {
 				pulse := ui.Loop(900*time.Millisecond, ui.EaseInOut)
 				toggle.Style(ui.LiveOpacity(func() float32 { return 0.55 + 0.45*pulse.Get() }))
@@ -788,12 +785,12 @@ func (s *shell) phonePlayerBar() {
 				s.p.Toggle()
 			})
 		})
-		s.sheetTransportButton("next", "next", locales.PlayerNext(), false, !playing).Style(s.phoneFlight("next", false), mygostyle.Width(44), mygostyle.Height(44)).OnClick(func() {
+		pg.dockButtons["next"] = s.sheetTransportButton("next", "next", locales.PlayerNext(), false, !playing).Style(mygostyle.Width(44), mygostyle.Height(44)).OnClick(func() {
 			s.tick(feelLight)
 			s.nextTrack()
 		})
 		if len(s.st.Queue) > 0 {
-			s.iconButton("phone-queue", "queue", locales.PlayerQueue(), false, 22).Style(s.phoneFlight("queue", false), mygostyle.Width(44), mygostyle.Height(44), mygostyle.TextColor(k.text)).OnClick(func() {
+			pg.dockButtons["queue"] = s.iconButton("phone-queue", "queue", locales.PlayerQueue(), false, 22).Style(mygostyle.Width(44), mygostyle.Height(44), mygostyle.TextColor(k.text)).OnClick(func() {
 				s.openPhoneQueue()
 			})
 		}

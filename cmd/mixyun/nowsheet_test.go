@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/egoist/mygo/i18n"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/mixyun/mixyun/internal/app"
@@ -923,5 +924,109 @@ func TestPhoneFlight(t *testing.T) {
 	settle(tt)
 	if s.phone.pages.pageSignal().Peek() != sheetLyrics || toggle() != end {
 		t.Fatal("transport moved on entering lyrics")
+	}
+}
+
+func TestPhonePlayerReturn(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		w, h int
+		home bool
+	}{
+		{"dock", 360, 740, false}, {"home", 430, 900, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			asDevice(t, "android", tc.w, tc.h)
+			s := newTestShell(t)
+			if tc.home {
+				was := i18n.Locale()
+				i18n.SetLocaleFunc(func() string { return "zh-Hans" })
+				t.Cleanup(func() { i18n.SetLocaleFunc(func() string { return was }) })
+			}
+			tr := testTracks[0]
+			tr.Artwork = []media.Image{{URL: stageCoverURL, Width: 600, Height: 600}}
+			s.art.src = stageCover{}
+			s.loads["lyrics:"+tr.ID] = &loaded[lyrics.Lyrics]{done: true, value: lyrics.Lyrics{Synced: true, Lines: stageSong}}
+			s.p.PlayTracks([]media.Track{tr}, 0)
+			s.settle(t, func(st player.State) bool { return st.Playing && !st.Loading })
+			tt := testerOf(t, s, tc.w, tc.h)
+			tt.SetInsets(36, 0, 24, 0)
+			show(s, tt, "/")
+			coversLoad(t, s, tt)
+			settle(tt)
+			label := locales.PlayerOpenNowPlaying()
+			if tc.home {
+				label = locales.HomePlayAgain(tr.Title)
+			}
+			open := func() { tapOn(t, s, tt, label); settle(tt) }
+			open()
+			if !s.phone.sheet || s.phone.pages.fromHome != tc.home {
+				t.Fatal("wrong source")
+			}
+			x := float32(tc.w) / 2
+			fingerSwipe(tt, x, 260, x, 285)
+			if !s.phone.sheet || s.phone.pages.expand.Peek() != 1 {
+				t.Fatal("short pull did not spring back")
+			}
+			tt.FingerDown(ui.Point{X: x, Y: 260})
+			for i := 1; i <= 10; i++ {
+				tt.FingerMove(ui.Point{X: x, Y: 260 + float32(i)*10})
+				tt.Advance(16 * time.Millisecond)
+			}
+			if p := s.phone.pages.expand.Peek(); p <= 0 || p >= 1 {
+				t.Fatalf("drag progress %v", p)
+			}
+			tt.FingerUp(ui.Point{X: x, Y: 360})
+			tt.Advance(90 * time.Millisecond)
+			if dir := os.Getenv("MIXYUN_RENDER"); dir != "" {
+				saveRenderFrame(t, tt, dir, "return-"+tc.name)
+			}
+			dialog, ok := tt.AccessByRole(ui.RoleDialog, locales.NowPlayingTitle())
+			src, _ := s.phone.pages.source()
+			if !ok || dialog.Bounds.Y <= 0 || dialog.Bounds.Y >= src.Y || dialog.Bounds.W >= float32(tc.w) {
+				t.Fatalf("return %v toward %v", dialog.Bounds, src)
+			}
+			settle(tt)
+			if s.phone.sheet || s.phone.pages.expand.Peek() != 0 {
+				t.Fatal("100 DIP pull did not close player")
+			}
+			open()
+			tt.FingerDown(ui.Point{X: x, Y: 260})
+			for i := 1; i <= 2; i++ {
+				tt.FingerMove(ui.Point{X: x, Y: 260 + float32(i)*24})
+			}
+			tt.FingerUp(ui.Point{X: x, Y: 308})
+			settle(tt)
+			if s.phone.sheet {
+				t.Fatal("short flick did not close player")
+			}
+			open()
+			fingerSwipe(tt, x+90, 260, x-90, 260)
+			if s.phone.pages.pageSignal().Peek() != sheetLyrics {
+				t.Fatal("swipe did not open lyrics")
+			}
+			tt.Key(0, ui.KeyEscape)
+			tt.Advance(90 * time.Millisecond)
+			if dir := os.Getenv("MIXYUN_RENDER"); dir != "" {
+				saveRenderFrame(t, tt, dir, "lyrics-return-"+tc.name)
+			}
+			if p := s.phone.pages.expand.Peek(); p <= 0 || p >= 1 {
+				t.Fatalf("back from lyrics skipped return: %v", p)
+			}
+			settle(tt)
+			open()
+			tt.FingerDown(ui.Point{X: x, Y: 260})
+			tt.FingerMove(ui.Point{X: x, Y: 370})
+			tt.CancelPress()
+			settle(tt)
+			if !s.phone.sheet || s.phone.pages.expand.Peek() != 1 {
+				t.Fatal("cancelled drag closed player")
+			}
+			tapOn(t, s, tt, locales.NotchPanelClosePlayer())
+			settle(tt)
+			if s.phone.sheet {
+				t.Fatal("collapse button left player open")
+			}
+		})
 	}
 }
