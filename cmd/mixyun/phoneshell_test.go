@@ -894,3 +894,60 @@ func TestPhoneProgressRing(t *testing.T) {
 		t.Fatalf("ring at 0, 50 and 99 percent: %d, %d, %d", start, half, end)
 	}
 }
+
+func TestPhoneDrawerRelease(t *testing.T) {
+	const width = 390
+	asDevice(t, "android", width, 844)
+	s := newTestShell(t)
+	tt := testerOf(t, s, width, 844)
+	show(s, tt, "/")
+	settle(tt)
+	position := func() float32 {
+		r, ok := tt.Find(locales.RailExpand())
+		if !ok {
+			t.Fatal("missing Home menu")
+		}
+		return r.X
+	}
+	left := position()
+	for _, distance := range []float32{196, 148, 0} {
+		for _, dir := range []float32{1, -1} {
+			prev := position()
+			if distance == 0 {
+				label := locales.RailExpand()
+				if dir < 0 {
+					label = locales.RailCollapse()
+				}
+				if err := tt.Click(label); err != nil {
+					t.Fatal(err)
+				}
+			} else {
+				start := float32(54)
+				if dir < 0 {
+					start = 320
+				}
+				tt.FingerDown(ui.Point{X: start, Y: 180})
+				for i := 1; i <= 4; i++ {
+					tt.FingerMove(ui.Point{X: start + dir*distance*float32(i)/4, Y: 180})
+				}
+				prev = position()
+				tt.FingerUp(ui.Point{X: start + dir*distance, Y: 180})
+			}
+			for i := range 24 {
+				x := position()
+				if x < left-0.01 || x > left+width/2+0.01 || (x-prev)*dir < -0.01 {
+					t.Fatalf("drag %v, frame %d: Home moved %.2f -> %.2f, bounds %.2f..%.2f", dir*distance, i, prev, x, left, left+width/2)
+				}
+				prev = x
+				tt.Frame()
+			}
+			want := left
+			if dir > 0 {
+				want += width / 2
+			}
+			if abs32(position()-want) > 0.01 {
+				t.Fatalf("Home stopped at %v, want %v", position(), want)
+			}
+		}
+	}
+}

@@ -23,7 +23,9 @@ func (s *shell) phoneDrawer(routes func()) {
 	open := s.phone.drawer
 	c := ui.Current()
 	width := func() float32 { return c.Size().Get().Width / 2 }
-	shift := ui.NewAnimated(0, ui.Smooth)
+	// A spring inherits the last drag velocity even at the stop. Use the
+	// velocity only to choose the destination, then ease to it without overshoot.
+	shift := ui.NewAnimated(0, ui.Animation{Duration: 220 * time.Millisecond, Ease: ui.EaseOut})
 	target := func() float32 {
 		if open.Get() {
 			return width()
@@ -59,7 +61,10 @@ func (s *shell) phoneDrawer(routes func()) {
 				v := shift.Velocity()
 				flick := abs32(dx) >= 24 && c.Now().Sub(lastMove) < 80*time.Millisecond && abs32(v) > 500 && v*dx > 0
 				if abs32(dx) >= min(56, width()*0.32) || flick {
-					open.Set(dx > 0)
+					if want := dx > 0; want != open.Peek() {
+						open.Set(want)
+						return
+					}
 				}
 			}
 			shift.Set(target())
