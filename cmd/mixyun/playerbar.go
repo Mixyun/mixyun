@@ -447,9 +447,6 @@ func (s *shell) transportRow(deck bool) {
 		row.Style(style.Width(style.Fill), style.Gap(0), style.Justify(style.SpaceBetween), style.Align(style.Center))
 		button = func(key, name, label string, main, disabled bool) ui.Element {
 			b := s.sheetTransportButton(key, name, label, main, disabled)
-			if key == "previous" {
-				return b
-			}
 			return s.phone.pages.moveButton(b, key)
 		}
 	}
@@ -464,7 +461,7 @@ func (s *shell) transportRow(deck bool) {
 			} else if s.st.Repeat == player.RepeatOff {
 				mode = "inOrder"
 			}
-			s.iconButton("play-mode", mode, label, false, 22).Style(style.Width(44), style.Height(44)).OnClick(func() { s.tick(feelSelection); s.p.CyclePlayMode() })
+			s.iconButton("play-mode", mode, label, false, 22).Style(s.phone.pages.secondaryControl(), style.Width(44), style.Height(44)).OnClick(func() { s.tick(feelSelection); s.p.CyclePlayMode() })
 		} else {
 			s.iconButton("shuffle", "shuffle", locales.PlayerShuffle(), s.st.Shuffle, 18).Style(s.playerFlight("shuffle", deck)).OnClick(func() {
 				s.tick(feelSelection)
