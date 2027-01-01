@@ -4,6 +4,7 @@ package main
 // The queue opens above either page or directly from the floating player.
 
 import (
+	"runtime"
 	"time"
 
 	"github.com/egoist/mygo/style"
@@ -11,6 +12,7 @@ import (
 	"github.com/egoist/mygo/ui/mobile"
 
 	"github.com/mixyun/mixyun/internal/media"
+	"github.com/mixyun/mixyun/internal/screen"
 	"github.com/mixyun/mixyun/locales"
 )
 
@@ -181,6 +183,18 @@ func (pg *sheetPagerState) moveButton(button ui.Element, key string) ui.Element 
 	return button
 }
 
+// Match the glass at full size, then ease each corner into the floating
+// panel's radius as the sheet leaves the edges of the window.
+func sheetRadii(c screen.Corners, collapse float32) screen.Corners {
+	blend := sheetPhase(collapse, 0, 0.14)
+	floating := 28 - 8*collapse
+	radius := func(edge float32) float32 { return edge + (floating-edge)*blend }
+	return screen.Corners{
+		TopLeft: radius(c.TopLeft), TopRight: radius(c.TopRight),
+		BottomRight: radius(c.BottomRight), BottomLeft: radius(c.BottomLeft),
+	}
+}
+
 func (s *shell) nowSheet() {
 	c := ui.Current()
 	pg := &s.phone.pages
@@ -188,6 +202,10 @@ func (s *shell) nowSheet() {
 	shown := ui.NewSignal(false)
 	expand := ui.NewAnimated(0, ui.Animation{Spring: ui.SpringOptions{Duration: motionSlow}})
 	pg.expand = expand
+	var window screen.Window
+	if runtime.GOOS == "android" {
+		window, _ = screen.NewWindow()
+	}
 	ui.Watch(open.Get, func(on, _ bool) {
 		s.phone.sheet = on
 		if onPhone {
@@ -221,6 +239,16 @@ func (s *shell) nowSheet() {
 		}
 	})
 	ui.Show(shown, func() {
+		// Read once per opening and again on rotation or inset changes, never per frame.
+		corners := ui.NewMemo(func() screen.Corners {
+			c.Size().Get()
+			c.SafeArea().Get()
+			if window == nil {
+				return screen.Corners{}
+			}
+			radii, _ := window.RoundedCorners()
+			return radii
+		})
 		ui.Overlay(func() {
 			full := style.Of(style.Position(style.Absolute), style.Insets(0))
 			back := ui.Box().Style(full).Modal().OverlayShortcut(0, ui.KeyEscape, func() { open.Set(false) })
@@ -237,11 +265,13 @@ func (s *shell) nowSheet() {
 					q := 1 - p
 					y := r.Y*p + (sz.Height*0.8-r.Y)*p*q*q*q
 					inset := 32 * p * q
+					radii := sheetRadii(corners.Get(), p)
 					return style.Of(
 						style.Left(0), style.Top(0), style.X(r.X*p+inset), style.Y(y),
 						style.Width(sz.Width+(r.W-sz.Width)*p-2*inset),
 						style.Height(sz.Height+(r.H-sz.Height)*p),
-						style.Radius((20+8*q)*sheetPhase(p, 0, 0.14)), style.Opacity(sheetPhase(expand.Get(), 0, 0.03)),
+						style.Radius(radii.TopLeft, radii.TopRight, radii.BottomRight, radii.BottomLeft),
+						style.Opacity(sheetPhase(expand.Get(), 0, 0.03)),
 					)
 				}))
 				controls := newSheetControls(s, panel)
