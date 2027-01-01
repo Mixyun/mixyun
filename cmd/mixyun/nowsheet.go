@@ -27,6 +27,7 @@ type sheetPagerState struct {
 	dockCover, homeCover, homeToggle ui.Element
 	fromHome                         bool
 	expand                           *ui.Animated
+	covered                          *ui.Signal[bool]
 	dockButtons                      map[string]ui.Element
 }
 
@@ -205,6 +206,8 @@ func (s *shell) nowSheet() {
 	shown := ui.NewSignal(false)
 	expand := ui.NewAnimated(0, ui.Animation{Spring: ui.SpringOptions{Duration: motionSlow}})
 	pg.expand = expand
+	ui.Watch(func() bool { return shown.Get() && expand.Get() >= 1 }, func(full, _ bool) { pg.covered.Set(full) })
+	ui.OnCleanup(func() { pg.covered.Set(false) })
 	ui.Watch(open.Get, func(on, _ bool) {
 		s.phone.sheet = on
 		if onPhone {
@@ -214,8 +217,12 @@ func (s *shell) nowSheet() {
 			// Start after layout so the dock and its buttons have their final bounds.
 			if !shown.Peek() && !c.Preferences().ReduceMotion {
 				shown.Set(true)
+				// AfterFrame runs on every frame. Start only once so later
+				// frames cannot retarget the spring while the finger owns it.
+				started := false
 				ui.AfterFrame(func() {
-					if open.Peek() {
+					if !started && open.Peek() {
+						started = true
 						expand.Set(1)
 					}
 				})
@@ -241,7 +248,12 @@ func (s *shell) nowSheet() {
 		ui.Overlay(func() {
 			full := style.Of(style.Position(style.Absolute), style.Insets(0))
 			back := ui.Box().Style(full).Modal().OverlayShortcut(0, ui.KeyEscape, func() { open.Set(false) })
-			back.Style(style.Background(func() style.Color { return style.RGBA(0, 0, 0, 0.32*sheetPhase(expand.Get(), 0, 0.72)) }))
+			back.Style(style.Background(func() style.Color {
+				if pg.covered.Get() {
+					return style.Transparent
+				}
+				return style.RGBA(0, 0, 0, 0.32*sheetPhase(expand.Get(), 0, 0.72))
+			}))
 			back.Children(func() {
 				panel := ui.Column().Key("sheet-surface").Role(ui.RoleDialog).Label(locales.NowPlayingTitle()).Style(style.Position(style.Absolute), style.Overflow(style.Clip), style.Dynamic(func() style.Attr {
 					sz := c.Size().Get()
@@ -265,6 +277,9 @@ func (s *shell) nowSheet() {
 				}))
 				controls := newSheetControls(s, panel)
 				controls.expand = expand
+				controls.lyricsStill = ui.NewMemo(func() bool {
+					return pg.covered.Get() && !controls.paging.Get() && pg.pageSignal().Get() == sheetLyrics
+				})
 				s.dragPlayer(panel, controls)
 				panel.Children(func() {
 					view := ui.Box().Style(style.Position(style.Absolute), style.Left(0), style.Top(0), style.Dynamic(func() style.Attr {
@@ -402,12 +417,13 @@ func (s *shell) sheetBackground(full style.Attr) ui.Element {
 const sheetLyricsIdle = 5 * time.Second
 
 type sheetControls struct {
-	expand   *ui.Animated
-	hidden   *ui.Signal[bool]
-	ready    *ui.Signal[bool]
-	reading  *ui.Signal[bool]
-	paging   *ui.Signal[bool]
-	activity func()
+	expand      *ui.Animated
+	lyricsStill *ui.Memo[bool]
+	hidden      *ui.Signal[bool]
+	ready       *ui.Signal[bool]
+	reading     *ui.Signal[bool]
+	paging      *ui.Signal[bool]
+	activity    func()
 }
 
 func (ch *sheetControls) hiddenOnSheet() bool {
@@ -521,9 +537,21 @@ func (s *shell) nowSheetContent(controls *sheetControls) {
 					s.trackActionsButton(more, t, cur.UID, nil)
 				})
 			})
-			// Lyrics and translations can finish after the pager mounts.
+			// Keep text shaping off the first cover frame. Mount once, including
+			// for an early swipe, and retain the list on the return trip.
+			mounted := ui.NewSignal(false)
+			ui.Watch(func() bool {
+				return mounted.Get() || pg.pageSignal().Get() == sheetLyrics || controls.paging.Get() || controls.expand.Get() >= 0.3
+			}, func(needed, _ bool) {
+				if needed {
+					mounted.Set(true)
+				}
+			})
 			ui.Column().Style(style.Grow(1), style.MinHeight(0), details).Children(func() {
 				ui.Dynamic(func() {
+					if !mounted.Get() {
+						return
+					}
 					saved := s.lk
 					defer func() { s.lk = saved }()
 					s.lk = playerLook
@@ -669,7 +697,7 @@ func (s *shell) sheetPager(st *sheetPagerState, count int, controls *sheetContro
 	// Let the sleeve travel from the dock across the bottom of the pager.
 	paging := controls.paging
 	box.Style(style.Dynamic(func() style.Attr {
-		if controls.expand.Get() < 1 {
+		if !st.covered.Get() {
 			return style.Attr{}
 		}
 		return style.Overflow(style.Clip)

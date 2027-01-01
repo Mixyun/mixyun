@@ -51,6 +51,7 @@ func (s *shell) view() {
 	s.startPage()
 	s.kept = s.svc.Downloads.Snapshot()
 	s.applyZoom()
+	s.phone.pages.covered = ui.NewSignal(false)
 	s.usePhone()
 	if s.svc.System.RecordingPerformance() {
 		sz := c.Size().Peek()
@@ -99,7 +100,14 @@ func (s *shell) view() {
 		}, func(_ windowKey) {
 			if s.phone.on {
 				s.nowControls.reset(false)
-				s.phoneShell()
+				// Keep source geometry and scroll state available to the first
+				// drag frame, but skip the page and both glass bars at full cover.
+				ui.Column().Style(style.Grow(1), style.MinHeight(0), ui.LiveOpacity(func() float32 {
+					if s.phone.pages.covered.Get() {
+						return 0
+					}
+					return 1
+				})).Children(s.phoneShell)
 				s.overlay()
 				return
 			}

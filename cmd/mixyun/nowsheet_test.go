@@ -960,12 +960,27 @@ func TestPhonePlayerReturn(t *testing.T) {
 			}
 			open := func() { tapOn(t, s, tt, label); settle(tt) }
 			open()
+			if !s.phone.pages.covered.Peek() {
+				t.Fatal("full player left the page painting underneath")
+			}
 			if !s.phone.sheet || s.phone.pages.fromHome != tc.home {
 				t.Fatal("wrong source")
 			}
 			x := float32(tc.w) / 2
-			fingerSwipe(tt, x, 260, x, 285)
-			if !s.phone.sheet || s.phone.pages.expand.Peek() != 1 {
+			tt.FingerDown(ui.Point{X: x, Y: 260})
+			tt.FingerMove(ui.Point{X: x, Y: 285})
+			tt.Frame()
+			held := s.phone.pages.expand.Peek()
+			if held >= 1 || s.phone.pages.covered.Peek() {
+				t.Fatal("first pull did not expose the page")
+			}
+			tt.Advance(120 * time.Millisecond)
+			if got := s.phone.pages.expand.Peek(); got != held {
+				t.Fatalf("held player drifted from %v to %v", held, got)
+			}
+			tt.FingerUp(ui.Point{X: x, Y: 285})
+			settle(tt)
+			if !s.phone.sheet || !s.phone.pages.covered.Peek() || s.phone.pages.expand.Peek() != 1 {
 				t.Fatal("short pull did not spring back")
 			}
 			tt.FingerDown(ui.Point{X: x, Y: 260})

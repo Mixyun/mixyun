@@ -9,7 +9,7 @@ import { join } from "node:path";
 
 const moduleName = "github.com/egoist/mygo";
 
-function superellipse(dir) {
+function androidRenderer(dir) {
   const read = file => readFileSync(join(dir, file), "utf8");
   function update(file, edit) {
     const path = join(dir, file);
@@ -54,6 +54,23 @@ function superellipse(dir) {
     src = replace(src, section(src, "// The blurred rounded box", "\n#endif"), shadows);
     src = replace(src, "float d = sdRoundRect(", "float d = localValue(", 2);
     src = replace(src, "n += sdRoundRect(", "n += localValue(", 2);
+    // MyGo captures backdrops in a linearly filtered RGBA8 texture.
+    // Sample at the intersection of four texels to average a 2x2 block
+    // in one lookup. Keep the original edge and transparent-image rules.
+    const origin = "ivec2 o = uOrigin + ivec2(gl_FragCoord.xy) * uDown;";
+    src = replace(src, origin, origin + `
+    if (uMode == 0 && (uDown & 1) == 0 && all(lessThanEqual(o + ivec2(uDown - 1), uLimit))) {
+        vec2 texel = 1.0 / vec2(textureSize(uSrc, 0));
+        vec2 base = vec2(o.x - uShift.x, uShift.y - o.y + 1);
+        vec4 sum = vec4(0.0);
+        for (int y = 1; y < uDown; y += 2) {
+            for (int x = 1; x < uDown; x += 2) {
+                sum += textureLod(uSrc, (base + vec2(x, -y)) * texel, 0.0);
+            }
+        }
+        passColor = sum * (4.0 / float(uDown * uDown));
+        return;
+    }`);
     return shadowRadii(src);
   });
   update(gl + "classes.glsl", src => shadowRadii(replace(src, "sdRoundRect(", "localValue(", 2)));
@@ -69,7 +86,7 @@ function androidWorkspace(root) {
   for (const entry of readdirSync(dir, { recursive: true, withFileTypes: true })) {
     if (entry.isDirectory()) chmodSync(join(entry.parentPath, entry.name), 0o755);
   }
-  superellipse(dir);
+  androidRenderer(dir);
   execFileSync("go", ["work", "init", process.cwd()], { cwd: root });
   execFileSync("go", ["work", "edit", "-replace=" + moduleName + "=./mygo"], { cwd: root });
   return join(root, "go.work");

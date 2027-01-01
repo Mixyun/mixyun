@@ -1063,7 +1063,7 @@ func (s *shell) lyricsWith(o lyricsOptions) {
 				}
 				lineEl := ui.Column().Style(lineAttrs...)
 				lineEl.Blur(func() float64 {
-					if o.sheet != nil && (reading.Get() || o.sheet.paging.Get() || s.phone.pages.pageSignal().Get() != sheetLyrics) {
+					if o.sheet != nil && (!o.sheet.lyricsStill.Get() || reading.Get()) {
 						return 0
 					}
 					return float64(blurAnim.Get())
@@ -1244,7 +1244,7 @@ func (s *shell) lyricsWith(o lyricsOptions) {
 			}
 			rd := reading.Get()
 			pick := s.lyricPick.picking(t.ID)
-			still := o.sheet == nil || !o.sheet.paging.Get() && s.phone.pages.pageSignal().Get() == sheetLyrics
+			still := o.sheet == nil || o.sheet.lyricsStill.Get()
 			if synced && (largePage || active.Get() >= 0) && !rd && !pick && !s.move.fromBar && !s.move.leaving && still {
 				list.Mask(mask)
 			} else {

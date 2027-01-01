@@ -117,7 +117,19 @@ func themeEffects(th addons.Theme, chosen map[string]string) effects {
 // painted: the frames an animation asks for paint again without building
 // the view.
 func (s *shell) ground(root ui.Element) {
-	root.Draw(s.groundPaint())
+	paint := s.groundPaint()
+	if covered := s.phone.pages.covered; onPhone && covered != nil {
+		// The phone paints its animated theme outside the safe-area root.
+		// Wake it on the first frame that exposes the page again.
+		ui.Watch(covered.Get, func(_, _ bool) { root.Repaint() })
+		root.Draw(func(p *ui.Painter, r ui.Rect) {
+			if !covered.Peek() {
+				paint(p, r)
+			}
+		})
+	} else {
+		root.Draw(paint)
+	}
 	s.groundRoots = append(s.groundRoots, root)
 	ui.OnCleanup(func() {
 		s.groundRoots = slices.DeleteFunc(s.groundRoots, func(e ui.Element) bool { return e == root })

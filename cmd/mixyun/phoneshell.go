@@ -827,8 +827,8 @@ func (s *shell) phonePlayerBar() {
 			toggle := s.sheetTransportButton("toggle", name, label, false, s.st.Loading || !playing && len(s.st.Queue) == 0).Style(mygostyle.Width(44), mygostyle.Height(44))
 			pg.dockButtons["toggle"] = toggle
 			if pulses(s.st) {
-				pulse := ui.Loop(900*time.Millisecond, ui.EaseInOut)
-				toggle.Style(ui.LiveOpacity(func() float32 { return 0.55 + 0.45*pulse.Get() }))
+				pulse := playbackPulse(func() bool { return !pg.covered.Get() })
+				toggle.Style(ui.LiveOpacity(pulse))
 			}
 			toggle.OnClick(func() {
 				s.tick(feelLight)
@@ -857,7 +857,14 @@ func (s *shell) phoneBarProgress(bar, open ui.Element) {
 		return
 	}
 	ink, track := s.lk.phonePlayingInk(), s.lk.text.Alpha(0.14)
-	ui.Effect(func() { m.Position.Get(); playbackDuration(m); bar.Repaint() })
+	ui.Effect(func() {
+		if s.phone.pages.covered.Get() {
+			return
+		}
+		m.Position.Get()
+		playbackDuration(m)
+		bar.Repaint()
+	})
 	bar.Draw(func(p *ui.Painter, r ui.Rect) {
 		d := ui.Untrack(func() time.Duration { return playbackDuration(m) })
 		if d <= 0 {
