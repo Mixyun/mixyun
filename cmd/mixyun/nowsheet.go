@@ -23,6 +23,7 @@ type sheetPagerState struct {
 	last    int
 	open    *ui.Signal[bool]
 	fromBar string
+	origin  ui.Rect
 }
 
 func (st *sheetPagerState) pageSignal() *ui.Signal[int] {
@@ -60,6 +61,7 @@ func (s *shell) sheetOpenSignal() *ui.Signal[bool] {
 func (s *shell) openNowSheet() {
 	s.phone.timingTrack = ""
 	s.phone.sheet, s.phone.sheetAt = true, s.router.Location()
+	s.phone.pages.offsetSignal().Set(ui.Point{})
 	s.sheetOpenSignal().Set(true)
 	s.phone.pages.pageSignal().Set(sheetPlaying)
 }
@@ -92,6 +94,14 @@ func (s *shell) closePhoneSheets() {
 // track cannot start another entrance.
 type phonePlayerID string
 
+func (s *shell) phoneFlight(part string, entering bool) style.Attr {
+	cur, ok := s.st.Current()
+	if !ok || entering && s.phone.pages.fromBar != cur.UID {
+		return style.Attr{}
+	}
+	return ui.Animate(&ui.Transition{Match: playerPart{track: cur.UID, part: part}, Fly: entering, ScaleContent: true, Pose: true, Animation: ui.Smooth})
+}
+
 func (s *shell) nowSheet() {
 	c := ui.Current()
 	open := s.sheetOpenSignal()
@@ -112,6 +122,11 @@ func (s *shell) nowSheet() {
 		uid := s.phone.pages.fromBar
 		expand := uid != "" && !c.Preferences().ReduceMotion
 		if expand {
+			controls.expand = ui.NewAnimated(0, ui.Smooth)
+			ui.AfterFrame(func() {
+				controls.expand.Set(1)
+				s.phone.pages.fromBar = ""
+			})
 			panel.Style(ui.Animate(&ui.Transition{Match: phonePlayerID(uid), Fly: true, Radius: true, Animation: ui.Smooth}))
 		}
 		panel.Children(func() {
@@ -186,6 +201,7 @@ func (s *shell) sheetBackground(full style.Attr) ui.Element {
 const sheetLyricsIdle = 5 * time.Second
 
 type sheetControls struct {
+	expand   *ui.Animated
 	hidden   *ui.Signal[bool]
 	ready    *ui.Signal[bool]
 	reading  *ui.Signal[bool]
@@ -229,6 +245,19 @@ func newSheetControls(s *shell, panel ui.Element) *sheetControls {
 	return ch
 }
 
+// coverPose moves the square sleeve inside its expanding parent, then
+// between the two cells of the pager as the finger moves.
+func coverPose(a, b ui.Rect, p float32) style.Transform {
+	if a.W <= 0 || b.W <= 0 || p <= 0 {
+		return style.Transform{}
+	}
+	return style.Transform{
+		X:     p * (b.Center().X - a.Center().X),
+		Y:     p * (b.Center().Y - a.Center().Y),
+		Scale: 1 - p*(1-b.W/a.W),
+	}
+}
+
 func (s *shell) nowSheetContent(controls *sheetControls) {
 	c := ui.Current()
 	k := &s.lk
@@ -254,14 +283,24 @@ func (s *shell) nowSheetContent(controls *sheetControls) {
 	t := cur.Track
 	playerLook := *k
 	pg.shown = ui.NewSignal(pg.offsetSignal().Peek())
-	s.sheetPager(pg, sheetPages, controls.paging, func(i int) {
+	var thumb ui.Element
+	shown := pg.shown
+	progress := func() float32 { return clamp01f(-shown.Get().X / max(1, pg.width)) }
+	glide := ui.NewSignal(false)
+	s.sheetPager(pg, sheetPages, controls, func(i int) {
 		prev := s.lk
 		s.lk = playerLook
 		defer func() { s.lk = prev }()
 		if i == sheetLyrics {
 			ui.Row().Key("lyrics-header").Hidden(controls.hidden).Style(style.Height(60), style.NoShrink(true), style.Align(style.Center), style.Padding(0, 8)).Children(func() {
 				s.iconButton("lyrics-back", "back", locales.TopbarBack(), false, 22).Style(style.Width(44), style.Height(44), style.NoShrink(true)).OnClick(func() { pg.pageSignal().Set(sheetPlaying) })
-				s.cover("lyrics-thumb", t.Artwork, phoneArt, false)
+				thumb = s.cover("lyrics-thumb", t.Artwork, phoneArt, false)
+				thumb.Style(ui.LiveOpacity(func() float32 {
+					if !glide.Get() {
+						return 1
+					}
+					return clamp01f((progress() - 0.92) / 0.08)
+				}))
 				ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Basis(0), style.Overflow(style.Clip), style.Padding(0, 10), style.Gap(2)).Children(func() {
 					k.labelWeight(ui.Text(t.Title).Style(style.FontSize(k.size(1.15)), style.TextColor(k.text), style.SingleLine(true)))
 					s.artistLinks("lyrics-artists", t.Artists, k.muted)
@@ -280,7 +319,11 @@ func (s *shell) nowSheetContent(controls *sheetControls) {
 			})
 			return
 		}
-		ui.Row().Style(style.Height(44), style.Padding(0, 8), style.Align(style.Center)).Children(func() {
+		header := ui.Row().Style(style.Height(44), style.Padding(0, 8), style.Align(style.Center))
+		if controls.expand != nil {
+			header.Style(ui.LiveOpacity(func() float32 { return clamp01f(2*controls.expand.Get() - 1) }))
+		}
+		header.Children(func() {
 			s.iconButton("sheet-collapse", "chevronDown", locales.NotchPanelClosePlayer(), false, 24).Style(style.Width(44), style.Height(44)).OnClick(func() { s.sheetOpenSignal().Set(false) })
 			ui.Box().Style(style.Grow(1), style.Align(style.Center), style.Justify(style.Center)).Children(func() {
 				ui.Text(k.words(locales.NowPlayingTitle())).Style(style.SingleLine(true), style.FontWeight(600), style.FontSize(k.smallSize()), style.TextColor(k.muted))
@@ -296,6 +339,23 @@ func (s *shell) nowSheetContent(controls *sheetControls) {
 					return
 				}
 				art := s.buttonBase().Key("show-lyrics").Style(style.Width(side), style.Height(side), style.Radius(phoneCardRadius), style.Shadow(style.BoxShadow{Y: 12, Blur: 26, Spread: -6, Color: style.RGBA(0, 0, 0, 0.32)})).Label(s.lyricsTitle())
+
+				if !c.Preferences().ReduceMotion {
+					glide.Set(true)
+					ui.OnCleanup(func() { glide.Set(false) })
+					// Both boxes ride the pager. Interpolate between their unposed centers.
+					art.Style(ui.LivePose(func() style.Transform {
+						p := progress()
+						box := art.LayoutBounds()
+						if controls.expand != nil && p == 0 {
+							return coverPose(box, pg.origin, 1-controls.expand.Get())
+						}
+						if p >= 1 {
+							return style.Transform{}
+						}
+						return coverPose(box, thumb.LayoutBounds(), p)
+					}), ui.LiveOpacity(func() float32 { return clamp01f((1 - progress()) / 0.08) }))
+				}
 				art.OnClick(func() { pg.pageSignal().Set(sheetLyrics) })
 				art.Children(func() {
 					s.cover("sleeve", t.Artwork, side, false)
@@ -320,7 +380,7 @@ func (s *shell) nowSheetContent(controls *sheetControls) {
 	}).Style(style.Grow(1), style.MinHeight(0))
 	// Keep the indicator stationary while the two pages slide behind it.
 	indicator := ui.Box().Key("sheet-indicator").Hidden(controls.hidden).Style(style.Height(10), style.NoShrink(true), style.Width(38), style.AlignSelf(style.Center)).PassThrough(true)
-	shown := pg.shown
+
 	ui.Effect(func() { shown.Get(); indicator.Repaint() })
 	indicator.Draw(func(p *ui.Painter, r ui.Rect) {
 		progress := clamp01f(-shown.Peek().X / max(1, pg.width))
@@ -378,8 +438,16 @@ func (s *shell) sheetLyricPreview(t media.Track, inset float32) {
 // without rebuilding all pages during the drag or settle spring. It snaps
 // across past a 25% threshold and updates Page immediately so rapid swipes
 // never stall on the previous page.
-func (s *shell) sheetPager(st *sheetPagerState, count int, paging *ui.Signal[bool], page func(i int)) ui.Element {
-	box := ui.Box().Key("sheet-pager").Style(style.Overflow(style.Clip)).Role(ui.RoleGroup)
+func (s *shell) sheetPager(st *sheetPagerState, count int, controls *sheetControls, page func(i int)) ui.Element {
+	box := ui.Box().Key("sheet-pager").Role(ui.RoleGroup)
+	// Let the sleeve travel from the dock across the bottom of the pager.
+	paging := controls.paging
+	box.Style(style.Dynamic(func() style.Attr {
+		if controls.expand != nil && !controls.expand.Settled() {
+			return style.Attr{}
+		}
+		return style.Overflow(style.Clip)
+	}))
 	size := box.Size()
 	ui.DynamicOn(func() float32 { return size.Get().Width }, func(width float32) {
 		if width <= 0 || count <= 0 {

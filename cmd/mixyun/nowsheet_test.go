@@ -872,3 +872,56 @@ func TestPhoneQueueScroll(t *testing.T) {
 		t.Fatal("scroll selected or reordered a track")
 	}
 }
+
+// Reopen from lyrics. The previous swipe offset must not override the
+// flight from the dock before the new pager has measured its width.
+func TestPhoneFlight(t *testing.T) {
+	s, tt, _ := sheetLyricsAt(t, 20)
+	tt.Key(0, ui.KeyEscape)
+	settle(tt)
+	toggle := func() ui.Rect {
+		r, ok := tt.Find(locales.PlayerPause())
+		if !ok {
+			t.Fatal("pause button missing")
+		}
+		return r
+	}
+	sleeve := func() ui.Rect {
+		t.Helper()
+		for _, n := range tt.AccessAll() {
+			if n.Name == s.lyricsTitle() && abs32(n.Bounds.W-n.Bounds.H) < 1 && n.Bounds.W > 44 {
+				return n.Bounds
+			}
+		}
+		t.Fatal("missing sleeve")
+		return ui.Rect{}
+	}
+	start := toggle()
+	if err := tt.Click(locales.PlayerOpenNowPlaying()); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	for range 6 {
+		tt.Advance(16 * time.Millisecond)
+	}
+	mid, opening := toggle(), sleeve()
+	settle(tt)
+	end, full := toggle(), sleeve()
+	if mid.X >= start.X || mid.X <= end.X || opening.W >= full.W || opening.Y <= full.Y || opening.Y >= start.Y {
+		t.Fatalf("toggle %v -> %v -> %v, cover %v -> %v", start, mid, end, opening, full)
+	}
+	tt.FingerDown(ui.Point{X: 320, Y: 300})
+	for i := 1; i <= 6; i++ {
+		tt.FingerMove(ui.Point{X: 320 - float32(i)*40, Y: 300})
+		tt.Advance(16 * time.Millisecond)
+	}
+	half := sleeve()
+	if half.W >= full.W || half.Y >= full.Y || half.X < 0 || toggle() != end {
+		t.Fatalf("cover %v -> %v, toggle %v -> %v", full, half, end, toggle())
+	}
+	tt.FingerUp(ui.Point{X: 80, Y: 300})
+	settle(tt)
+	if s.phone.pages.pageSignal().Peek() != sheetLyrics || toggle() != end {
+		t.Fatal("transport moved on entering lyrics")
+	}
+}
