@@ -285,6 +285,9 @@ func (s *shell) pageScroll(content func()) {
 		colAttrs := []style.Attr{style.Padding(top, s.lk.gutter, bottom, s.lk.gutter)}
 		if s.phone.on {
 			safe := ui.Current().SafeArea()
+			if onPhone && s.phoneScrollUnderStatus() {
+				colAttrs = append(colAttrs, style.PaddingTop(func() float32 { return top + safe.Get().Top }))
+			}
 			colAttrs = append(colAttrs, style.Dynamic(func() style.Attr {
 				if safe.Get().Bottom > 120 {
 					return style.PaddingBottom(phoneFloat)

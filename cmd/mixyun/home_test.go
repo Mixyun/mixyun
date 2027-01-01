@@ -207,3 +207,62 @@ func TestHomeRecommendationsFollowSources(t *testing.T) {
 		t.Fatalf("disabled source still recommended: %v", got)
 	}
 }
+
+func TestPhoneEdgeToEdge(t *testing.T) {
+	for _, tc := range []struct {
+		w, h          int
+		locale, theme string
+		top, bottom   float32
+	}{
+		{320, 640, "en", "mix", 24, 16}, {430, 900, "zh-Hans", "daylight", 46, 24},
+	} {
+		t.Run(tc.locale, func(t *testing.T) {
+			asDevice(t, "android", tc.w, tc.h)
+			s := newTestShell(t)
+			if _, err := s.svc.Preferences.Update(func(st *settings.Settings) {
+				st.Layout = settings.LayoutBlend
+				st.FollowSystem = false
+				st.Theme = tc.theme
+			}); err != nil {
+				t.Fatal(err)
+			}
+			s.refresh()
+			was := i18n.Locale()
+			i18n.SetLocaleFunc(func() string { return tc.locale })
+			t.Cleanup(func() { i18n.SetLocaleFunc(func() string { return was }) })
+			tt := testerOf(t, s, tc.w, tc.h)
+			tt.SetInsets(tc.top, 0, tc.bottom, 0)
+			s.loads["home:youtube"] = &loaded[[]media.Shelf]{done: true, value: shelves(6, 4)}
+			show(s, tt, "/")
+			settle(tt)
+			box := sheetControl(t, tt, locales.TopbarSearch())
+			first := sheetControl(t, tt, locales.HomeEditButton())
+			if box.Y < tc.top || first.Y < box.Y+box.H {
+				t.Errorf("top inset %v, search %v, first row %v", tc.top, box, first)
+			}
+			before := tt.Image()
+			scrollBy(tt, first.Y+first.H/2-tc.top/2)
+			settle(tt)
+			after := tt.Image()
+			changed := func(start, end int) bool {
+				for y := start; y < end; y++ {
+					for x := 20; x < tc.w-20; x++ {
+						if before.RGBAAt(x, y) != after.RGBAAt(x, y) {
+							return true
+						}
+					}
+				}
+				return false
+			}
+			if !changed(0, int(tc.top)) {
+				t.Error("page clipped at status bar")
+			}
+			if !changed(tc.h-int(tc.bottom), tc.h) {
+				t.Error("page clipped at gesture bar")
+			}
+			if dir := os.Getenv("MIXYUN_RENDER"); dir != "" {
+				renderTo(t, s, tt, dir, "phone-edges-"+tc.locale)
+			}
+		})
+	}
+}

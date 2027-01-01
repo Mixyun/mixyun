@@ -74,9 +74,17 @@ func (s *shell) view() {
 			s.chromeRev.Get()
 		}
 		k := &s.lk
-		return style.Of(style.Background(k.bg), style.TextColor(k.text), style.Font(k.body))
+		bg := k.bg
+		if onPhone {
+			bg = style.Transparent
+		}
+		return style.Of(style.Background(bg), style.TextColor(k.text), style.Font(k.body))
 	})).DrawOver(s.notePixels)
-	s.ground(root)
+	if onPhone {
+		s.ground(c.Root())
+	} else {
+		s.ground(root)
+	}
 	root.Children(func() {
 		ui.DynamicOn(func() windowKey {
 			if s.phone.on {

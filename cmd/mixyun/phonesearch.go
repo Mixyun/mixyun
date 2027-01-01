@@ -85,8 +85,9 @@ func (s *shell) phoneSearchBar(newSearch bool) {
 		}
 		offset.Set(next)
 	})
+	safe := ui.Current().SafeArea()
 	ui.Column().Key("phone-search").Style(
-		style.Position(style.Absolute), style.Top(0), style.Left(0), style.Right(0),
+		style.Position(style.Absolute), style.Top(func() float32 { return safe.Get().Top }), style.Left(0), style.Right(0),
 		style.Height(height), style.Padding(phoneSearchPadding, phoneGutter),
 	).PassThrough(true).Style(ui.LivePose(ui.AnimatedPose{Y: offset})).Hidden(func() bool {
 		return offset.Get() <= -height

@@ -293,15 +293,6 @@ func (s *shell) phoneShell() {
 	})
 	s.phoneDock()
 	s.phoneDrawer()
-	// Keep scrolled rows out of the system gesture area below the tabs.
-	safe := ui.Current().SafeArea()
-	ui.Box().Style(mygostyle.Position(mygostyle.Absolute), mygostyle.Left(0), mygostyle.Right(0), mygostyle.Background(s.lk.bg), mygostyle.Dynamic(func() mygostyle.Attr {
-		h := safe.Get().Bottom
-		if h > 120 {
-			h = 0
-		}
-		return mygostyle.Of(mygostyle.Height(h), mygostyle.Bottom(-h))
-	})).PassThrough(true)
 }
 
 func (s *shell) phonePage() {
@@ -315,6 +306,24 @@ func (s *shell) phonePage() {
 		ui.Column().Key("phone-search").Style(mygostyle.NoShrink(true), mygostyle.Padding(phoneSearchPadding, phoneGutter)).Children(s.phoneSearchContent)
 	}
 	pane := ui.Row().Key(phoneTabs[s.phone.tab].path).Style(mygostyle.Overflow(mygostyle.Clip), mygostyle.Grow(1), mygostyle.MinHeight(0), mygostyle.Align(mygostyle.Stretch))
+	safe := ui.Current().SafeArea()
+	underStatus := onPhone && s.phoneScrollUnderStatus()
+	if onPhone {
+		// Expand the clip to the gesture bar. MyGo extends scroll views
+		// through bottom padding, while fixed controls stay above it.
+		pane.Style(mygostyle.Dynamic(func() mygostyle.Attr {
+			in := safe.Get()
+			bottom := in.Bottom
+			if bottom > 120 {
+				bottom = 0
+			}
+			top := float32(0)
+			if underStatus {
+				top = in.Top
+			}
+			return mygostyle.Of(mygostyle.Margin(-top, 0, -bottom, 0), mygostyle.PaddingBottom(bottom))
+		}))
+	}
 	newSearch := false
 	if search && onPhone {
 		if loc := ui.Untrack(s.router.Location); loc != s.phone.search.location {
@@ -326,6 +335,13 @@ func (s *shell) phonePage() {
 	}
 	pane.Children(func() {
 		s.mainPane()
+		if underStatus {
+			// Fade text and artwork behind the system icons as the page scrolls.
+			bg := s.lk.bg
+			ui.Box().PassThrough(true).Style(mygostyle.Position(mygostyle.Absolute), mygostyle.Top(0), mygostyle.Left(0), mygostyle.Right(0),
+				mygostyle.Height(func() float32 { return safe.Get().Top * 1.5 }),
+				ui.GradientFill(ui.LinearGradient{From: bg, To: bg.Alpha(0), Angle: 180}))
+		}
 		if search && onPhone {
 			s.phoneSearchBar(newSearch)
 		}
@@ -373,6 +389,11 @@ func (s *shell) phoneSearchShown() bool {
 		return true
 	}
 	return false
+}
+
+// Only pages without a fixed header scroll behind the status bar.
+func (s *shell) phoneScrollUnderStatus() bool {
+	return s.phoneSearchShown() || ui.Untrack(s.router.Path) == "/roam" && !ui.Untrack(s.router.CanGoBack)
 }
 
 // phonePageTop is the room the page keeps at its head for the search box
