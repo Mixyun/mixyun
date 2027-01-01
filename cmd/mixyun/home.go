@@ -199,7 +199,7 @@ func (s *shell) homePage() {
 }
 
 func (s *shell) phoneHomeHeader(pivots []homeFilter, selected int, pick *ui.Signal[int]) {
-	ui.Row().Key("home-toolbar").Style(style.Gap(8), style.Align(style.Center), style.Padding(0, 0, 12, 0)).Children(func() {
+	ui.Row().Key("home-toolbar").Style(style.Gap(8), style.Align(style.Center), style.Padding(0, 0, s.lk.tokens().Space2, 0)).Children(func() {
 		if len(pivots) > 1 {
 			label := pivots[selected].label()
 			s.phoneMenuButton("home-source", label, label, func(m *ui.Menu) {

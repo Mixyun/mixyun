@@ -53,6 +53,13 @@ func (s *shell) desktopHome() bool { return !s.phone.on && s.pagePath == "/" }
 // Align the artwork with its lazy slot even when the window is resized.
 func (s *shell) shelfTileSize() (width, pad float32) {
 	k := &s.lk
+	if s.phone.on && s.pagePath == "/" {
+		// Fit whole cards and reserve more title space at larger text sizes.
+		available := s.catalogWidth() + k.gap
+		columns := max(2, int(available/(max(88, k.size(6))+k.gap)))
+		width = max(1, available/float32(columns)-k.gap)
+		return width, min(k.cardPad(), k.tokens().Space1, width/4)
+	}
 	if !s.desktopHome() {
 		return k.tileWidth(), k.cardPad()
 	}
@@ -195,11 +202,14 @@ func (s *shell) shelfWith(key, title string, links, tiles func()) {
 	st := s.visitScroll(at)
 	width := s.catalogWidth()
 	step := 0.8 * width
-	bottom, top := k.sections(), float32(0)
+	bottom, top, padding := k.sections(), float32(0), float32(12)
 	home := s.desktopHome()
 	if home {
 		step = width + k.gap
 		bottom, top = k.tokens().Space3, 4
+	} else if s.phone.on && s.pagePath == "/" {
+		tok := k.tokens()
+		bottom, padding = tok.Space4, tok.Space2
 	}
 	col := ui.Column().Key(key).Style(style.Margin(0, 0, bottom))
 	size := col.Size()
@@ -225,7 +235,7 @@ func (s *shell) shelfWith(key, title string, links, tiles func()) {
 					next.Style(dim).Disabled(func() bool { return st.MaxX()-st.X() < 0.5 })
 				}
 			})
-			ui.Row().Style(style.Direction(style.Horizontal), style.Overflow(style.ScrollX), style.Align(style.Start), style.Width(style.Fill), style.Gap(k.gap), style.Padding(top, 0, 12)).TrackScroll(st).Children(tiles)
+			ui.Row().Style(style.Direction(style.Horizontal), style.Overflow(style.ScrollX), style.Align(style.Start), style.Width(style.Fill), style.Gap(k.gap), style.Padding(top, 0, padding)).TrackScroll(st).Children(tiles)
 		}, func() { ui.Box().Style(style.Height(size.Peek().Height)) })
 	})
 }
