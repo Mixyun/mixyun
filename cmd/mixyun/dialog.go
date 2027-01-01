@@ -76,7 +76,7 @@ func (s *shell) dialogFrame(open *ui.Signal[bool], o dialogOptions, fn func(pane
 			width = func() float32 { in := safe.Get(); return max(0, size.Get().Width-in.Left-in.Right-24) }
 			height = func() float32 { in := safe.Get(); return max(0, size.Get().Height-in.Top-in.Bottom-24) }
 			panel.Style(style.Width(width))
-			radius = 18
+			radius = k.radii.card
 		}
 		s.frosted(panel).Style(
 			style.MaxWidth(width),

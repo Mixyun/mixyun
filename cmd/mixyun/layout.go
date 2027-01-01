@@ -95,10 +95,11 @@ func (k *look) layoutOf(d layoutDesign) {
 	k.radius = k.themeRadius
 	k.radiusSm = k.radius * 0.6
 	if k.phone {
-		k.radius, k.radiusSm = phoneBlockRadius, 12
+		k.radius, k.radiusSm = k.radii.block, k.radii.small
 	} else if d.radius > 0 {
 		k.radius, k.radiusSm = d.radius, d.small
 	}
+	k.theme.Radius = k.radiusSm
 	k.pill, k.tonal, k.cards, k.floating = d.pill, d.tonal, d.cards, d.floating
 	k.headings, k.motion = d.headings, d.motion
 	k.row, k.rail, k.panel, k.player, k.gutter = d.row, d.rail, 340, d.player, d.gutter

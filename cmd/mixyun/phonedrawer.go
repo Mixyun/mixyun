@@ -88,7 +88,7 @@ func (s *shell) phoneDrawer(routes func()) {
 }
 
 func (s *shell) drawerGroup(rows func()) {
-	ui.Column().Style(style.Background(s.lk.surface), style.Radius(16), style.Padding(4, 6), style.MarginBottom(14), style.NoShrink(true)).Children(rows)
+	ui.Column().Style(style.Background(s.lk.surface), style.Radius(s.lk.radius), style.Padding(4, 6), style.MarginBottom(14), style.NoShrink(true)).Children(rows)
 }
 
 func (s *shell) drawerButton(key, label string, svg *ui.SVG) ui.Element {
@@ -106,7 +106,7 @@ func (s *shell) drawerButton(key, label string, svg *ui.SVG) ui.Element {
 	case "more-marketplace", "drawer-equalizer":
 		tint = k.tile(0)
 	}
-	b := s.buttonBase().Key(key).Label(k.words(label)).Style(style.MinHeight(48), style.Padding(6, 6), style.Gap(9), style.Radius(phoneItemRadius), style.Justify(style.Start), style.Pressed(style.Background(k.press)))
+	b := s.buttonBase().Key(key).Label(k.words(label)).Style(style.MinHeight(48), style.Padding(6, 6), style.Gap(9), style.Radius(k.radii.item), style.Justify(style.Start), style.Pressed(style.Background(k.press)))
 	b.Children(func() {
 		ui.Icon(svg).Style(style.FontSize(20), style.NoShrink(true), style.TextColor(col(readableOn(nrgba(tint), nrgba(k.surface)))))
 		ui.Text(k.words(label)).Style(style.FontSize(k.bodySize()), style.Grow(1), style.MinWidth(0), style.MaxLines(2))

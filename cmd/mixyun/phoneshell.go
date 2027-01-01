@@ -8,6 +8,7 @@ package main
 
 import (
 	"math"
+	"runtime"
 	"strings"
 	"time"
 
@@ -16,6 +17,7 @@ import (
 	mygostyle "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
+	"github.com/mixyun/mixyun/internal/screen"
 	"github.com/mixyun/mixyun/locales"
 )
 
@@ -29,11 +31,6 @@ const phoneWidth = 600
 // window's foot, the room around them, and the side of the artwork in the
 // player bar.
 const (
-	// Outer cards, nested surfaces and their controls.
-	phoneCardRadius  = 24
-	phoneBlockRadius = 22
-	phoneItemRadius  = 16
-
 	phoneGutter = 16
 	phoneBar    = 53
 	phoneTabH   = 47
@@ -78,7 +75,8 @@ type phoneStack struct {
 // phoneState is what the main window keeps of the phone's layout.
 type phoneState struct {
 	// on is set while the frame lays the window out as a phone's.
-	on bool
+	on      bool
+	corners *ui.Memo[screen.Corners]
 	// tab is the tab of the bar shown, which a page reached from any tab,
 	// as an album's, keeps.
 	tab       int
@@ -141,15 +139,42 @@ var phoneTabs = [...]phoneTab{
 // from Slide Over. A phone's screen stays upright (`turnScreen`).
 func (s *shell) usePhone() {
 	c := ui.Current()
-	visibleSize := func() ui.Size {
-		if c.WindowHidden().Get() {
-			return ui.Size{}
+	var window screen.Window
+	if runtime.GOOS == "android" {
+		window, _ = screen.NewWindow()
+	}
+	// Share one native read across the window. Keyboard insets can change
+	// without changing the glass, so only rebuild for a new set of radii.
+	s.phone.corners = ui.NewMemo(func() screen.Corners {
+		c.Size().Get()
+		c.SafeArea().Get()
+		c.WindowHidden().Get()
+		if window == nil {
+			return screen.Corners{}
 		}
-		return c.Size().Get()
+		corners, _ := window.RoundedCorners()
+		if z := c.Zoom(); z > 0 && z != 1 {
+			corners.TopLeft /= z
+			corners.TopRight /= z
+			corners.BottomLeft /= z
+			corners.BottomRight /= z
+		}
+		return corners
+	})
+	type geometry struct {
+		size    ui.Size
+		corners screen.Corners
+	}
+	visibleSize := func() geometry {
+		if c.WindowHidden().Get() {
+			return geometry{}
+		}
+		return geometry{c.Size().Get(), s.phone.corners.Get()}
 	}
 	// Some window managers report a 1x1 surface while minimizing.
 	// Changing layout at that size would pop the player from history.
-	ui.Watch(visibleSize, func(sz, _ ui.Size) {
+	ui.Watch(visibleSize, func(g, _ geometry) {
+		sz := g.size
 		if sz.Width <= 1 || sz.Height <= 1 {
 			return
 		}
@@ -244,7 +269,16 @@ func (s *shell) applyPhoneSize(w, h float32) {
 
 // phoneLook gives the look the phone's measures, on, or the computer's.
 func (s *shell) phoneLook(on bool) {
-	if s.lk.phone != on {
+	var radii phoneRadii
+	if on {
+		var corners screen.Corners
+		if s.phone.corners != nil {
+			corners = s.phone.corners.Peek()
+		}
+		radii = phoneRadiiFor(corners)
+	}
+	if s.lk.phone != on || s.lk.radii != radii {
+		s.lk.radii = radii
 		s.lk.phone = on
 		s.lk.layoutOf(designOf(s.set.Layout))
 	}
@@ -354,11 +388,20 @@ func (s *shell) phonePage() {
 
 func (s *shell) phoneDock() {
 	k := &s.lk
-	foot := ui.Column().Key("phone-foot").Style(mygostyle.Position(mygostyle.Absolute), mygostyle.Left(phoneGutter), mygostyle.Right(phoneGutter), mygostyle.Bottom(phoneFloat), mygostyle.Overflow(mygostyle.Clip), mygostyle.Radius(26), mygostyle.Background(k.raised), mygostyle.Shadow(mygostyle.BoxShadow{Y: 5, Blur: 20, Spread: -4, Color: mygostyle.RGBA(0, 0, 0, 0.18)}))
+	safe := ui.Current().SafeArea()
+	shape := mygostyle.Dynamic(func() mygostyle.Attr {
+		in := safe.Get()
+		corners := s.phone.corners.Get()
+		height := s.phoneBottom() - phoneFloat
+		top := min(k.radii.dock, height/2)
+		left := k.radii.dockCorner(corners.BottomLeft, in.Left, in.Bottom, height)
+		right := k.radii.dockCorner(corners.BottomRight, in.Right, in.Bottom, height)
+		return mygostyle.Radius(top, top, right, left)
+	})
+	foot := ui.Column().Key("phone-foot").Style(mygostyle.Position(mygostyle.Absolute), mygostyle.Left(phoneGutter), mygostyle.Right(phoneGutter), mygostyle.Bottom(phoneFloat), mygostyle.Overflow(mygostyle.Clip), shape, mygostyle.Background(k.raised), mygostyle.Shadow(mygostyle.BoxShadow{Y: 5, Blur: 20, Spread: -4, Color: mygostyle.RGBA(0, 0, 0, 0.18)}))
 	if s.set.FrostedGlass && !ui.Untrack(func() bool { return ui.Current().Preferences().ReduceTransparency }) {
 		foot.Material(s.phoneFrost())
 	}
-	safe := ui.Current().SafeArea()
 	foot.Hidden(func() bool { return safe.Get().Bottom > 120 })
 	foot.Children(func() {
 		ui.DynamicOn(s.phoneTrackKey, func(key phoneTrackKey) {
@@ -909,12 +952,12 @@ func (s *shell) phoneMenuOptions(anchor ui.Element) ui.PopoverMenuButtonOptions 
 	return ui.PopoverMenuButtonOptions{
 		Panel: mygostyle.Of(
 			mygostyle.MinWidth(max(anchor.Size().Peek().Width, 180)),
-			mygostyle.Padding(6), mygostyle.Gap(2), mygostyle.Overflow(mygostyle.Clip), mygostyle.Radius(phoneBlockRadius),
+			mygostyle.Padding(6), mygostyle.Gap(2), mygostyle.Overflow(mygostyle.Clip), mygostyle.Radius(k.radius),
 			mygostyle.Background(col(over(nrgba(k.surface2), nrgba(k.bg)))),
 			mygostyle.BorderWidth(1), mygostyle.BorderColor(k.border),
 			mygostyle.Shadow(mygostyle.BoxShadow{X: 0, Y: 6, Blur: 20, Spread: -6, Color: mygostyle.RGBA(0, 0, 0, shade)}),
 		),
-		Item: mygostyle.Of(mygostyle.MinHeight(44), mygostyle.Padding(10, 14), mygostyle.Radius(phoneItemRadius)),
+		Item: mygostyle.Of(mygostyle.MinHeight(44), mygostyle.Padding(10, 14), mygostyle.Radius(k.radii.item)),
 	}
 }
 
@@ -922,7 +965,7 @@ func (s *shell) phoneMenuOptions(anchor ui.Element) ui.PopoverMenuButtonOptions 
 // between each, as the settings' groups.
 func (s *shell) listGroup(rows func()) {
 	k := &s.lk
-	ui.Column().Style(mygostyle.Background(k.surface), mygostyle.Radius(18), mygostyle.Padding(0, 12), mygostyle.Overflow(mygostyle.Clip), mygostyle.Margin(0, 0, 2*k.gap)).
+	ui.Column().Style(mygostyle.Background(k.surface), mygostyle.Radius(k.radius), mygostyle.Padding(0, 12), mygostyle.Overflow(mygostyle.Clip), mygostyle.Margin(0, 0, 2*k.gap)).
 		Dividers(mygostyle.Rule{Width: 1, Color: k.border.Alpha(0.55)}).Children(rows)
 }
 
@@ -939,7 +982,7 @@ func (s *shell) listRow(key, label string, svg *ui.SVG, path string) {
 
 func (s *shell) phoneListAction(key, label string, svg *ui.SVG, action func()) {
 	k := &s.lk
-	row := s.buttonBase().Key(key).Style(mygostyle.Height(max(54, k.size(3.4))), mygostyle.Padding(0, 8), mygostyle.Gap(14), mygostyle.Radius(phoneItemRadius), mygostyle.Justify(mygostyle.Start), mygostyle.Cursor(mygostyle.CursorPointer), mygostyle.Pressed(mygostyle.Background(k.press))).Label(k.words(label)).OnClick(action)
+	row := s.buttonBase().Key(key).Style(mygostyle.Height(max(54, k.size(3.4))), mygostyle.Padding(0, 8), mygostyle.Gap(14), mygostyle.Radius(k.radii.item), mygostyle.Justify(mygostyle.Start), mygostyle.Cursor(mygostyle.CursorPointer), mygostyle.Pressed(mygostyle.Background(k.press))).Label(k.words(label)).OnClick(action)
 	row.Children(func() {
 		ui.Icon(svg).Style(mygostyle.FontSize(20), mygostyle.TextColor(k.text), mygostyle.NoShrink(true))
 		ui.Text(k.words(label)).Style(mygostyle.FontSize(k.bodySize()), mygostyle.Grow(1), mygostyle.MinWidth(0), mygostyle.SingleLine(true))

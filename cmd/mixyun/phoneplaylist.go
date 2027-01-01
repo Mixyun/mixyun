@@ -47,19 +47,19 @@ func (s *shell) phonePlaylistHead(h headProps, owner, info string) {
 
 func (s *shell) phonePlaylistPlaceholder(size float32) {
 	k := &s.lk
-	ui.Box().Style(style.Width(size), style.Height(size), style.NoShrink(true), style.Radius(12), style.Align(style.Center), style.Justify(style.Center), ui.GradientFill(ui.LinearGradient{From: k.surface.Mix(k.accent, 0.2), To: k.surface, Angle: 130})).Children(func() { ui.Icon(icon("queue")).Style(style.FontSize(size*.43), style.TextColor(k.accent)) })
+	ui.Box().Style(style.Width(size), style.Height(size), style.NoShrink(true), style.Radius(k.radiusSm), style.Align(style.Center), style.Justify(style.Center), ui.GradientFill(ui.LinearGradient{From: k.surface.Mix(k.accent, 0.2), To: k.surface, Angle: 130})).Children(func() { ui.Icon(icon("queue")).Style(style.FontSize(size*.43), style.TextColor(k.accent)) })
 }
 
 func (s *shell) phoneMixList(lists [][]media.Playlist, create bool) {
 	k := &s.lk
 	if create {
-		s.button("mix-create", locales.RailNewMix(), true).Style(style.AlignSelf(style.Stretch), style.Radius(14), style.Margin(0, 0, 10)).OnClick(s.newMix)
+		s.button("mix-create", locales.RailNewMix(), true).Style(style.AlignSelf(style.Stretch), style.Radius(k.radii.item), style.Margin(0, 0, 10)).OnClick(s.newMix)
 	}
 	for _, list := range lists {
 		for _, p := range list {
 			key := "mix-" + p.ID
 			ui.Row().Key(key).Style(style.Align(style.Center), style.Gap(6), style.Padding(6, 0)).Children(func() {
-				b := s.buttonBase().Style(style.Grow(1), style.MinWidth(0), style.Gap(12), style.Align(style.Center), style.Justify(style.Start), style.Radius(12), style.Pressed(style.Background(k.press))).Label(p.Title)
+				b := s.buttonBase().Style(style.Grow(1), style.MinWidth(0), style.Gap(12), style.Align(style.Center), style.Justify(style.Start), style.Radius(k.radiusSm), style.Pressed(style.Background(k.press))).Label(p.Title)
 				b.OnClick(func() { s.navigate(playlistPath(p.ID)) })
 				b.ContextMenu(s.playlistMenu(p, nil))
 				b.Children(func() {

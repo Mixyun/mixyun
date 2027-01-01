@@ -588,7 +588,7 @@ func (s *shell) cover(key string, images []media.Image, size float32, round bool
 	if round {
 		r = size / 2
 	} else if k.phone && key == "sleeve" {
-		r = phoneCardRadius
+		r = k.radii.card
 	}
 	frame := ui.Box().Key(key).Style(
 		style.Width(size), style.Height(size), style.Radius(r),

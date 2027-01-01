@@ -319,7 +319,7 @@ func (s *shell) pageScroll(content func()) {
 func (s *shell) phoneSourceError(g *homeGroup) {
 	k := &s.lk
 	expanded := ui.NewSignal(false)
-	ui.Column().Key("offline-"+g.key).Style(style.Background(k.surface), style.Radius(phoneBlockRadius), style.Padding(12, 16), style.Gap(8), style.Margin(0, 0, 12)).Children(func() {
+	ui.Column().Key("offline-"+g.key).Style(style.Background(k.surface), style.Radius(k.radius), style.Padding(12, 16), style.Gap(8), style.Margin(0, 0, 12)).Children(func() {
 		ui.Row().Style(style.Align(style.Center), style.Gap(8)).Children(func() {
 			details := s.buttonBase().Key("details").Style(style.Grow(1), style.MinWidth(0), style.Height(46), style.Justify(style.Start), style.Gap(8)).Expanded(expanded.Get).Label(locales.PlaybackErrorsDetailsOf(sourceName(g.source)))
 			details.OnClick(func() { expanded.Set(!expanded.Peek()) })

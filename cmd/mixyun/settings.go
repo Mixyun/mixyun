@@ -540,7 +540,7 @@ func (s *shell) phoneGroupButton(group *settingsGroupSearch, open *ui.Signal[boo
 	if group.section == "audio" {
 		glyph = "equalizer"
 	}
-	b := s.buttonBase().Key("phone-group-"+group.title).Label(group.title).Expanded(open.Get).Style(style.Height(56), style.Radius(18), style.Padding(0, 16), style.Gap(12), style.Background(k.surface), style.Pressed(style.Background(k.press)))
+	b := s.buttonBase().Key("phone-group-"+group.title).Label(group.title).Expanded(open.Get).Style(style.Height(56), style.Radius(k.radius), style.Padding(0, 16), style.Gap(12), style.Background(k.surface), style.Pressed(style.Background(k.press)))
 	b.OnClick(func() { open.Set(!open.Peek()) }).Children(func() {
 		ui.Icon(icon(glyph)).Style(style.FontSize(20), style.TextColor(k.text))
 		ui.Text(group.title).Style(style.FontSize(k.bodySize()), style.FontWeight(550), style.Grow(1), style.MinWidth(0), style.SingleLine(true))
@@ -593,7 +593,7 @@ func (s *shell) settingsGroup(title string, links, rows func(), connected bool) 
 			}
 			group := ui.Column().Dividers(style.Rule{Width: 1, Color: k.border})
 			if k.phone {
-				group.Style(style.Background(k.surface), style.Radius(phoneCardRadius), style.Padding(5, 18))
+				group.Style(style.Background(k.surface), style.Radius(k.radii.card), style.Padding(5, 18))
 			} else if k.cards {
 				group.Style(style.Background(k.surface), style.Radius(k.radiusSm+k.cardPad()), style.Padding(4, 2*k.cardPad()))
 			}
@@ -670,7 +670,7 @@ func (s *shell) settingsGroup(title string, links, rows func(), connected bool) 
 		})
 		bodyGroup = ui.Column().Dividers(style.Rule{Width: 1, Color: k.border})
 		if k.phone {
-			bodyGroup.Style(style.Background(k.surface), style.Radius(phoneCardRadius), style.Padding(5, 18))
+			bodyGroup.Style(style.Background(k.surface), style.Radius(k.radii.card), style.Padding(5, 18))
 		} else if k.cards {
 			bodyGroup.Style(style.Background(k.surface), style.Radius(k.radiusSm+k.cardPad()), style.Padding(4, 2*k.cardPad()))
 		}

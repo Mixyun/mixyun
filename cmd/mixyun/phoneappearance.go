@@ -219,7 +219,7 @@ func (s *shell) darkModeTimeWheel(key string, h, m int, shown *ui.Signal[string]
 		s.save()
 	}
 	ui.Box().Key(key+"-wheel").Style(style.Height(wheelH), style.Width(style.Fill), style.Overflow(style.Clip), style.Margin(4, 0, 12)).Children(func() {
-		ui.Box().Style(style.Position(style.Absolute), style.Left(0), style.Right(0), style.Top(2*timeWheelItemH), style.Height(timeWheelItemH), style.Radius(k.radiusSm+4), style.Background(k.text.Alpha(0.08))).PassThrough(true)
+		ui.Box().Style(style.Position(style.Absolute), style.Left(0), style.Right(0), style.Top(2*timeWheelItemH), style.Height(timeWheelItemH), style.Radius(k.radii.item), style.Background(k.text.Alpha(0.08))).PassThrough(true)
 		ui.Row().Style(style.Position(style.Absolute), style.Top(0), style.Right(0), style.Bottom(0), style.Left(0), style.Justify(style.Center), style.Align(style.Center), style.Gap(8)).Children(func() {
 			nextH = s.timeWheelColumn(key+"-hour", 24, h, &st.hour, func(v int) {
 				nextH = v

@@ -45,6 +45,7 @@ type look struct {
 	// phone is set while the main window takes the phone's layout, whose
 	// measures layoutOf gives (#889).
 	phone bool
+	radii phoneRadii
 	// fx are the effects of the built-in themes.
 	fx effects
 

@@ -247,7 +247,7 @@ func (s *shell) phoneRoamCard(t media.Track, active bool, start func()) {
 	white := style.RGB(255, 255, 255)
 	shade := style.RGB(12, 18, 22)
 	height := min(float32(282), max(float32(182), s.discoveryWidth()*0.72))
-	card := ui.Column().Style(style.Overflow(style.Clip), style.Radius(phoneBlockRadius), style.MinHeight(height), style.Justify(style.End), style.Margin(14, 0, 20), ui.GradientFill(ui.LinearGradient{From: style.RGB(104, 128, 136), To: shade, Angle: 158}))
+	card := ui.Column().Style(style.Overflow(style.Clip), style.Radius(k.radius), style.MinHeight(height), style.Justify(style.End), style.Margin(14, 0, 20), ui.GradientFill(ui.LinearGradient{From: style.RGB(104, 128, 136), To: shade, Angle: 158}))
 	card.Children(func() {
 		if len(t.Artwork) > 0 {
 			ui.Dynamic(func() {

@@ -257,7 +257,7 @@ func (s *shell) queueRow(i int, it player.Item, current bool) {
 	row.ContextMenu(func(m *ui.Menu) { s.trackMenuForEntry(m, t, it.UID) })
 	if s.phone.on {
 		artSize = 46
-		row.Style(mygostyle.Height(64), mygostyle.Gap(12), mygostyle.Radius(phoneItemRadius), mygostyle.Align(mygostyle.Center))
+		row.Style(mygostyle.Height(64), mygostyle.Gap(12), mygostyle.Radius(k.radii.item), mygostyle.Align(mygostyle.Center))
 		if !current {
 			row.OnClick(func() { s.p.PlayEntry(it.UID) })
 		}

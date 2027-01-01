@@ -4,7 +4,6 @@ package main
 // The queue opens above either page or directly from the floating player.
 
 import (
-	"runtime"
 	"time"
 
 	"github.com/egoist/mygo/style"
@@ -185,9 +184,13 @@ func (pg *sheetPagerState) moveButton(button ui.Element, key string) ui.Element 
 
 // Match the glass at full size, then ease each corner into the floating
 // panel's radius as the sheet leaves the edges of the window.
-func sheetRadii(c screen.Corners, collapse float32) screen.Corners {
+func (r phoneRadii) sheetRadii(c screen.Corners, collapse float32, home bool) screen.Corners {
 	blend := sheetPhase(collapse, 0, 0.14)
-	floating := 28 - 8*collapse
+	target := r.dock
+	if home {
+		target = r.block
+	}
+	floating := r.card + 4 + (target-r.card-4)*collapse
 	radius := func(edge float32) float32 { return edge + (floating-edge)*blend }
 	return screen.Corners{
 		TopLeft: radius(c.TopLeft), TopRight: radius(c.TopRight),
@@ -202,10 +205,6 @@ func (s *shell) nowSheet() {
 	shown := ui.NewSignal(false)
 	expand := ui.NewAnimated(0, ui.Animation{Spring: ui.SpringOptions{Duration: motionSlow}})
 	pg.expand = expand
-	var window screen.Window
-	if runtime.GOOS == "android" {
-		window, _ = screen.NewWindow()
-	}
 	ui.Watch(open.Get, func(on, _ bool) {
 		s.phone.sheet = on
 		if onPhone {
@@ -239,16 +238,6 @@ func (s *shell) nowSheet() {
 		}
 	})
 	ui.Show(shown, func() {
-		// Read once per opening and again on rotation or inset changes, never per frame.
-		corners := ui.NewMemo(func() screen.Corners {
-			c.Size().Get()
-			c.SafeArea().Get()
-			if window == nil {
-				return screen.Corners{}
-			}
-			radii, _ := window.RoundedCorners()
-			return radii
-		})
 		ui.Overlay(func() {
 			full := style.Of(style.Position(style.Absolute), style.Insets(0))
 			back := ui.Box().Style(full).Modal().OverlayShortcut(0, ui.KeyEscape, func() { open.Set(false) })
@@ -257,7 +246,7 @@ func (s *shell) nowSheet() {
 				panel := ui.Column().Key("sheet-surface").Role(ui.RoleDialog).Label(locales.NowPlayingTitle()).Style(style.Position(style.Absolute), style.Overflow(style.Clip), style.Dynamic(func() style.Attr {
 					sz := c.Size().Get()
 					p := 1 - pg.expansion()
-					r, _ := pg.source()
+					r, home := pg.source()
 					if r.W == 0 {
 						r = ui.Rect{Y: sz.Height, W: sz.Width}
 					}
@@ -265,7 +254,7 @@ func (s *shell) nowSheet() {
 					q := 1 - p
 					y := r.Y*p + (sz.Height*0.8-r.Y)*p*q*q*q
 					inset := 32 * p * q
-					radii := sheetRadii(corners.Get(), p)
+					radii := s.lk.radii.sheetRadii(s.phone.corners.Get(), p, home)
 					return style.Of(
 						style.Left(0), style.Top(0), style.X(r.X*p+inset), style.Y(y),
 						style.Width(sz.Width+(r.W-sz.Width)*p-2*inset),
@@ -357,17 +346,24 @@ func (s *shell) dragPlayer(panel ui.Element, ch *sheetControls) {
 	})
 }
 
+// Both bottom sheets use the same top corners and extend the surface
+// below the gesture area during a pull past the highest detent.
+func (s *shell) phoneSheetPanel(bg style.Color) ui.Element {
+	safe := ui.Current().SafeArea()
+	r := s.lk.radii.card
+	return ui.Column().Style(style.Position(style.Absolute), style.Left(0), style.Top(0), style.Right(0), style.Bottom(-r),
+		style.Overflow(style.Clip), style.Radius(r, r, 0, 0), style.Background(bg),
+		style.Dynamic(func() style.Attr {
+			in := safe.Get()
+			return style.Padding(0, in.Right, in.Bottom+r, in.Left)
+		}))
+}
+
 func (s *shell) phoneQueueSheet() {
 	c := ui.Current()
-	safe := c.SafeArea()
 	mobile.Sheet(s.queueOpenSignal(), mobile.SheetOptions{Detents: []float32{0.71}, NoGrabber: true, Background: style.Transparent, Label: locales.PlayerQueue()}, func() {
 		k := &s.lk
-		panel := ui.Column().Style(style.Position(style.Absolute), style.Left(0), style.Top(0), style.Right(0), style.Bottom(-phoneCardRadius),
-			style.Overflow(style.Clip), style.Radius(phoneCardRadius), style.Background(k.raised),
-			style.Dynamic(func() style.Attr {
-				in := safe.Get()
-				return style.Padding(0, in.Right, in.Bottom+phoneCardRadius, in.Left)
-			}))
+		panel := s.phoneSheetPanel(k.raised)
 		if s.set.FrostedGlass && !ui.Untrack(func() bool { return c.Preferences().ReduceTransparency }) {
 			panel.Material(s.phoneFrost())
 		}
@@ -558,13 +554,13 @@ func (s *shell) nowSheetContent(controls *sheetControls) {
 				radius := style.Radius(func() float32 {
 					q := controls.expand.Get()
 					if q >= 1 {
-						return phoneCardRadius
+						return k.radii.card
 					}
 					start := side / 2
 					if _, home := pg.source(); home {
 						start = smallRadius * side / max(1, pg.homeCover.Bounds().W)
 					}
-					return phoneCardRadius + (start-phoneCardRadius)*(1-sheetPhase(q, 0, 0.66))
+					return k.radii.card + (start-k.radii.card)*(1-sheetPhase(q, 0, 0.66))
 				})
 				art := s.buttonBase().Key("show-lyrics").Style(style.Width(side), style.Height(side), radius, style.Overflow(style.Clip), style.Shadow(style.BoxShadow{Y: 12, Blur: 26, Spread: -6, Color: style.RGBA(0, 0, 0, 0.32)})).Label(s.lyricsTitle())
 
@@ -865,55 +861,58 @@ func (s *shell) phoneTrackSheet() {
 			rows++
 		}
 
-		mobile.Sheet(open, mobile.SheetOptions{Label: t.Title, Background: k.bg, DetentsFunc: func() []float32 {
+		mobile.Sheet(open, mobile.SheetOptions{Label: t.Title, NoGrabber: true, Background: style.Transparent, DetentsFunc: func() []float32 {
 			return []float32{min(0.9, (float32(rows*52+110)+c.SafeArea().Get().Bottom)/max(c.Size().Get().Height, 1))}
 		}}, func() {
-			ui.Row().Style(style.Height(76), style.NoShrink(true), style.Align(style.Center), style.Padding(0, 16), style.Gap(12)).Children(func() {
-				s.cover("actions-cover", t.Artwork, 52, false)
-				ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(3)).Children(func() {
-					k.labelWeight(ui.Text(t.Title).Style(style.FontSize(k.bodySize()), style.TextColor(k.text), style.SingleLine(true)))
-					ui.Text(names(t.Artists)).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted), style.SingleLine(true))
+			s.phoneSheetPanel(k.bg).Style(style.Shadow(style.BoxShadow{Y: -2, Blur: 16, Color: style.RGBA(0, 0, 0, 0.18)})).Children(func() {
+				ui.Box().Style(style.Width(36), style.Height(5), style.Radius(2.5), style.Background(k.muted.Alpha(0.35)), style.AlignSelf(style.Center), style.Margin(8, 0, 4), style.NoShrink(true))
+				ui.Row().Style(style.Height(76), style.NoShrink(true), style.Align(style.Center), style.Padding(0, 16), style.Gap(12)).Children(func() {
+					s.cover("actions-cover", t.Artwork, 52, false)
+					ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(3)).Children(func() {
+						k.labelWeight(ui.Text(t.Title).Style(style.FontSize(k.bodySize()), style.TextColor(k.text), style.SingleLine(true)))
+						ui.Text(names(t.Artists)).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted), style.SingleLine(true))
+					})
+					s.likeButton("actions-like", t, 22)
 				})
-				s.likeButton("actions-like", t, 22)
-			})
-			ui.ScrollView().Style(style.Grow(1), style.MinHeight(0), style.Padding(0, 12, 12)).Children(func() {
-				action := func(key, glyph, label string) ui.Element {
-					b := s.buttonBase().Key(key).Style(style.Height(52), style.Padding(0, 12), style.Justify(style.Start), style.Gap(16), style.Pressed(style.Background(k.press))).Label(label)
-					b.Children(func() {
-						ui.Icon(icon(glyph)).Style(style.FontSize(21), style.TextColor(k.accent), style.NoShrink(true))
-						ui.Text(k.sentence(label)).Style(style.FontSize(k.bodySize()), style.TextColor(k.text), style.SingleLine(true), style.MinWidth(0))
-					})
-					return b
-				}
-				if upcoming || a.uid == "" {
-					action("next", "next", locales.PanelPlayNext()).OnClick(func() {
-						open.Set(false)
-						if upcoming {
-							s.p.PlayNextEntry(a.uid)
-						} else {
-							s.playNextTrack(t)
-						}
-					})
-					if upcoming {
-						action("remove", "close", locales.PanelRemoveFromQueue()).OnClick(func() { open.Set(false); s.p.RemoveEntry(a.uid) })
-					} else {
-						action("queue", "queue", locales.PanelAddToQueue()).OnClick(func() { open.Set(false); s.queueTrack(t) })
+				ui.ScrollView().Style(style.Grow(1), style.MinHeight(0), style.Padding(0, 12, 12)).Children(func() {
+					action := func(key, glyph, label string) ui.Element {
+						b := s.buttonBase().Key(key).Style(style.Height(52), style.Radius(k.radii.item), style.Padding(0, 12), style.Justify(style.Start), style.Gap(16), style.Pressed(style.Background(k.press))).Label(label)
+						b.Children(func() {
+							ui.Icon(icon(glyph)).Style(style.FontSize(21), style.TextColor(k.accent), style.NoShrink(true))
+							ui.Text(k.sentence(label)).Style(style.FontSize(k.bodySize()), style.TextColor(k.text), style.SingleLine(true), style.MinWidth(0))
+						})
+						return b
 					}
-				}
-				mix := action("mix", "plus", locales.ExploreAddToMix())
-				mix.PopoverMenuButton(func(m *ui.Menu) { s.mixItems(m, []media.Track{t}) }, s.phoneMenuOptions(mix))
-				if album {
-					action("album", "disc", locales.PanelGoToAlbum()).OnClick(func() { open.Set(false); s.navigate(albumPath(t.Album.ID)) })
-				}
-				if artist.ID != "" {
-					action("artist", "user", locales.PanelGoToArtist(artist.Name)).OnClick(func() { open.Set(false); s.navigate(artistPath(artist.ID)) })
-				}
-				more := action("more", "more", locales.CollectionMore())
-				menu := a.menu
-				if menu == nil {
-					menu = func(m *ui.Menu) { s.trackMenuForEntry(m, t, a.uid) }
-				}
-				more.PopoverMenuButton(menu, s.phoneMenuOptions(more))
+					if upcoming || a.uid == "" {
+						action("next", "next", locales.PanelPlayNext()).OnClick(func() {
+							open.Set(false)
+							if upcoming {
+								s.p.PlayNextEntry(a.uid)
+							} else {
+								s.playNextTrack(t)
+							}
+						})
+						if upcoming {
+							action("remove", "close", locales.PanelRemoveFromQueue()).OnClick(func() { open.Set(false); s.p.RemoveEntry(a.uid) })
+						} else {
+							action("queue", "queue", locales.PanelAddToQueue()).OnClick(func() { open.Set(false); s.queueTrack(t) })
+						}
+					}
+					mix := action("mix", "plus", locales.ExploreAddToMix())
+					mix.PopoverMenuButton(func(m *ui.Menu) { s.mixItems(m, []media.Track{t}) }, s.phoneMenuOptions(mix))
+					if album {
+						action("album", "disc", locales.PanelGoToAlbum()).OnClick(func() { open.Set(false); s.navigate(albumPath(t.Album.ID)) })
+					}
+					if artist.ID != "" {
+						action("artist", "user", locales.PanelGoToArtist(artist.Name)).OnClick(func() { open.Set(false); s.navigate(artistPath(artist.ID)) })
+					}
+					more := action("more", "more", locales.CollectionMore())
+					menu := a.menu
+					if menu == nil {
+						menu = func(m *ui.Menu) { s.trackMenuForEntry(m, t, a.uid) }
+					}
+					more.PopoverMenuButton(menu, s.phoneMenuOptions(more))
+				})
 			})
 		})
 	})
