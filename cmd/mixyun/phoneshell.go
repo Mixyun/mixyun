@@ -264,6 +264,12 @@ func (s *shell) phoneShell() {
 			s.phone.indicator = nil
 		}
 	})
+	s.phoneDrawer(s.phoneRoutes)
+	s.phoneDock()
+}
+
+func (s *shell) phoneRoutes() {
+	tabs := s.phone.selected
 	type location struct {
 		tab   int
 		route string
@@ -291,8 +297,6 @@ func (s *shell) phoneShell() {
 			}
 		})
 	})
-	s.phoneDock()
-	s.phoneDrawer()
 }
 
 func (s *shell) phonePage() {
@@ -662,6 +666,9 @@ func (s *shell) phoneFrost() ui.Material {
 }
 
 func (s *shell) toTab(path string) {
+	if s.phone.drawer != nil {
+		s.phone.drawer.Set(false)
+	}
 	for i, t := range phoneTabs {
 		if t.path != path {
 			continue
@@ -865,16 +872,16 @@ func (s *shell) phoneMoreGroupContent() {
 	if len(pages)+len(plugins) == 0 {
 		return
 	}
-	s.listGroup(func() {
+	s.drawerGroup(func() {
 		for _, n := range pages {
 			label, path := n.label(), n.path
 			if n.id == "marketplace" {
 				label, path = locales.PhoneDrawerMarketplace(), "/marketplace/plugins"
 			}
-			s.listRow("more-"+n.id, label, icon(n.icon), path)
+			s.drawerLink("more-"+n.id, label, icon(n.icon), path)
 		}
 		for _, it := range plugins {
-			s.listRow("more-plugin-"+it.ID, it.Label, s.svgOf(it.Icon), it.Path)
+			s.drawerLink("more-plugin-"+it.ID, it.Label, s.svgOf(it.Icon), it.Path)
 		}
 	})
 }

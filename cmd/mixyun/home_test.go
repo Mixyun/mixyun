@@ -266,3 +266,66 @@ func TestPhoneEdgeToEdge(t *testing.T) {
 		})
 	}
 }
+
+func TestPhoneDrawerPushesPage(t *testing.T) {
+	for _, tc := range []struct {
+		w, h          int
+		locale, theme string
+	}{{320, 640, "en", "mix"}, {390, 844, "zh-Hans", "daylight"}} {
+		t.Run(tc.locale, func(t *testing.T) {
+			asDevice(t, "android", tc.w, tc.h)
+			s := newTestShell(t)
+			was := i18n.Locale()
+			i18n.SetLocaleFunc(func() string { return tc.locale })
+			t.Cleanup(func() { i18n.SetLocaleFunc(func() string { return was }) })
+			if _, err := s.svc.Preferences.Update(func(st *settings.Settings) {
+				st.Layout = settings.LayoutBlend
+				st.Theme = tc.theme
+				st.FollowSystem = false
+			}); err != nil {
+				t.Fatal(err)
+			}
+			s.refresh()
+			s.p.PlayTracks(testTracks[:1], 0)
+			tt := testerOf(t, s, tc.w, tc.h)
+			tt.SetInsets(42, 0, 24, 0)
+			show(s, tt, "/")
+			settle(tt)
+			dock := sheetControl(t, tt, locales.PlayerOpenNowPlaying())
+			menu := sheetControl(t, tt, locales.RailExpand())
+			tt.FingerDown(ui.Point{X: 65, Y: 185})
+			tt.FingerMove(ui.Point{X: 135, Y: 185})
+			tt.Frame()
+			if r := sheetControl(t, tt, locales.RailExpand()); abs32(r.X-menu.X-70) > 1 {
+				t.Fatalf("menu did not follow finger: %v -> %v", menu, r)
+			}
+			tt.CancelPress()
+			settle(tt)
+			if s.phone.drawer.Peek() || sheetControl(t, tt, locales.RailExpand()) != menu {
+				t.Fatal("cancelled swipe moved Home")
+			}
+			fingerSwipe(tt, 65, 185, 185, 185)
+			settle(tt)
+			if dir := os.Getenv("MIXYUN_RENDER"); dir != "" {
+				saveRenderFrame(t, tt, dir, "drawer-"+tc.locale)
+			}
+			if r := sheetControl(t, tt, locales.PlayerOpenNowPlaying()); r != dock {
+				t.Fatalf("dock moved %v -> %v", dock, r)
+			}
+			if r := sheetControl(t, tt, s.lk.words(locales.SettingsTabAccounts())); r.X < 0 || r.X+r.W > float32(tc.w)/2 {
+				t.Fatalf("drawer row %v", r)
+			}
+			tap(s, tt, menu.Center().X+float32(tc.w)/2, menu.Center().Y)
+			settle(tt)
+			if s.phone.drawer.Peek() || sheetControl(t, tt, locales.RailExpand()) != menu {
+				t.Fatal("tapping shifted page did not restore Home")
+			}
+			tapOn(t, s, tt, locales.RailExpand())
+			settle(tt)
+			fingerSwipe(tt, 130, 140, 40, 140)
+			if s.phone.drawer.Peek() {
+				t.Fatal("swipe did not close menu")
+			}
+		})
+	}
+}
