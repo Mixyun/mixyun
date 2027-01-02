@@ -40,7 +40,7 @@ func (f *fakeDevice) start(channels, rate int, render func([]float32, int), fail
 		return nil, f.fail
 	}
 	if rate == f.noRate {
-		return nil, errors.New("the device can't play at this rate")
+		return nil, ErrOutputRate
 	}
 	f.rate = rate
 	f.render, f.failed = render, failed
@@ -472,6 +472,15 @@ func TestEngineOutputFailures(t *testing.T) {
 			t.Fatal("Play played without an output")
 		}
 		rec.waitFor(t, "error: no audio output device")
+	})
+	t.Run("preserves the output reason", func(t *testing.T) {
+		e, dev, rec := newTestEngine(t)
+		if err := e.Load(cuesFront, Cue{Autoplay: true}); err != nil {
+			t.Fatal(err)
+		}
+		failure := fmt.Errorf("DAC busy: %w", ErrNoOutput)
+		dev.failed(failure)
+		rec.waitFor(t, "error: "+failure.Error())
 	})
 	t.Run("stops", func(t *testing.T) {
 		e, dev, rec := newTestEngine(t)

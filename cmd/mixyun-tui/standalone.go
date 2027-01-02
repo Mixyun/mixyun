@@ -67,7 +67,7 @@ type StandaloneBackend struct {
 	audioSettingsMu sync.Mutex
 	eng             *audio.Engine
 	engClosed       bool
-	usb             *output.USBSelection
+	route           engine.OutputRoute
 
 	// Lazy service clients & stores.
 	youtubeOnce sync.Once
@@ -213,14 +213,12 @@ func (b *StandaloneBackend) updateAudio(change func(*settings.Settings)) error {
 	if prev.Quality != next.Quality || prev.AutoPause != next.AutoPause {
 		b.player.SettingsChanged(next)
 	}
-	if prev.OutputDevice.ID != next.OutputDevice.ID {
-		b.engMu.Lock()
-		b.usb = &output.USBSelection{}
-		e := b.eng
-		b.engMu.Unlock()
-		if e != nil {
-			e.ReopenOutput()
-		}
+	b.engMu.Lock()
+	refresh := b.route.Select(next.OutputDevice)
+	e, route := b.eng, b.route
+	b.engMu.Unlock()
+	if refresh && e != nil {
+		route.Apply(e)
 	}
 	return nil
 }
@@ -904,9 +902,11 @@ func (b *StandaloneBackend) getEngine() *audio.Engine {
 	if os.Getenv("MIXYUN_SILENT") != "" {
 		start = startSilentOutput
 	}
-	b.usb = &output.USBSelection{}
+	st := b.Settings()
+	b.route.Select(st.OutputDevice)
 	e := audio.NewEngine(b.openAudioSource, start, b.player)
-	engine.ApplySettings(e, b.Settings())
+	engine.ApplySettings(e, st)
+	b.route.Apply(e)
 	b.eng = e
 	return e
 }
@@ -969,31 +969,10 @@ func (s localFileSource) Wake()            {}
 func (s localFileSource) Local() bool      { return true }
 
 func (b *StandaloneBackend) startOutput(channels, rate int, render func([]float32, int), failed func(error)) (audio.Output, error) {
-	dev := b.Settings().OutputDevice
 	b.engMu.Lock()
-	usb := b.usb
+	route := b.route
 	b.engMu.Unlock()
-	s, err := output.Open(output.Options{
-		Rate:     rate,
-		Channels: channels,
-		Render:   render,
-		Failed: func(err error) {
-			if errors.Is(err, output.ErrInterrupted) {
-				failed(fmt.Errorf("%w: %w", audio.ErrInterrupted, err))
-				return
-			}
-			failed(err)
-		},
-		Device: dev.ID,
-		USB:    usb,
-	})
-	if errors.Is(err, output.ErrNoDevice) {
-		return nil, audio.ErrNoOutput
-	}
-	if err != nil && output.IsUSBExclusive(dev.ID) && !errors.Is(err, output.ErrRate) {
-		return nil, fmt.Errorf("%w (%w)", audio.ErrNoOutput, err)
-	}
-	return s, err
+	return route.Start(output.Options{Rate: rate, Channels: channels, Render: render, Failed: failed}, nil)
 }
 
 func startSilentOutput(_, rate int, render func([]float32, int), _ func(error)) (audio.Output, error) {

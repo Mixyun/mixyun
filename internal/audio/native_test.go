@@ -100,6 +100,23 @@ func TestNativeRateFallsBack(t *testing.T) {
 		t.Errorf("the track decodes at %d Hz, want %d", l.Rate, Rate)
 	}
 	dev.play(t, 4800) // and plays
+
+	// A rejection on this track must not disable native rates for the queue.
+	dev.mu.Lock()
+	dev.noRate = 0
+	dev.mu.Unlock()
+	next, _ := nativeTrack(t, 20000)
+	for _, url := range []string{flacOf(t, make([][2]int16, 20000)), next} {
+		if err := e.Load(url, Cue{Autoplay: true}); err != nil {
+			t.Fatal(err)
+		}
+		buffered(t, e, 0, ringFrames/2)
+		if l, _ := e.Loaded(); l.Fallback != nil {
+			t.Fatalf("stale fallback on next track: %v", l.Fallback)
+		}
+	}
+	dev.waitRate(t, 44100)
+	dev.play(t, 441)
 }
 
 func TestNativeRateSurvivesUnavailableOutput(t *testing.T) {

@@ -19072,6 +19072,18 @@ func (msgs Messages) OutputExclusive() string {
 	return Catalog.Format(msgs.locale, "outputExclusive", nil)
 }
 
+// OutputExclusiveBusy says "USB audio device busy. Release it in the other app and retry."
+// in the language the app shows.
+func OutputExclusiveBusy() string {
+	return Catalog.Say("outputExclusiveBusy", nil)
+}
+
+// OutputExclusiveBusy says "USB audio device busy. Release it in the other app and retry."
+// in the language of msgs.
+func (msgs Messages) OutputExclusiveBusy() string {
+	return Catalog.Format(msgs.locale, "outputExclusiveBusy", nil)
+}
+
 // OutputExclusiveDescription says "Other apps may switch to speakers while MixYun reserves this USB card. Pause to release it."
 // in the language the app shows.
 func OutputExclusiveDescription() string {
@@ -19084,6 +19096,42 @@ func (msgs Messages) OutputExclusiveDescription() string {
 	return Catalog.Format(msgs.locale, "outputExclusiveDescription", nil)
 }
 
+// OutputExclusiveFailed says "USB audio output failed"
+// in the language the app shows.
+func OutputExclusiveFailed() string {
+	return Catalog.Say("outputExclusiveFailed", nil)
+}
+
+// OutputExclusiveFailed says "USB audio output failed"
+// in the language of msgs.
+func (msgs Messages) OutputExclusiveFailed() string {
+	return Catalog.Format(msgs.locale, "outputExclusiveFailed", nil)
+}
+
+// OutputExclusiveFormat says "The USB audio device does not support this playback format."
+// in the language the app shows.
+func OutputExclusiveFormat() string {
+	return Catalog.Say("outputExclusiveFormat", nil)
+}
+
+// OutputExclusiveFormat says "The USB audio device does not support this playback format."
+// in the language of msgs.
+func (msgs Messages) OutputExclusiveFormat() string {
+	return Catalog.Format(msgs.locale, "outputExclusiveFormat", nil)
+}
+
+// OutputExclusiveMissing says "USB audio device unavailable. Reconnect it and retry."
+// in the language the app shows.
+func OutputExclusiveMissing() string {
+	return Catalog.Say("outputExclusiveMissing", nil)
+}
+
+// OutputExclusiveMissing says "USB audio device unavailable. Reconnect it and retry."
+// in the language of msgs.
+func (msgs Messages) OutputExclusiveMissing() string {
+	return Catalog.Format(msgs.locale, "outputExclusiveMissing", nil)
+}
+
 // OutputExclusiveRate says "Use the FLAC sample rate when supported. Rate changes can cause a short gap. Volume and effects still apply."
 // in the language the app shows.
 func OutputExclusiveRate() string {
@@ -19094,6 +19142,18 @@ func OutputExclusiveRate() string {
 // in the language of msgs.
 func (msgs Messages) OutputExclusiveRate() string {
 	return Catalog.Format(msgs.locale, "outputExclusiveRate", nil)
+}
+
+// OutputExclusiveTimeout says "USB audio device timed out. Check the connection and retry."
+// in the language the app shows.
+func OutputExclusiveTimeout() string {
+	return Catalog.Say("outputExclusiveTimeout", nil)
+}
+
+// OutputExclusiveTimeout says "USB audio device timed out. Check the connection and retry."
+// in the language of msgs.
+func (msgs Messages) OutputExclusiveTimeout() string {
+	return Catalog.Format(msgs.locale, "outputExclusiveTimeout", nil)
 }
 
 // OutputLookAgain says "Look for devices again"

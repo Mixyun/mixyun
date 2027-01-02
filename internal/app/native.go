@@ -17,16 +17,14 @@ import (
 
 	"github.com/mixyun/mixyun/internal/audio"
 	"github.com/mixyun/mixyun/internal/audio/output"
+	"github.com/mixyun/mixyun/internal/core/engine"
 	"github.com/mixyun/mixyun/internal/settings"
 	"github.com/mixyun/mixyun/internal/stream"
+	"github.com/mixyun/mixyun/locales"
 )
 
 // errNoNative is returned where the system has no audio engine.
 var errNoNative = errors.New("MixYun's audio engine isn't available on this system")
-
-// errNativeOff is why the engine left a track's own rate: the setting
-// that asked for it is off.
-var errNativeOff = errors.New("the native rate is off")
 
 // engineEvents passes the engine's events to the player, once there is one.
 type engineEvents struct{ a *App }
@@ -172,49 +170,30 @@ func (a *App) openNative(ctx context.Context, rawURL string, interrupted func() 
 	return src, nil
 }
 
-// startNative starts the output of the native engine, of channels: 2, or
-// 6 for 5.1 surround where the device has it, on the output device chosen,
-// or on the system's default device while that one isn't there.
+// startNative snapshots the route before opening a potentially slow device.
 func (a *App) startNative(channels, rate int, render func([]float32, int), failed func(error)) (audio.Output, error) {
 	a.output.mu.Lock()
-	chosen, usb := a.output.chosen, a.output.usb
+	route := a.output.route
 	a.output.mu.Unlock()
-	if chosen.ID == "" || !chosen.NativeRate {
-		if rate != audio.Rate {
-			// Native rate went off while a track played at its own: the
-			// engine falls back to 48 kHz on this.
-			return nil, errNativeOff
-		}
-		rate = 0 // the device's own rate: macOS converts the engine's 48 kHz
-	}
-	s, err := output.Open(output.Options{
-		Rate:     rate,
-		Channels: channels,
-		Render:   render,
-		Failed:   func(err error) { failed(engineFailure(err)) },
-		Device:   chosen.ID,
-		USB:      usb,
-		Moved:    func(fallback bool) { a.outputMoved(chosen, fallback) },
-	})
-	switch {
-	case errors.Is(err, output.ErrNoDevice):
-		return nil, audio.ErrNoOutput
-	case err != nil && output.IsUSBExclusive(chosen.ID) && !errors.Is(err, output.ErrRate):
-		return nil, fmt.Errorf("%w (%w)", audio.ErrNoOutput, err)
-	case err != nil:
-		return nil, fmt.Errorf("the audio device couldn't start (%w)", err)
-	}
-	return s, nil
+	return route.Start(output.Options{
+		Rate: rate, Channels: channels, Render: render, Failed: failed,
+		Moved: func(fallback bool) { a.outputMoved(route.Device, fallback) },
+	}, exclusiveMessage)
 }
 
-// engineFailure is why an output failed, as the native engine takes it:
-// one the system interrupted, as a phone call does, wraps
-// audio.ErrInterrupted, for the engine to pause with no error.
-func engineFailure(err error) error {
-	if errors.Is(err, output.ErrInterrupted) {
-		return fmt.Errorf("%w: %w", audio.ErrInterrupted, err)
+func exclusiveMessage(problem engine.OutputProblem) string {
+	switch problem {
+	case engine.OutputBusy:
+		return locales.OutputExclusiveBusy()
+	case engine.OutputMissing:
+		return locales.OutputExclusiveMissing()
+	case engine.OutputTimeout:
+		return locales.OutputExclusiveTimeout()
+	case engine.OutputFormat:
+		return locales.OutputExclusiveFormat()
+	default:
+		return locales.OutputExclusiveFailed()
 	}
-	return err
 }
 
 // NativeAnalysis is what the native engine's analyser gives, as an

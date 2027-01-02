@@ -188,8 +188,7 @@ type Loaded struct {
 	// Speed is the speed the track plays at: 1 is its own.
 	Speed float64
 	// Rate is the rate, in Hz, the track decodes and plays at: Rate, or
-	// its own as SetNative lets it; Fallback is why the engine last left
-	// a rate SetNative named for Rate, or nil.
+	// its own as SetNative lets it; Fallback is why this track fell back to Rate.
 	Rate     int
 	Fallback error
 	// ReplayGain is what the track's ReplayGain tags make of it, while the
@@ -202,8 +201,9 @@ type Loaded struct {
 func (e *Engine) Loaded() (Loaded, bool) {
 	e.mu.Lock()
 	d := e.decks[e.active]
-	l := Loaded{EvenLoudness: e.loudness, Levelling: e.normalize, Fallback: e.fallback}
+	l := Loaded{EvenLoudness: e.loudness, Levelling: e.normalize}
 	if d != nil {
+		l.Fallback = d.fallback
 		l.Speed = d.rate()
 		l.Rate = int(d.hz.Load())
 	}

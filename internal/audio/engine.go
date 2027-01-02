@@ -54,6 +54,9 @@ const (
 // ErrNoOutput is why an engine can't play when the output can't start.
 var ErrNoOutput = errors.New("no audio output device")
 
+// ErrOutputRate permits a retry at the engine rate on the selected route.
+var ErrOutputRate = errors.New("unsupported output rate")
+
 // ErrInterrupted is why an output stopped when the system took the audio
 // for a while, as for a phone call on an iPhone: an output's failure that
 // wraps it pauses the engine with no error, and the engine plays again,
@@ -105,12 +108,10 @@ type Engine struct {
 	// native is the rates, as SetNative told, a FLAC track decodes and
 	// plays at, not converted to Rate; rate is the rate the engine
 	// processes and the output plays at: the active deck's, once its
-	// headers were read. fallback is why it last couldn't play at a rate
-	// native named.
-	native   []int
-	rate     int64
-	fallback error
-	eq       *equalizer
+	// headers were read.
+	native []int
+	rate   int64
+	eq     *equalizer
 	// peq is the headphone profile after the equalizer, nil when off.
 	peq    *peqStage
 	comp   *compressor
@@ -568,16 +569,20 @@ func (e *Engine) SetEqualizer(enabled bool, gains [len(Bands)]float64, preamp fl
 func (e *Engine) SetNative(rates []int) {
 	e.mu.Lock()
 	e.native = rates
-	e.fallback = nil
+	if d := e.decks[e.active]; d != nil {
+		d.fallback = nil
+	}
 	e.mu.Unlock()
 }
 
-// NativeRate returns the rate the engine plays at, in Hz, and why it last
-// fell back to Rate from a rate SetNative named, or nil.
+// NativeRate returns the engine rate and the active deck's fallback reason.
 func (e *Engine) NativeRate() (int, error) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
-	return int(e.rate), e.fallback
+	if d := e.decks[e.active]; d != nil {
+		return int(e.rate), d.fallback
+	}
+	return int(e.rate), nil
 }
 
 // followRate switches the engine to the rate of the active deck, once its
@@ -631,20 +636,19 @@ func (e *Engine) followRate() {
 // native rate and deck so the same track can resume when the device returns.
 func (e *Engine) startOutput(channels, rate int) (Output, error) {
 	out, err := e.start(channels, rate, e.render, e.outputFailed)
-	if err != nil && rate != Rate && !errors.Is(err, ErrNoOutput) {
+	if err != nil && rate != Rate && errors.Is(err, ErrOutputRate) {
 		return e.fallBack(err, channels)
 	}
 	return out, err
 }
 
-// fallBack starts the output at Rate, as it failed to start at another for
-// why: native rates are off until SetNative, and the active deck loads
-// again where it is, converted to Rate. outMu is held.
+// fallBack reloads only the active deck at Rate. The next track may use
+// another native rate supported by the same device. outMu is held.
 func (e *Engine) fallBack(why error, channels int) (Output, error) {
 	e.mu.Lock()
-	e.native, e.fallback = nil, why
 	if d := e.decks[e.active]; d != nil && d.hz.Load() != Rate {
-		nd := e.newDeck(d.url, e.position())
+		nd := newDeckSkipping(d.url, e.position(), e.skips[d.url], nil, e.open, e.wake)
+		nd.fallback = why
 		nd.speed, nd.gain = d.speed, d.gain
 		e.decks[e.active] = nd
 		closeDecks([]*deck{d})
@@ -1167,7 +1171,11 @@ func (e *Engine) report() {
 				e.lastTime.Store(int64(position))
 				at = new(position)
 			}
-			e.reportOutputError(ErrNoOutput.Error(), at)
+			message := ErrNoOutput.Error()
+			if errors.Is(outFailure, ErrNoOutput) || errors.Is(outFailure, ErrOutputRate) {
+				message = outFailure.Error()
+			}
+			e.reportOutputError(message, at)
 		}
 		return
 	}
