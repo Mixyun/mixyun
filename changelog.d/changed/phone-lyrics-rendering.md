@@ -1,0 +1,1 @@
+- Phone lyrics reuse blurred text while scrolling and fading into immersive mode.

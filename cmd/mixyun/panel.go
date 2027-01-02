@@ -859,6 +859,17 @@ func (s *shell) lyricsWith(o lyricsOptions) {
 			return pageStyle.depth(i - max(active.Get(), 0))
 		}
 		scaleAnim, opacityAnim, blurAnim := animateLyricDepth(depth, glideTime, false)
+		var phoneBlur *ui.Memo[float32]
+		if o.sheet != nil && synced {
+			phoneBlur = ui.NewMemo(func() float32 {
+				if !o.sheet.lyricsStill.Get() || reading.Get() || i == active.Get() {
+					return 0
+				}
+				// TextShadow takes twice the Gaussian sigma. Round to half-DIP
+				// steps so animated lines can reuse the same cached glyphs.
+				return float32(int(blurAnim.Get()*2 + 0.5))
+			})
+		}
 		pAttrs := []mygostyle.Attr{}
 		if largePage {
 			vertical := size * 0.34 * spacing
@@ -947,11 +958,14 @@ func (s *shell) lyricsWith(o lyricsOptions) {
 				drawLine := func(el ui.Element) {
 					el.Style(mygostyle.Gap(gap)).Children(func() {
 						if plain && !largePage {
-							mainText(ink(), words, 24, 4)
+							color := ink()
+							softenPhoneLyric(phoneBlur, mainText(color, words, 24, 4), color)
 							return
 						}
 						mainLabel := func() {
-							label := mainText(ink(), words, 0, 0)
+							color := ink()
+							label := mainText(color, words, 0, 0)
+							softenPhoneLyric(phoneBlur, label, color)
 							if lineColor != nil && len(words) == 0 {
 								label.Style(mygostyle.TextColor(lineColor.Get))
 							}
@@ -969,14 +983,14 @@ func (s *shell) lyricsWith(o lyricsOptions) {
 							mainLabel()
 						}
 						if roman != "" {
-							s.lyricsRoman(k, roman, sub, romanWords, lineShift)
+							softenPhoneLyric(phoneBlur, s.lyricsRoman(k, roman, sub, romanWords, lineShift), k.muted)
 						}
 						if meaning != "" {
 							translationInk := mygostyle.TextColor(k.muted)
 							if translationColor != nil {
 								translationInk = mygostyle.TextColor(translationColor.Get)
 							}
-							ui.Text(meaning).Style(mygostyle.FontSize(sub), translationInk)
+							softenPhoneLyric(phoneBlur, ui.Text(meaning).Style(mygostyle.FontSize(sub), translationInk), k.muted)
 						}
 					})
 				}
@@ -985,12 +999,9 @@ func (s *shell) lyricsWith(o lyricsOptions) {
 					lineAttrs = append(lineAttrs, mygostyle.AlignSelf(mygostyle.Start), mygostyle.MinWidth(0), mygostyle.MaxWidth(mygostyle.Fill))
 				}
 				lineEl := ui.Column().Style(lineAttrs...)
-				lineEl.Blur(func() float64 {
-					if o.sheet != nil && (!o.sheet.lyricsStill.Get() || reading.Get()) {
-						return 0
-					}
-					return float64(blurAnim.Get())
-				})
+				if o.sheet == nil {
+					lineEl.Blur(func() float64 { return float64(blurAnim.Get()) })
+				}
 				drawLine(lineEl)
 			})
 		})
@@ -1279,6 +1290,21 @@ func lyricGlideDuration(lines []lyrics.Line, active int, speed float64) time.Dur
 	gap := ms(lines[active+1].TimeMs - lines[active].TimeMs)
 	interval := time.Duration(float64(gap) / speed)
 	return min(750*time.Millisecond, max(160*time.Millisecond, interval/3))
+}
+
+// A zero-offset shadow uses MyGo's glyph atlas instead of filtering a
+// full-width offscreen layer for each inactive line on every frame.
+func softenPhoneLyric(blur *ui.Memo[float32], label ui.Element, color mygostyle.Color) {
+	if blur == nil {
+		return
+	}
+	label.Style(mygostyle.Dynamic(func() mygostyle.Attr {
+		radius := blur.Get()
+		if radius == 0 {
+			return mygostyle.Attr{}
+		}
+		return mygostyle.Of(mygostyle.TextColor(color.Alpha(0)), ui.TextShadow(0, 0, radius, color))
+	}))
 }
 
 // Brighten the incoming line before the scroll settles. At a 650 ms
