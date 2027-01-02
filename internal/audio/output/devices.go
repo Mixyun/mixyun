@@ -41,6 +41,7 @@ type USBSelection struct {
 }
 
 type usbSession struct {
+	format         OutputFormat
 	endpoint       string
 	buffer, period int
 	delay, xruns   atomic.Int64
@@ -48,6 +49,7 @@ type usbSession struct {
 
 // USBStats describes the current ALSA stream. Sizes and delay are frames.
 type USBStats struct {
+	Format                     OutputFormat
 	Endpoint                   string
 	BufferFrames, PeriodFrames int
 	DelayFrames, XRuns         int64
@@ -58,6 +60,7 @@ func (u *USBSelection) Stats() USBStats {
 		if s := u.current.Load(); s != nil {
 			return USBStats{
 				Endpoint:     s.endpoint,
+				Format:       s.format,
 				BufferFrames: s.buffer,
 				PeriodFrames: s.period,
 				DelayFrames:  s.delay.Load(),

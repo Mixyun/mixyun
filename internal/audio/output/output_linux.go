@@ -286,6 +286,7 @@ func loadALSA() error {
 		purego.RegisterLibFunc(&sndPcmDrop, lib, "snd_pcm_drop")
 		purego.RegisterLibFunc(&sndPcmClose, lib, "snd_pcm_close")
 		purego.RegisterLibFunc(&sndStrerror, lib, "snd_strerror")
+		registerPCMParams(lib)
 		registerHints(lib)
 	})
 	return alsaErr
@@ -599,7 +600,7 @@ func Open(o Options) (*Stream, error) {
 	var fallback bool
 	var err error
 	if exclusive {
-		dev, err = openUSB(s.want, s.rate, o.USB)
+		dev, err = openUSB(s.want, s.rate, o.Channels, o.USB)
 	} else {
 		dev, fallback, err = openDevice(s.want, &s.avoid, s.asked)
 	}

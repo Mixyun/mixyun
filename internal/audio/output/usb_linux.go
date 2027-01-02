@@ -7,8 +7,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"slices"
-	"strconv"
 	"strings"
 	"syscall"
 	"time"
@@ -23,7 +21,7 @@ type usbPCM struct {
 	bus          string
 	serial, port string
 	modelPCM     string
-	rates        []int
+	caps         OutputCapabilities
 }
 
 func readText(path string) string {
@@ -75,50 +73,24 @@ func scanUSB(root, sys string) []usbPCM {
 			if len(outputs) > 1 {
 				name += " · PCM " + dev
 			}
+			id := usbPrefix + usb + ":" + card + ":" + dev
+			caps := usbCapabilities(id, stream)
+			caps.VendorID, caps.ProductID, _ = strings.Cut(usb, ":")
+			protocol := readText(filepath.Join(sys, filepath.Base(dir), "device", "bInterfaceProtocol"))
+			caps.UACVersion = map[string]string{"00": "1.0", "20": "2.0", "30": "3.0"}[protocol]
 			devices = append(devices, usbPCM{
-				Device:   Device{ID: usbPrefix + usb + ":" + card + ":" + dev, Name: name},
+				Device:   Device{ID: id, Name: name},
 				hw:       "hw:CARD=" + card + ",DEV=" + dev,
 				dir:      pcm,
 				bus:      readText(dir + "/usbbus"),
 				modelPCM: usb + ":" + dev,
 				serial:   serial,
 				port:     port,
-				rates:    usbRates(stream),
+				caps:     caps,
 			})
 		}
 	}
 	return devices
-}
-
-// Read playback alternate settings only. ALSA checks the exact rate and
-// format combination again when opening the stream.
-func usbRates(stream string) []int {
-	_, playback, _ := strings.Cut(stream, "Playback:")
-	playback, _, _ = strings.Cut(playback, "Capture:")
-	var rates []int
-	stereo, integer := false, false
-	for line := range strings.SplitSeq(playback, "\n") {
-		key, value, _ := strings.Cut(strings.TrimSpace(line), ": ")
-		switch key {
-		case "Format":
-			integer = value == "S32_LE" || value == "S24_3LE" || value == "S24_LE" || value == "S16_LE"
-			stereo = false
-		case "Channels":
-			stereo = value == "2"
-		case "Rates":
-			if !stereo || !integer {
-				continue
-			}
-			for field := range strings.SplitSeq(value, ",") {
-				rate, _ := strconv.Atoi(strings.TrimSpace(field))
-				if slices.Contains(standardRates, rate) && !slices.Contains(rates, rate) {
-					rates = append(rates, rate)
-				}
-			}
-		}
-	}
-	slices.Sort(rates)
-	return rates
 }
 
 func findUSB(id string) (usbPCM, error) {
@@ -171,13 +143,18 @@ func (u *USBSelection) bind(id string, selected usbPCM, devices []usbPCM) {
 	}
 }
 
-// DeviceRates lists the USB playback rates advertised by snd-usb-audio.
-func DeviceRates(id string) ([]int, error) {
+// Capabilities reads the current endpoint without claiming the card.
+func Capabilities(id string) (OutputCapabilities, error) {
 	if !IsUSBExclusive(id) {
-		return nil, ErrUnsupported
+		return OutputCapabilities{}, ErrUnsupported
 	}
 	d, err := findUSB(id)
-	return d.rates, err
+	return d.caps, err
+}
+
+func DeviceRates(id string) ([]int, error) {
+	caps, err := Capabilities(id)
+	return caps.NativeRates, err
 }
 
 // DeviceRate reads the active hardware rate without opening another PCM.
@@ -189,23 +166,8 @@ func DeviceRate(id string) float64 {
 	if err != nil {
 		return 0
 	}
-	for line := range strings.SplitSeq(readText(d.dir+"/sub0/hw_params"), "\n") {
-		if value, ok := strings.CutPrefix(line, "rate: "); ok {
-			hz, _, _ := strings.Cut(value, " ")
-			rate, _ := strconv.Atoi(hz)
-			return float64(rate)
-		}
-	}
-	return 0
+	return float64(d.hardwareFormat().SampleRate)
 }
-
-type pcmFormat struct {
-	code        int32
-	bytes, bits int
-}
-
-// ALSA S32_LE, S24_3LE, S24_LE (low 24 bits in a word), S16_LE.
-var usbFormats = []pcmFormat{{10, 4, 32}, {32, 3, 24}, {6, 4, 24}, {2, 2, 16}}
 
 type usbDevice struct {
 	alsaDevice
@@ -238,7 +200,7 @@ func (d usbPCM) present() bool {
 	return usbPrefix+usb+":"+card+":"+dev == d.ID && readText(dir+"/usbbus") == d.bus
 }
 
-func openUSB(id string, rate int, bound *USBSelection) (device, error) {
+func openUSB(id string, rate, channels int, bound *USBSelection) (device, error) {
 	devices := usbPCMs("/proc/asound")
 	d, err := selectUSB(devices, id, bound)
 	if err != nil {
@@ -266,7 +228,7 @@ func openUSB(id string, rate int, bound *USBSelection) (device, error) {
 			break
 		}
 		if reservation == nil || e != -int32(syscall.EBUSY) || time.Now().After(deadline) {
-			return nil, fmt.Errorf("USB %s: %s", d.Name, sndStrerror(e))
+			return nil, fmt.Errorf("USB %s: %w", d.Name, syscall.Errno(-e))
 		}
 		time.Sleep(10 * time.Millisecond)
 	}
@@ -274,14 +236,29 @@ func openUSB(id string, rate int, bound *USBSelection) (device, error) {
 		sndPcmClose(pcm)
 		return nil, ErrNoDevice
 	}
-	for _, f := range usbFormats {
-		result := sndPcmSetParams(pcm, f.code, sndPcmAccessRWInterleaved, 2, uint32(rate), 0, uint32(bufferDuration/time.Microsecond))
+	for _, f := range d.candidates(rate) {
+		low, high, result := checkPCM(pcm, f, rate, 2)
+		if result >= 0 {
+			result = sndPcmSetParams(pcm, f.code, sndPcmAccessRWInterleaved, 2, uint32(rate), 0, uint32(bufferDuration/time.Microsecond))
+		}
 		if result == 0 {
 			dev := &usbDevice{alsaDevice: alsaDevice{pcm}, format: f, reservation: reservation}
 			if bound != nil {
 				bound.bind(id, d, devices)
 				dev.selection = bound
-				dev.session = &usbSession{endpoint: d.ID}
+				requested := PCMFormat{SampleRate: rate, Channels: 2, Layout: "FL FR", ValidBits: 32, ContainerBits: 32, Encoding: "float", ByteOrder: "little"}
+				if channels == Surround {
+					requested.Channels = Surround
+					requested.Layout = "FL FR FC LFE SL SR"
+				}
+				dev.session = &usbSession{endpoint: d.ID, format: OutputFormat{
+					Requested:       requested,
+					MinBufferFrames: low,
+					MaxBufferFrames: high,
+					Negotiated:      f.describe(rate, 2),
+					Hardware:        d.hardwareFormat(),
+					Exclusive:       true,
+				}}
 				var buffer, period uintptr
 				if sndPcmGetParams(pcm, &buffer, &period) == 0 {
 					dev.session.buffer, dev.session.period = int(buffer), int(period)

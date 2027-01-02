@@ -55,7 +55,7 @@ func TestUSBPlayback(t *testing.T) {
 	if len(got) != 1 || got[0].serial != "unit-01" || got[0].port != parent || got[0].modelPCM != "1234:abcd:0" {
 		t.Fatalf("USB identity: %+v", got)
 	}
-	if len(got) != 1 || got[0].hw != "hw:CARD=DAC,DEV=0" || got[0].ID != usbPrefix+"1234:abcd:DAC:0" || !slices.Equal(got[0].rates, []int{44100, 48000}) {
+	if len(got) != 1 || got[0].hw != "hw:CARD=DAC,DEV=0" || got[0].ID != usbPrefix+"1234:abcd:DAC:0" || !slices.Equal(got[0].caps.NativeRates, []int{44100, 48000}) {
 		t.Fatalf("USB playback: %+v", got)
 	}
 	if !got[0].present() {
@@ -104,7 +104,11 @@ func TestUSBHardware(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Log(id, rates)
+	caps, err := Capabilities(id)
+	if err != nil || !slices.Equal(caps.NativeRates, rates) {
+		t.Fatalf("capabilities: %+v %v", caps, err)
+	}
+	t.Logf("%s UAC %s, rates %v, %d PCM combinations, native DSD %v", id, caps.UACVersion, rates, len(caps.Formats), caps.NativeDSD == Supported)
 	if len(rates) == 0 {
 		rates = []int{Rate}
 	}
@@ -133,7 +137,14 @@ func TestUSBHardware(t *testing.T) {
 				t.Fatalf("hardware rate %v", got)
 			}
 			stats := binding.Stats()
-			t.Logf("ALSA: %+v", stats)
+			path := stats.Format
+			t.Logf("ALSA: %d Hz %d/%d bits, buffer %d in [%d,%d]", rate, path.Hardware.ValidBits, path.Hardware.ContainerBits, stats.BufferFrames, path.MinBufferFrames, path.MaxBufferFrames)
+			if !path.Exclusive || path.BitPerfectVerified || path.Requested.Encoding != "float" || path.Requested.SampleRate != rate || path.Negotiated != path.Hardware || path.Hardware.SampleRate != rate || path.Hardware.Channels != 2 {
+				t.Fatalf("format path: %+v", path)
+			}
+			if path.MaxBufferFrames > 0 && (stats.BufferFrames < path.MinBufferFrames || stats.BufferFrames > path.MaxBufferFrames) {
+				t.Fatalf("buffer outside hardware range: %+v", stats)
+			}
 			if stats.Endpoint != id || stats.BufferFrames <= 0 || stats.PeriodFrames <= 0 || stats.PeriodFrames > stats.BufferFrames || stats.DelayFrames < 0 {
 				t.Fatalf("invalid hardware stats: %+v", stats)
 			}
@@ -173,7 +184,7 @@ func TestUSBWriteRecovery(t *testing.T) {
 		{"suspend", -int32(syscall.ESTRPIPE), nil, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			d := usbDevice{format: pcmFormat{32, 3, 24}, session: &usbSession{}}
+			d := usbDevice{format: usbFormats[1], session: &usbSession{}}
 			buf := make([]byte, 18)
 			calls, prepared := 0, false
 			sndPcmWritei = func(_ uintptr, p unsafe.Pointer, frames uintptr) int {
@@ -246,5 +257,74 @@ func TestUSBDisconnectStopsStream(t *testing.T) {
 	}
 	if got := s.Delay(); got != 30*time.Millisecond {
 		t.Fatalf("delay including failed period: %v", got)
+	}
+}
+
+func TestUSBCapabilities(t *testing.T) {
+	c := usbCapabilities("dac", "Playback:\n Format: S16_LE\n Channels: 2\n Rates: 44100, 44100\n Format: S24_3LE\n Channels: 2\n Rates: 96000\n Bits: 24\n Format: S32_LE\n Channels: 6\n Rates: 192000\n Bits: 24\n Channel map: FL FR FC LFE RL RR\n Format: SPECIAL\n Channels: 2\n Rates: 352800\n DSD raw: DOP=0, bitrev=0\nCapture:\n Format: S32_LE\n Channels: 2\n Rates: 48000\n")
+	if len(c.Formats) != 3 || !slices.Equal(c.NativeRates, []int{44100, 96000}) || c.NativeDSD != Supported || c.DoP != Unknown || c.HardwareVolume != Unknown {
+		t.Fatalf("capabilities: %+v", c)
+	}
+	if f := c.Formats[2]; f.ValidBits != 24 || f.ContainerBits != 32 || f.Alignment != "msb" || f.Channels != 6 || f.Layout != "FL FR FC LFE RL RR" {
+		t.Fatal(f)
+	}
+	d := usbPCM{caps: c}
+	if d.candidates(44100)[0].name != "S16_LE" || d.candidates(96000)[0].name != "S24_3LE" || !slices.Equal(d.candidates(48000), usbFormats) {
+		t.Fatal("incorrect format ordering")
+	}
+	f := parseHWParams("format: S24_LE\nchannels: 2\nrate: 96000 (96000/1)\n")
+	if f.ValidBits != 24 || f.ContainerBits != 32 || f.Alignment != "lsb" || f.SampleRate != 96000 || f.Channels != 2 {
+		t.Fatal(f)
+	}
+	if parseHWParams("closed") != (PCMFormat{}) {
+		t.Fatal("closed hardware reported a format")
+	}
+}
+
+// Limit negotiation to one packing per open to exercise all declared
+// combinations, including those skipped by normal format preference.
+func TestUSBHardwareFormats(t *testing.T) {
+	id := os.Getenv("MIXYUN_TEST_USB")
+	if !IsUSBExclusive(id) {
+		t.Skip("set MIXYUN_TEST_USB to a free USB exclusive endpoint")
+	}
+	caps, err := Capabilities(id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	all := usbFormats
+	defer func() { usbFormats = all }()
+	var binding USBSelection
+	var held *cardReservation
+	for _, p := range caps.Formats {
+		if p.Channels != 2 || !slices.Contains(caps.NativeRates, p.SampleRate) {
+			continue
+		}
+		i := slices.IndexFunc(all, func(f pcmFormat) bool { return f.matches(p) })
+		if i < 0 {
+			t.Fatal(p)
+		}
+		f := all[i]
+		usbFormats = []pcmFormat{f}
+		t.Run(fmt.Sprintf("%s/%d", f.name, p.SampleRate), func(t *testing.T) {
+			s, err := Open(Options{Device: id, Rate: p.SampleRate, USB: &binding, Render: func(buf []float32, _ int) { clear(buf) }})
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer s.Stop()
+			held = s.dev.(*usbDevice).reservation
+			time.Sleep(60 * time.Millisecond)
+			path := binding.Stats().Format
+			if path.Negotiated != f.describe(p.SampleRate, 2) || path.Hardware != path.Negotiated {
+				t.Fatalf("format mismatch: %+v", path)
+			}
+		})
+	}
+	if held != nil {
+		select {
+		case <-held.conn.Context().Done():
+		case <-time.After(2 * time.Second):
+			t.Fatal("USB reservation held after stop")
+		}
 	}
 }
