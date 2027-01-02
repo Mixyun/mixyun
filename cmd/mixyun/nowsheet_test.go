@@ -1025,12 +1025,10 @@ func TestPhonePlayerReturn(t *testing.T) {
 			s.loads["lyrics:"+tr.ID] = &loaded[lyrics.Lyrics]{done: true, value: lyrics.Lyrics{Synced: true, Lines: stageSong}}
 			s.p.PlayTracks([]media.Track{tr}, 0)
 			s.settle(t, func(st player.State) bool { return st.Playing && !st.Loading })
-			if tc.home {
-				if err := s.svc.Collection.RecordPlay(tr); err != nil {
-					t.Fatal(err)
-				}
-			}
 			tt := testerOf(t, s, tc.w, tc.h)
+			if tc.home {
+				s.loads["home:youtube"] = &loaded[[]media.Shelf]{done: true, value: []media.Shelf{{Title: "Songs", Source: media.SourceYouTube, Items: []media.Item{{Kind: media.ItemTrack, Track: &tr}}}}}
+			}
 			tt.SetInsets(36, 0, 24, 0)
 			show(s, tt, "/")
 			coversLoad(t, s, tt)

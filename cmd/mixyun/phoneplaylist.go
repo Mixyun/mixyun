@@ -9,7 +9,7 @@ import (
 )
 
 // Keep the filter and first song in reach even with the player dock open.
-func (s *shell) phonePlaylistHead(h headProps, owner, info string) {
+func (s *shell) phonePlaylistHead(h headProps, owner, info string, cover func(float32)) {
 	k := &s.lk
 	s.headTitle = h.title
 	size := min(128, max(88, s.catalogWidth()*0.35))
@@ -22,7 +22,9 @@ func (s *shell) phonePlaylistHead(h headProps, owner, info string) {
 	s.headed(head, barHead{title: h.title, art: h.art, play: h.play, shuffle: h.shuffle, download: h.download, menu: h.menu})
 	head.Children(func() {
 		ui.Row().Style(style.Align(style.Center), style.Gap(18)).Children(func() {
-			if len(h.art) == 0 {
+			if cover != nil {
+				cover(size)
+			} else if len(h.art) == 0 {
 				s.phonePlaylistPlaceholder(size)
 			} else if h.moving {
 				s.movingCover("head-cover", h.art, size, true, locales.CollectionMovingCover(h.title))

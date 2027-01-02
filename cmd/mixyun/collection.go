@@ -333,6 +333,48 @@ func (s *shell) playlistStart(id string) *loaded[media.Playlist] {
 	})
 }
 
+// Home playlists follow the same filtered library snapshot as their cards.
+// They have no saved playlist ID or editable membership.
+func (s *shell) homePlaylistPage(key string) {
+	title := localShelfTitle(key, "")
+	var tracks []media.Track
+	for _, sh := range s.localShelves() {
+		if string(sh.Source)+":"+sh.Key == key {
+			visible, _ := s.shownShelf(sh)
+			tracks = shelfTracks(visible)
+			break
+		}
+	}
+	s.pageScroll(func() {
+		info := locales.LibraryTrackCount(len(tracks))
+		h := headProps{title: title, source: media.SourceLocal}
+		if len(tracks) > 0 {
+			if covers := songCovers(tracks); len(covers) > 0 {
+				h.art = covers[0].Artwork
+			}
+			if d := total(tracks); d > 0 {
+				info += " · " + longDuration(d)
+			}
+			h.play = func() { s.playAll(tracks, false) }
+			h.shuffle = func() { s.shuffled(tracks) }
+			h.menu = s.collectionMenu(title, tracks, "", media.SourceLocal, "")
+		}
+		if s.phone.on {
+			s.phonePlaylistHead(h, "", info, func(size float32) { s.homePlaylistArt(tracks, size) })
+		} else {
+			s.pageHeader(title, nil, nil)
+			h.facts = texts(info)
+			s.collectionHead(h)
+		}
+		view := s.trackTools(key, locales.CollectionKindPlaylist(), tracks)
+		empty := locales.CollectionPlaylistEmpty()
+		if q := s.searching(key); q != "" {
+			empty = locales.CollectionPlaylistNoMatch(q)
+		}
+		s.trackList(key, view.tracks, trackListOptions{art: true, album: true, empty: empty})
+	})
+}
+
 func (s *shell) playlistPage(id string) {
 	key := "playlist:" + id
 	res := s.playlistStart(id)
@@ -435,7 +477,7 @@ func (s *shell) playlistPage(id string) {
 			if !r.reading && r.err == nil && len(tracks) > 0 {
 				info += " · " + longDuration(r.length)
 			}
-			s.phonePlaylistHead(h, by, info)
+			s.phonePlaylistHead(h, by, info, nil)
 		} else {
 			s.collectionHead(h)
 		}

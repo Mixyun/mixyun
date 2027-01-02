@@ -114,7 +114,7 @@ func (s *shell) homePage() {
 				first := s.phoneHomeLead(places)
 				s.phoneHomeHeader(pivots, pickIdx, pick, first)
 				if len(first) > 0 {
-					s.phoneHomeTracks(places[0].shelf.ui, "", first, nil, 3)
+					s.phoneHomeTracks(places[0].shelf.ui, "", first, nil)
 					shown = len(first)
 					places = places[1:]
 				}
@@ -149,8 +149,19 @@ func (s *shell) homePage() {
 			// once they came: one that still loads holds back those after it,
 			// which would move once it came (homePlaces).
 			shortcuts := s.phone.on
-			for _, p := range places {
-				if shortcuts && (p.shelf == nil || !phoneHomeHighlight(p.shelf.key)) {
+			for len(places) > 0 {
+				p := places[0]
+				places = places[1:]
+				if s.phone.on && phoneHomePlaylist(p.shelf) {
+					lists := []*homeShelf{p.shelf}
+					if len(places) > 0 && phoneHomePlaylist(places[0].shelf) {
+						lists = append(lists, places[0].shelf)
+						places = places[1:]
+					}
+					shown += s.phoneHomePlaylists(lists)
+					continue
+				}
+				if shortcuts && (p.shelf == nil || p.shelf.key != homeFeatured) {
 					s.phoneHomeLinks()
 					shortcuts = false
 				}

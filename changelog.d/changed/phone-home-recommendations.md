@@ -1,1 +1,1 @@
-- Phone Home puts recommendations before recent plays by default. Pick a source beside the menu, swipe through compact track rows, and use the Search tab to find music.
+- Phone Home shows MixYun Recommendations and Recently played as two automatically updated playlists. Open a playlist or play it directly from its cover.

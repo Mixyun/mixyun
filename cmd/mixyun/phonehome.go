@@ -14,7 +14,7 @@ func (s *shell) phoneHomeLead(places []homePlace) []media.Track {
 		return nil
 	}
 	sh := places[0].shelf
-	if sh == nil || sh.pending || (sh.key != homeFeatured && sh.key != homeRecommendations) {
+	if sh == nil || sh.pending || sh.key != homeFeatured {
 		return nil
 	}
 	visible, _ := s.shownShelf(sh.shelf)
@@ -52,8 +52,80 @@ func (s *shell) phoneHomeHeader(pivots []homeFilter, selected int, pick *ui.Sign
 	})
 }
 
-func phoneHomeHighlight(key string) bool {
-	return key == homeFeatured || key == homeRecommendations || key == homeRecent
+func phoneHomePlaylist(sh *homeShelf) bool {
+	return sh != nil && (sh.key == homeRecommendations || sh.key == homeRecent)
+}
+
+func (s *shell) phoneHomePlaylists(lists []*homeShelf) int {
+	k := &s.lk
+	type playlist struct {
+		shelf  *homeShelf
+		tracks []media.Track
+	}
+	var cards []playlist
+	for _, sh := range lists {
+		visible, _ := s.shownShelf(sh.shelf)
+		if tracks := shelfTracks(visible); len(tracks) > 0 {
+			cards = append(cards, playlist{sh, tracks})
+		}
+	}
+	if len(cards) == 0 {
+		return 0
+	}
+	ui.Row().Style(style.Gap(12), style.Align(style.Start), style.MarginBottom(16)).Children(func() {
+		for _, card := range cards {
+			sh, tracks := card.shelf, card.tracks
+			openButton := func() ui.Element {
+				open := s.buttonBase().Label(sh.title).Style(style.Radius(k.radii.item), style.Pressed(style.Background(k.press)))
+				open.OnClick(func() { s.navigate("/home/" + sh.shelf.Key) })
+				open.ContextMenu(s.collectionMenu(sh.title, tracks, "", media.SourceLocal, ""))
+				return open
+			}
+			labels := func() {
+				ui.Text(sh.title).Style(style.FontSize(k.bodySize()), style.FontWeight(650), style.MaxLines(2))
+				ui.Text(locales.LibraryTrackCount(len(tracks))).Style(style.FontSize(k.captionSize()), style.TextColor(k.muted), style.SingleLine(true))
+			}
+			play := func() { s.playAll(tracks, false) }
+			if len(cards) == 1 {
+				openButton().Key(sh.key).Style(style.Grow(1), style.MinWidth(0), style.Gap(12), style.Align(style.Center)).Children(func() {
+					s.homePlaylistArt(tracks, 56)
+					ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(4)).Children(labels)
+				})
+				s.iconButton(sh.key+"-play", "play", locales.TilesPlay(sh.title), false, 22).Style(style.Width(44), style.Height(44), style.AlignSelf(style.Center), style.NoShrink(true)).OnClick(play)
+				continue
+			}
+			size := (s.catalogWidth() - 12) / 2
+			ui.Column().Key(sh.key).Style(style.Width(size), style.MinWidth(0)).Children(func() {
+				openButton().Style(style.Direction(style.Vertical), style.Align(style.Start), style.Gap(6)).Children(func() {
+					s.homePlaylistArt(tracks, size)
+					labels()
+				})
+				s.buttonBase().Label(locales.TilesPlay(sh.title)).Style(
+					style.Position(style.Absolute), style.Top(size-48), style.Left(size-48), style.Width(44), style.Height(44), style.Radius(22),
+					style.Background(style.RGBA(0, 0, 0, 0.60)), style.Pressed(style.Background(style.RGBA(0, 0, 0, 0.8))),
+				).OnClick(play).Children(func() {
+					ui.Icon(phoneIcons["play"]).Style(style.FontSize(19), style.TextColor(style.RGB(255, 255, 255)))
+				})
+			})
+		}
+	})
+	return len(cards)
+}
+
+func (s *shell) homePlaylistArt(tracks []media.Track, size float32) {
+	covers := songCovers(tracks)
+	switch {
+	case len(covers) == 0:
+		s.phonePlaylistPlaceholder(size)
+	case len(covers) < 4:
+		s.cover("home-cover", covers[0].Artwork, size, false)
+	default:
+		ui.Box().Style(style.Width(size), style.Height(size), style.NoShrink(true), style.Radius(s.lk.radii.item), style.Overflow(style.Clip), style.Columns(style.Repeat(2, style.Fr(1)))).Children(func() {
+			for i, t := range covers[:4] {
+				s.coverWithRadius("home-cover-"+count(i), t.Artwork, size/2, style.Radius(0))
+			}
+		})
+	}
 }
 
 func (s *shell) phoneHomeLinks() {
@@ -84,14 +156,14 @@ func (s *shell) phoneHomeLinks() {
 }
 
 // Each horizontal page keeps the queue's reading order across rows.
-func (s *shell) phoneHomeTracks(key, title string, tracks []media.Track, links func(), maxRows int) {
+func (s *shell) phoneHomeTracks(key, title string, tracks []media.Track, links func()) {
 	k := &s.lk
 	width := s.catalogWidth()
 	columns := 2
 	if width < k.size(17) || len(tracks) == 1 {
 		columns = 1
 	}
-	rows := min(maxRows, (len(tracks)+columns-1)/columns)
+	rows := min(3, (len(tracks)+columns-1)/columns)
 	perPage := columns * rows
 	s.shelfWith(key, title, links, func() {
 		for start := 0; start < len(tracks); start += perPage {

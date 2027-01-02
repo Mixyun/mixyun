@@ -75,25 +75,22 @@ func TestPhoneHomeRecommendations(t *testing.T) {
 	tt := testerOf(t, s, 384, 854)
 	show(s, tt, "/")
 	settle(tt)
-	recent, ok := tt.Find(s.lk.words(locales.HomeEditRecent()))
-	if !ok {
-		t.Fatalf("missing recent plays: %q", tt.Texts())
+	picks := sheetControl(t, tt, locales.HomeRecommendations())
+	recent := sheetControl(t, tt, locales.HomeEditRecent())
+	if picks.Y != recent.Y || picks.X+picks.W > recent.X || tt.HasText(tracks[0].Title) {
+		t.Fatalf("expected two playlist cards, got %v %v", picks, recent)
 	}
-	if tt.HasText(locales.HomeJumpBack()) || tt.HasText(locales.HomeRecommendations()) {
-		t.Fatalf("duplicate heading or resume card: %q", tt.Texts())
+	tapOn(t, s, tt, locales.HomeEditRecent())
+	if s.router.Path() != "/home/recent" || !tt.HasText(tracks[3].Title) {
+		t.Fatalf("recent playlist: %v %q", s.router.Path(), tt.Texts())
 	}
-	if recent.Y < 180 || recent.Y > 300 {
-		t.Fatalf("expected three rows above recent plays, got %v", recent)
-	}
-	tapOn(t, s, tt, locales.TracksMoreFor(locales.HomePhoneForYou()))
-	if err := chooseMenu(tt, locales.TilesPlay(locales.HomePhoneForYou())); err != nil {
-		t.Fatal(err)
-	}
+	tapOn(t, s, tt, locales.TopbarBack())
+	tapOn(t, s, tt, locales.TilesPlay(locales.HomeRecommendations()))
 	until(t, s, tt, "recommendation queue", func() bool { return len(s.st.Queue) >= 6 })
 	s.setHomeShelves(layoutOf(homeRecent, "-"+homeRecommendations))
 	settle(tt)
-	if _, ok := tt.Find(locales.TracksMoreFor(locales.HomePhoneForYou())); ok {
-		t.Fatal("hidden shelf still has a play menu")
+	if _, ok := tt.Find(locales.HomeRecommendations()); ok {
+		t.Fatal("hidden recommendations still visible")
 	}
 }
 

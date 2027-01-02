@@ -466,11 +466,7 @@ func (s *shell) itemShelf(key string, sh media.Shelf) {
 		}
 	}
 	if s.phone.on && s.pagePath == "/" && len(tracks) > 0 && len(tracks) == len(sh.Items) {
-		rows := 3
-		if sh.Key == "recent" && sh.Source == media.SourceLocal {
-			rows = 2
-		}
-		s.phoneHomeTracks(key, sh.Title, tracks, links, rows)
+		s.phoneHomeTracks(key, sh.Title, tracks, links)
 		return
 	}
 	if s.desktopHome() && sh.Source == media.SourceLocal && sh.Key == "recent" && len(tracks) == len(sh.Items) && len(tracks) > 0 {
