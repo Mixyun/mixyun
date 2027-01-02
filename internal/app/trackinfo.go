@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/mixyun/mixyun/internal/audio"
+	"github.com/mixyun/mixyun/internal/audio/output"
 	"github.com/mixyun/mixyun/internal/localfiles"
 	"github.com/mixyun/mixyun/internal/media"
 	"github.com/mixyun/mixyun/internal/player"
@@ -95,6 +96,7 @@ type TrackInfo struct {
 
 // TrackOutput is the output device MixYun's engine plays on.
 type TrackOutput struct {
+	USB output.USBStats
 	// Name is what the system calls it, "" for the system's default
 	// device when the system names none.
 	Name string

@@ -66,6 +66,7 @@ var (
 	sndPcmWait      func(pcm uintptr, timeout int32) int32
 	sndPcmPrepare   func(pcm uintptr) int32
 	sndPcmOpen      func(pcm *uintptr, name *byte, stream int32, mode int32) int32
+	sndPcmGetParams func(pcm uintptr, buffer, period *uintptr) int32
 	sndPcmSetParams func(pcm uintptr, format, access int32, channels, rate uint32, softResample int32, latency uint32) int32
 	sndPcmWritei    func(pcm uintptr, buf unsafe.Pointer, frames uintptr) int
 	sndPcmRecover   func(pcm uintptr, err int32, silent int32) int32
@@ -277,6 +278,7 @@ func loadALSA() error {
 		purego.RegisterLibFunc(&sndPcmWait, lib, "snd_pcm_wait")
 		purego.RegisterLibFunc(&sndPcmPrepare, lib, "snd_pcm_prepare")
 		purego.RegisterLibFunc(&sndPcmOpen, lib, "snd_pcm_open")
+		purego.RegisterLibFunc(&sndPcmGetParams, lib, "snd_pcm_get_params")
 		purego.RegisterLibFunc(&sndPcmSetParams, lib, "snd_pcm_set_params")
 		purego.RegisterLibFunc(&sndPcmWritei, lib, "snd_pcm_writei")
 		purego.RegisterLibFunc(&sndPcmRecover, lib, "snd_pcm_recover")
@@ -597,7 +599,7 @@ func Open(o Options) (*Stream, error) {
 	var fallback bool
 	var err error
 	if exclusive {
-		dev, err = openUSB(s.want, s.rate)
+		dev, err = openUSB(s.want, s.rate, o.USB)
 	} else {
 		dev, fallback, err = openDevice(s.want, &s.avoid, s.asked)
 	}
@@ -670,7 +672,12 @@ func (s *Stream) run() error {
 			return err
 		}
 		if err := s.dev.write(buf); err != nil {
-			if IsUSBExclusive(s.want) || s.want == "" || s.fallback.Load() {
+			if IsUSBExclusive(s.want) {
+				// The last rendered period may never have reached the DAC.
+				s.delay.Add(int64(frames))
+				return err
+			}
+			if s.want == "" || s.fallback.Load() {
 				return err
 			}
 			// The device asked for went away: the default device plays.

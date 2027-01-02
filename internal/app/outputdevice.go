@@ -34,6 +34,7 @@ type outputState struct {
 	// fallback is set while the engine plays on the system's default device
 	// as chosen isn't there, or can't play.
 	chosen   settings.OutputDevice
+	usb      *output.USBSelection
 	fallback bool
 	watchers []*func(note string)
 }
@@ -113,6 +114,7 @@ func (a *App) applyOutputDevice(e *audio.Engine, d settings.OutputDevice) {
 	o.chosen = d
 	if changed {
 		o.fallback = false
+		o.usb = &output.USBSelection{}
 	}
 	o.mu.Unlock()
 	if native {
@@ -177,6 +179,10 @@ func (a *App) playingOutput() *TrackOutput {
 	o.mu.Lock()
 	id := o.chosen.ID
 	name := o.chosen.Name
+	stats := o.usb.Stats()
+	if stats.Endpoint != "" {
+		id = stats.Endpoint
+	}
 	if o.fallback {
 		id, name = "", ""
 	}
@@ -191,5 +197,5 @@ func (a *App) playingOutput() *TrackOutput {
 			name = d.Name
 		}
 	}
-	return &TrackOutput{Name: name, Rate: deviceRate(id)}
+	return &TrackOutput{Name: name, Rate: deviceRate(id), USB: stats}
 }

@@ -19,9 +19,11 @@ import (
 // when PipeWire owns the default sink.
 type usbPCM struct {
 	Device
-	hw, dir string
-	bus     string
-	rates   []int
+	hw, dir      string
+	bus          string
+	serial, port string
+	modelPCM     string
+	rates        []int
 }
 
 func readText(path string) string {
@@ -30,6 +32,10 @@ func readText(path string) string {
 }
 
 func usbPCMs(root string) []usbPCM {
+	return scanUSB(root, "/sys/class/sound")
+}
+
+func scanUSB(root, sys string) []usbPCM {
 	var devices []usbPCM
 	cards, _ := filepath.Glob(root + "/card[0-9]*/usbid")
 	for _, path := range cards {
@@ -37,6 +43,14 @@ func usbPCMs(root string) []usbPCM {
 		card, usb := readText(dir+"/id"), readText(path)
 		if card == "" || usb == "" {
 			continue
+		}
+		// Resolve the interface symlink before taking its USB device parent.
+		var serial, port string
+		if iface, err := filepath.EvalSymlinks(filepath.Join(sys, filepath.Base(dir), "device")); err == nil {
+			parent := filepath.Dir(iface)
+			if readText(parent+"/idVendor")+":"+readText(parent+"/idProduct") == usb {
+				serial, port = readText(parent+"/serial"), parent
+			}
 		}
 		outputs, _ := filepath.Glob(dir + "/pcm*p")
 		for _, pcm := range outputs {
@@ -62,11 +76,14 @@ func usbPCMs(root string) []usbPCM {
 				name += " · PCM " + dev
 			}
 			devices = append(devices, usbPCM{
-				Device: Device{ID: usbPrefix + usb + ":" + card + ":" + dev, Name: name},
-				hw:     "hw:CARD=" + card + ",DEV=" + dev,
-				dir:    pcm,
-				bus:    readText(dir + "/usbbus"),
-				rates:  usbRates(stream),
+				Device:   Device{ID: usbPrefix + usb + ":" + card + ":" + dev, Name: name},
+				hw:       "hw:CARD=" + card + ",DEV=" + dev,
+				dir:      pcm,
+				bus:      readText(dir + "/usbbus"),
+				modelPCM: usb + ":" + dev,
+				serial:   serial,
+				port:     port,
+				rates:    usbRates(stream),
 			})
 		}
 	}
@@ -105,12 +122,53 @@ func usbRates(stream string) []int {
 }
 
 func findUSB(id string) (usbPCM, error) {
-	for _, d := range usbPCMs("/proc/asound") {
-		if d.ID == id {
-			return d, nil
+	return selectUSB(usbPCMs("/proc/asound"), id, nil)
+}
+
+// ALSA can reuse a card name for another DAC, or rename the same DAC
+// after a reconnect. Match the model and PCM number, then the serial.
+// For missing or duplicate serials require the original physical port.
+func selectUSB(devices []usbPCM, id string, bound *USBSelection) (usbPCM, error) {
+	if bound == nil || bound.id != id || (bound.serial == "" && bound.port == "") {
+		for _, d := range devices {
+			if d.ID == id {
+				return d, nil
+			}
+		}
+		return usbPCM{}, ErrNoDevice
+	}
+	var match usbPCM
+	count := 0
+	for _, d := range devices {
+		if d.modelPCM != bound.modelPCM || d.serial != bound.serial {
+			continue
+		}
+		count++
+		if count == 1 || d.port == bound.port {
+			match = d
 		}
 	}
-	return usbPCM{}, ErrNoDevice
+	if count > 1 {
+		bound.requirePort = true
+	}
+	if count == 0 || (bound.requirePort || bound.serial == "") && match.port != bound.port {
+		return usbPCM{}, ErrNoDevice
+	}
+	return match, nil
+}
+
+// Remember duplicate serials even if only the other DAC remains on retry.
+func (u *USBSelection) bind(id string, selected usbPCM, devices []usbPCM) {
+	if u.id != id {
+		u.requirePort = false
+	}
+	u.id, u.modelPCM = id, selected.modelPCM
+	u.serial, u.port = selected.serial, selected.port
+	for _, d := range devices {
+		if d.ID != selected.ID && d.modelPCM == selected.modelPCM && d.serial == selected.serial {
+			u.requirePort = true
+		}
+	}
 }
 
 // DeviceRates lists the USB playback rates advertised by snd-usb-audio.
@@ -154,11 +212,16 @@ type usbDevice struct {
 	format      pcmFormat
 	buf         []byte
 	reservation *cardReservation
+	selection   *USBSelection
+	session     *usbSession
 }
 
 // Close the PCM before releasing the reservation. WirePlumber probes the
 // hardware as soon as the bus name disappears to rebuild its profiles.
 func (d *usbDevice) close() {
+	if d.selection != nil {
+		d.selection.current.CompareAndSwap(d.session, nil)
+	}
 	d.alsaDevice.close()
 	if d.reservation != nil {
 		d.reservation.release()
@@ -175,8 +238,9 @@ func (d usbPCM) present() bool {
 	return usbPrefix+usb+":"+card+":"+dev == d.ID && readText(dir+"/usbbus") == d.bus
 }
 
-func openUSB(id string, rate int) (device, error) {
-	d, err := findUSB(id)
+func openUSB(id string, rate int, bound *USBSelection) (device, error) {
+	devices := usbPCMs("/proc/asound")
+	d, err := selectUSB(devices, id, bound)
 	if err != nil {
 		return nil, err
 	}
@@ -214,6 +278,16 @@ func openUSB(id string, rate int) (device, error) {
 		result := sndPcmSetParams(pcm, f.code, sndPcmAccessRWInterleaved, 2, uint32(rate), 0, uint32(bufferDuration/time.Microsecond))
 		if result == 0 {
 			dev := &usbDevice{alsaDevice: alsaDevice{pcm}, format: f, reservation: reservation}
+			if bound != nil {
+				bound.bind(id, d, devices)
+				dev.selection = bound
+				dev.session = &usbSession{endpoint: d.ID}
+				var buffer, period uintptr
+				if sndPcmGetParams(pcm, &buffer, &period) == 0 {
+					dev.session.buffer, dev.session.period = int(buffer), int(period)
+				}
+				bound.current.Store(dev.session)
+			}
 			reservation = nil
 			return dev, nil
 		}
@@ -241,6 +315,14 @@ func (f pcmFormat) pack(dst []byte, samples []float32) {
 		}
 		dst = dst[f.bytes:]
 	}
+}
+
+func (d *usbDevice) delay() int64 {
+	frames := d.alsaDevice.delay()
+	if d.session != nil {
+		d.session.delay.Store(frames)
+	}
+	return frames
 }
 
 func (d *usbDevice) write(samples []float32) error {
@@ -284,6 +366,9 @@ func (d *usbDevice) writePCM(buf []byte) error {
 		case syscall.EINTR, syscall.EAGAIN:
 			continue
 		case syscall.EPIPE, syscall.ESTRPIPE:
+			if n == -int(syscall.EPIPE) && d.session != nil {
+				d.session.xruns.Add(1)
+			}
 			// snd_pcm_recover can retry resume indefinitely after system sleep.
 			// Prepare a fresh buffer instead, retaining the pending audio frames.
 			if e := sndPcmPrepare(d.pcm); e < 0 {

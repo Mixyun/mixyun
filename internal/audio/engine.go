@@ -130,6 +130,10 @@ type Engine struct {
 	// What the audio thread saw, for the event loop.
 	underrun   bool
 	outFailure error
+	// Keep the audible position while paused after a device failure. A seek
+	// replaces the ring, so it immediately supersedes this snapshot.
+	failedRing     *ring
+	failedPosition time.Duration
 
 	an     *analyser
 	notify chan struct{}
@@ -186,6 +190,7 @@ func (e *Engine) wake() {
 func (e *Engine) Load(url string, cue Cue) error {
 	e.mu.Lock()
 	e.clearMix()
+	e.failedRing = nil
 	var stale []*deck
 	e.fading = false
 	e.follow = ""
@@ -407,6 +412,7 @@ func (e *Engine) Play() error {
 		e.levels[1-e.active].to(1, pauseFade)
 	}
 	wasPaused := e.paused
+	e.failedRing = nil
 	e.paused = false
 	e.mu.Unlock()
 	if err := e.ensureOutput(); err != nil {
@@ -415,7 +421,7 @@ func (e *Engine) Play() error {
 		e.paused = true
 		e.mu.Unlock()
 		e.events.Playing(false)
-		e.reportOutputError(err.Error())
+		e.reportOutputError(err.Error(), nil)
 		return err
 	}
 	if wasPaused {
@@ -444,6 +450,7 @@ func (e *Engine) Pause() {
 func (e *Engine) Stop() {
 	e.mu.Lock()
 	e.clearMix()
+	e.failedRing = nil
 	stale := []*deck{e.decks[0], e.decks[1]}
 	e.decks = [2]*deck{}
 	e.levels = [2]ramp{}
@@ -466,6 +473,7 @@ func (e *Engine) Stop() {
 func (e *Engine) Unload() {
 	e.mu.Lock()
 	e.clearMix()
+	e.failedRing = nil
 	stale := []*deck{e.decks[e.active]}
 	e.decks[e.active] = nil
 	if e.fading {
@@ -770,6 +778,9 @@ func (e *Engine) position() time.Duration {
 	if d == nil {
 		return 0
 	}
+	if e.paused && e.failedRing != nil && e.failedRing == d.ring.Load() {
+		return e.failedPosition
+	}
 	pos := d.timeOf(d.heard())
 	if e.out != nil && !e.paused {
 		// What waits to be heard plays the track at the deck's rate.
@@ -859,9 +870,9 @@ func (e *Engine) stopOutput() {
 
 // Output errors concern the device across the whole queue. Clients that
 // handle them separately can pause without retrying the source.
-func (e *Engine) reportOutputError(message string) {
-	if events, ok := e.events.(interface{ OutputError(string) }); ok {
-		events.OutputError(message)
+func (e *Engine) reportOutputError(message string, position *time.Duration) {
+	if events, ok := e.events.(interface{ OutputError(string, *time.Duration) }); ok {
+		events.OutputError(message, position)
 		return
 	}
 	e.events.Error(message)
@@ -1125,6 +1136,12 @@ func (e *Engine) report() {
 	}
 	reportBuffering := buffering != e.reported.buffering
 	e.reported.buffering = buffering
+	if outFailure != nil && playing && d != nil && !errors.Is(outFailure, ErrInterrupted) {
+		r := d.ring.Load()
+		position = max(position, d.timeOf(r.start))
+		e.failedRing, e.failedPosition = r, position
+		e.pending = nil
+	}
 	if ended || failed || outFailure != nil {
 		e.paused = true
 		e.levels = [2]ramp{}
@@ -1143,7 +1160,14 @@ func (e *Engine) report() {
 		e.stopOutput()
 		e.events.Playing(false)
 		if !errors.Is(outFailure, ErrInterrupted) {
-			e.reportOutputError(ErrNoOutput.Error())
+			// Send the last audible time with the pause. A separate Time
+			// event could start a crossfade or arrive after a user retry.
+			var at *time.Duration
+			if playing && d != nil {
+				e.lastTime.Store(int64(position))
+				at = new(position)
+			}
+			e.reportOutputError(ErrNoOutput.Error(), at)
 		}
 		return
 	}

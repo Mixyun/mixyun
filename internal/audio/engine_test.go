@@ -30,6 +30,7 @@ type fakeDevice struct {
 	// rate is the rate the output that plays was asked for; noRate a rate
 	// the device can't play at.
 	rate, noRate int
+	delay        time.Duration
 }
 
 func (f *fakeDevice) start(channels, rate int, render func([]float32, int), failed func(error)) (Output, error) {
@@ -59,7 +60,7 @@ func (f *fakeDevice) Stop() {
 	f.mu.Unlock()
 }
 
-func (f *fakeDevice) Delay() time.Duration { return 0 }
+func (f *fakeDevice) Delay() time.Duration { return f.delay }
 
 // play renders n frames, as the device would ask for them, 480 at a time.
 // The test renders much faster than the device would: before each, it
@@ -445,6 +446,24 @@ func TestEngineSeek(t *testing.T) {
 }
 
 func TestEngineOutputFailures(t *testing.T) {
+	t.Run("unplug with queued frames", func(t *testing.T) {
+		e, dev, rec := newTestEngine(t)
+		dev.delay = 40 * time.Millisecond
+		if err := e.Load(cuesFront, Cue{Autoplay: true}); err != nil {
+			t.Fatal(err)
+		}
+		dev.play(t, 4800)
+		heard := e.Position()
+		dev.failed(ErrNoOutput)
+		rec.waitFor(t, "error: "+ErrNoOutput.Error())
+		if got := e.Position(); got != heard || got <= 0 {
+			t.Fatalf("held %v, heard %v", got, heard)
+		}
+		e.Seek(time.Second)
+		if got := e.Position(); got != time.Second {
+			t.Fatalf("seek after disconnect: %v", got)
+		}
+	})
 	t.Run("can't start", func(t *testing.T) {
 		e, dev, rec := newTestEngine(t)
 		dev.fail = errors.New("no audio output device")

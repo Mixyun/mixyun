@@ -70,7 +70,7 @@ func (p *Player) setOutput(o Output) {
 
 // OutputError holds the current entry for Play after a device change.
 // Retrying the source or skipping a song cannot fix the local output.
-func (p *Player) OutputError(message string) {
+func (p *Player) OutputError(message string, position *time.Duration) {
 	p.do(func() {
 		if p.out.Stream != nil || !p.loaded || p.connect.active() {
 			return
@@ -82,6 +82,9 @@ func (p *Player) OutputError(message string) {
 		p.s.Playing = false
 		p.s.Buffering = false
 		p.s.Loading = false
+		if position != nil {
+			p.s.Position = *position
+		}
 		p.s.Error = message
 		p.report()
 		p.emit(StateChange)

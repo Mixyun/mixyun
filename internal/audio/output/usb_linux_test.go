@@ -34,7 +34,27 @@ func TestUSBPlayback(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	got := usbPCMs(root)
+	sys := t.TempDir()
+	parent := filepath.Join(sys, "usb1", "1-2")
+	iface := filepath.Join(parent, "1-2:1.1")
+	if err := os.MkdirAll(iface, 0755); err != nil {
+		t.Fatal(err)
+	}
+	for name, value := range map[string]string{"idVendor": "1234", "idProduct": "abcd", "serial": "unit-01"} {
+		if err := os.WriteFile(filepath.Join(parent, name), []byte(value), 0644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.Mkdir(filepath.Join(sys, "card4"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(iface, filepath.Join(sys, "card4", "device")); err != nil {
+		t.Fatal(err)
+	}
+	got := scanUSB(root, sys)
+	if len(got) != 1 || got[0].serial != "unit-01" || got[0].port != parent || got[0].modelPCM != "1234:abcd:0" {
+		t.Fatalf("USB identity: %+v", got)
+	}
 	if len(got) != 1 || got[0].hw != "hw:CARD=DAC,DEV=0" || got[0].ID != usbPrefix+"1234:abcd:DAC:0" || !slices.Equal(got[0].rates, []int{44100, 48000}) {
 		t.Fatalf("USB playback: %+v", got)
 	}
@@ -50,7 +70,10 @@ func TestUSBPlayback(t *testing.T) {
 	if err := os.Rename(filepath.Join(root, "card4"), filepath.Join(root, "card9")); err != nil {
 		t.Fatal(err)
 	}
-	reconnected := usbPCMs(root)
+	if err := os.Rename(filepath.Join(sys, "card4"), filepath.Join(sys, "card9")); err != nil {
+		t.Fatal(err)
+	}
+	reconnected := scanUSB(root, sys)
 	if len(reconnected) != 1 || reconnected[0].ID != got[0].ID || !reconnected[0].present() {
 		t.Fatalf("reconnected device: %+v", reconnected)
 	}
@@ -86,9 +109,10 @@ func TestUSBHardware(t *testing.T) {
 		rates = []int{Rate}
 	}
 	var held *cardReservation
+	var binding USBSelection
 	for _, rate := range rates {
 		t.Run(fmt.Sprint(rate), func(t *testing.T) {
-			opts := Options{Device: id, Rate: rate, Render: func(out []float32, _ int) { clear(out) }}
+			opts := Options{Device: id, USB: &binding, Rate: rate, Render: func(out []float32, _ int) { clear(out) }}
 			s, err := Open(opts)
 			if err != nil {
 				t.Fatal(err)
@@ -108,11 +132,19 @@ func TestUSBHardware(t *testing.T) {
 			if got := DeviceRate(id); got != float64(rate) {
 				t.Fatalf("hardware rate %v", got)
 			}
+			stats := binding.Stats()
+			t.Logf("ALSA: %+v", stats)
+			if stats.Endpoint != id || stats.BufferFrames <= 0 || stats.PeriodFrames <= 0 || stats.PeriodFrames > stats.BufferFrames || stats.DelayFrames < 0 {
+				t.Fatalf("invalid hardware stats: %+v", stats)
+			}
 			if other, err := Open(opts); err == nil {
 				other.Stop()
 				t.Fatal("second open succeeded")
 			}
 		})
+	}
+	if binding.Stats() != (USBStats{}) {
+		t.Fatal("stale hardware statistics after stop")
 	}
 	if held != nil {
 		select {
@@ -141,7 +173,7 @@ func TestUSBWriteRecovery(t *testing.T) {
 		{"suspend", -int32(syscall.ESTRPIPE), nil, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			d := usbDevice{format: pcmFormat{32, 3, 24}}
+			d := usbDevice{format: pcmFormat{32, 3, 24}, session: &usbSession{}}
 			buf := make([]byte, 18)
 			calls, prepared := 0, false
 			sndPcmWritei = func(_ uintptr, p unsafe.Pointer, frames uintptr) int {
@@ -167,6 +199,52 @@ func TestUSBWriteRecovery(t *testing.T) {
 			if err := d.writePCM(buf); !errors.Is(err, tc.want) || prepared != tc.prepare {
 				t.Fatalf("write error %v, prepared %v", err, prepared)
 			}
+			if (d.session.xruns.Load() == 1) != (tc.name == "underrun") {
+				t.Fatalf("xruns %d", d.session.xruns.Load())
+			}
 		})
+	}
+}
+
+func TestUSBReconnect(t *testing.T) {
+	const id = usbPrefix + "1234:abcd:DAC:0"
+	selected := &USBSelection{modelPCM: "1234:abcd:0", id: id, serial: "original", port: "p1"}
+	replacement := usbPCM{modelPCM: selected.modelPCM, Device: Device{ID: id}, serial: "other", port: "p1"}
+	original := usbPCM{modelPCM: selected.modelPCM, Device: Device{ID: usbPrefix + "1234:abcd:DAC_1:0"}, serial: "original", port: "p2"}
+	if _, err := selectUSB([]usbPCM{replacement}, id, selected); !errors.Is(err, ErrNoDevice) {
+		t.Fatal("accepted a replacement DAC")
+	}
+	if got, err := selectUSB([]usbPCM{replacement, original}, id, selected); err != nil || got.ID != original.ID {
+		t.Fatalf("renamed DAC: %v %v", got, err)
+	}
+	replacement.serial = "original"
+	replacement.port = "p3"
+	if _, err := selectUSB([]usbPCM{replacement, original}, id, selected); !errors.Is(err, ErrNoDevice) {
+		t.Fatal("accepted ambiguous serial")
+	}
+	selected.bind(id, original, []usbPCM{original, replacement})
+	if _, err := selectUSB([]usbPCM{replacement}, id, selected); !errors.Is(err, ErrNoDevice) {
+		t.Fatal("accepted the remaining duplicate after unplug")
+	}
+	selected.serial = ""
+	selected.port = "p1"
+	original.serial = ""
+	if _, err := selectUSB([]usbPCM{original}, id, selected); !errors.Is(err, ErrNoDevice) {
+		t.Fatal("accepted a different port without serial")
+	}
+	original.port = "p1"
+	if _, err := selectUSB([]usbPCM{original}, id, selected); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestUSBDisconnectStopsStream(t *testing.T) {
+	s := Stream{want: usbPrefix + "missing", rate: Rate, dev: closed{}, render: func([]float32, int) {}}
+	s.delay.Store(2 * periodFrames)
+	if err := s.run(); !errors.Is(err, ErrNoDevice) || s.fallback.Load() {
+		t.Fatalf("exclusive disconnect: %v", err)
+	}
+	if got := s.Delay(); got != 30*time.Millisecond {
+		t.Fatalf("delay including failed period: %v", got)
 	}
 }

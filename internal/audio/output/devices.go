@@ -9,6 +9,7 @@ import (
 	"cmp"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"time"
 )
 
@@ -28,6 +29,43 @@ type Device struct {
 	// Default is set on the device the system plays on by default, where
 	// the system tells which it is.
 	Default bool
+}
+
+// USBSelection remembers the physical endpoint across opens for one
+// device selection. The engine serializes opens. A new selection gets a
+// fresh binding. Hardware identifiers stay in memory only.
+type USBSelection struct {
+	id, modelPCM, serial, port string
+	requirePort                bool
+	current                    atomic.Pointer[usbSession]
+}
+
+type usbSession struct {
+	endpoint       string
+	buffer, period int
+	delay, xruns   atomic.Int64
+}
+
+// USBStats describes the current ALSA stream. Sizes and delay are frames.
+type USBStats struct {
+	Endpoint                   string
+	BufferFrames, PeriodFrames int
+	DelayFrames, XRuns         int64
+}
+
+func (u *USBSelection) Stats() USBStats {
+	if u != nil {
+		if s := u.current.Load(); s != nil {
+			return USBStats{
+				Endpoint:     s.endpoint,
+				BufferFrames: s.buffer,
+				PeriodFrames: s.period,
+				DelayFrames:  s.delay.Load(),
+				XRuns:        s.xruns.Load(),
+			}
+		}
+	}
+	return USBStats{}
 }
 
 // Options are those of a Stream: what Start takes, and the device it
@@ -51,6 +89,8 @@ type Options struct {
 	// default device, and it goes back to the device once it can. A USB
 	// exclusive endpoint fails instead of moving to a different output.
 	Device string
+	// USB binds retries to the same exclusive DAC during this selection.
+	USB *USBSelection
 	// Moved, when set, is told whether the stream plays on the default
 	// device because Device isn't there or can't play: as the stream
 	// starts, and each time that changes. It is never told while Device is

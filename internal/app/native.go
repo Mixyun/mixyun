@@ -46,9 +46,9 @@ func (e engineEvents) Error(message string)                  { e.to().Error(mess
 func (e engineEvents) Playing(playing bool)                  { e.to().Playing(playing) }
 func (e engineEvents) Buffering(buffering bool)              { e.to().Buffering(buffering) }
 
-func (e engineEvents) OutputError(message string) {
+func (e engineEvents) OutputError(message string, position *time.Duration) {
 	if p := e.a.goPlayer.Load(); p != nil && !e.a.cast.remote.Load() {
-		p.OutputError(message)
+		p.OutputError(message, position)
 	}
 }
 
@@ -176,7 +176,9 @@ func (a *App) openNative(ctx context.Context, rawURL string, interrupted func() 
 // 6 for 5.1 surround where the device has it, on the output device chosen,
 // or on the system's default device while that one isn't there.
 func (a *App) startNative(channels, rate int, render func([]float32, int), failed func(error)) (audio.Output, error) {
-	chosen := a.chosenOutput()
+	a.output.mu.Lock()
+	chosen, usb := a.output.chosen, a.output.usb
+	a.output.mu.Unlock()
 	if chosen.ID == "" || !chosen.NativeRate {
 		if rate != audio.Rate {
 			// Native rate went off while a track played at its own: the
@@ -191,6 +193,7 @@ func (a *App) startNative(channels, rate int, render func([]float32, int), faile
 		Render:   render,
 		Failed:   func(err error) { failed(engineFailure(err)) },
 		Device:   chosen.ID,
+		USB:      usb,
 		Moved:    func(fallback bool) { a.outputMoved(chosen, fallback) },
 	})
 	switch {
