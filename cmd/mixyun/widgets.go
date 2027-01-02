@@ -590,11 +590,22 @@ func (s *shell) cover(key string, images []media.Image, size float32, round bool
 	} else if k.phone && key == "sleeve" {
 		r = k.radii.card
 	}
+	return s.coverWithRadius(key, images, size, style.Radius(r))
+}
+
+func (s *shell) coverWithRadius(key string, images []media.Image, size float32, radius style.Attr) ui.Element {
+	k := &s.lk
 	frame := ui.Box().Key(key).Style(
-		style.Width(size), style.Height(size), style.Radius(r),
-		style.NoShrink(true), style.Overflow(style.Clip),
+		style.Width(size), style.Height(size), radius,
+		style.NoShrink(true),
 		style.Background(k.surface3),
 	)
+	// The sleeve image and its background draw their own corners. Nested
+	// clips force MyGo to rasterize a new mask at every scale of the swipe.
+	phoneSleeve := k.phone && key == "sleeve"
+	if !phoneSleeve {
+		frame.Style(style.Overflow(style.Clip))
+	}
 	if len(images) == 0 && key != "sleeve" {
 		return frame
 	}
@@ -602,7 +613,6 @@ func (s *shell) cover(key string, images []media.Image, size float32, round bool
 		ui.Dynamic(func() {
 			// The expanding player initially clips its sleeve. Keep this one
 			// image mounted through the transition and the swipe back from lyrics.
-			phoneSleeve := k.phone && key == "sleeve"
 			visible := phoneSleeve || frame.InView(ui.InViewOptions{}).Get()
 			if !visible && frame.Size().Get().Width > 0 {
 				return
@@ -626,7 +636,7 @@ func (s *shell) cover(key string, images []media.Image, size float32, round bool
 				}
 			}
 			if b != nil {
-				ui.Image(b).Fit(ui.Cover).Style(style.Width(size), style.Height(size), style.Radius(r))
+				ui.Image(b).Fit(ui.Cover).Style(style.Width(size), style.Height(size), radius)
 			} else if key == "sleeve" {
 				frame.Style(style.Align(style.Center), style.Justify(style.Center), ui.GradientFill(ui.LinearGradient{From: k.surface3.Mix(k.accent, 0.18), To: k.surface3, Angle: 145}))
 				ui.Icon(icon("disc")).Style(style.FontSize(size*0.5), style.TextColor(k.muted))

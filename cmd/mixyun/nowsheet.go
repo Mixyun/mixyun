@@ -658,7 +658,7 @@ func (s *shell) nowSheetContent(controls *sheetControls) {
 					}
 					return k.radii.card + (start-k.radii.card)*(1-sheetPhase(q, 0, 0.66))
 				})
-				art := s.buttonBase().Key("show-lyrics").Style(style.Width(side), style.Height(side), radius, style.Overflow(style.Clip), style.Shadow(style.BoxShadow{Y: 12, Blur: 26, Spread: -6, Color: style.RGBA(0, 0, 0, 0.32)})).Label(s.lyricsTitle())
+				art := s.buttonBase().Key("show-lyrics").Style(style.Width(side), style.Height(side), radius, style.Shadow(style.BoxShadow{Y: 12, Blur: 26, Spread: -6, Color: style.RGBA(0, 0, 0, 0.32)})).Label(s.lyricsTitle())
 
 				if !c.Preferences().ReduceMotion {
 					glide.Set(true)
@@ -678,7 +678,7 @@ func (s *shell) nowSheetContent(controls *sheetControls) {
 				}
 				art.OnClick(func() { pg.pageSignal().Set(sheetLyrics) })
 				art.Children(func() {
-					s.cover("sleeve", t.Artwork, side, false).Style(radius)
+					s.coverWithRadius("sleeve", t.Artwork, side, radius)
 				})
 			})
 		})
@@ -809,12 +809,13 @@ func (s *shell) sheetPager(st *sheetPagerState, count int, controls *sheetContro
 				style.Width(width*float32(count)),
 			)
 			track.Draggable(offset, ui.DraggableOptions{
-				Axis:      style.Horizontal,
-				Dragging:  dragging,
-				Shown:     st.shown,
-				OnSettle:  func(ui.Point) { paging.Set(false) },
-				Bounds:    &ui.Rect{X: -float32(count-1) * width, W: float32(count-1) * width},
-				Animation: ui.Animation{Spring: ui.SpringOptions{Duration: 320 * time.Millisecond}},
+				Axis:     style.Horizontal,
+				Dragging: dragging,
+				Shown:    st.shown,
+				OnSettle: func(ui.Point) { paging.Set(false) },
+				Bounds:   &ui.Rect{X: -float32(count-1) * width, W: float32(count-1) * width},
+				// End paging once the remaining travel is a fraction of a DIP.
+				Animation: ui.Animation{Spring: ui.SpringOptions{Duration: 320 * time.Millisecond, Precision: 0.2}},
 				Snap: func(p ui.Point) ui.Point {
 					cur := pg.Peek()
 					origin := points[cur].X
