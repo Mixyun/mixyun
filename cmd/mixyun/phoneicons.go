@@ -34,4 +34,19 @@ var phoneIcons = map[string]*ui.SVG{
 	"queue": phoneIcon(`
         <path d="M3 5h18M3 11h9M3 17h6M18 18V10l3.5 1.3" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
         <circle cx="15.4" cy="18" r="3.5" fill="currentColor"/>`),
+	"menu": phoneIcon(`
+        <path d="M3 6H21M3 12H16M3 18H21" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"/>`),
+	"liked": phoneIcon(`
+        <path d="M12 20.8C9.5 19.3 2 14.3 2 8.6 2 3.1 8.3 1.1 12 6.2 15.7 1.1 22 3.1 22 8.6 22 14.3 14.5 19.3 12 20.8Z" fill="currentColor"/>`),
+	"mixes": phoneIcon(`
+        <path d="M4 16Q2 16 2 13V6Q2 2 6 2H13Q16 2 16 4M10 7H18Q22 7 22 11V18Q22 22 18 22H10Q7 22 7 18V11Q7 7 10 7ZM18 14.5A3.5 3.5 0 1 1 11 14.5 3.5 3.5 0 1 1 18 14.5" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"/>`),
+	"download": phoneIcon(`
+        <path d="M12 2.5V15M7.3 10.7 12 15.5 16.7 10.7M3 15.5V18Q3 21 6 21H18Q21 21 21 18V15.5" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"/>`),
+	"folder": phoneIcon(`
+        <path d="M2 8Q2 4 5 4H9L12 7H19Q22 7 22 10V17Q22 20.5 18 20.5H6Q2 20.5 2 17ZM2 10H14" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"/>`),
+	"down": phoneIcon(`
+        <path d="M5 9L11 15Q12 16 13 15L19 9" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"/>`),
+	"playing": phoneIcon(`
+        <path d="M2.5 10V14M7.25 6V18M12 3V21M16.75 8V16M21.5 5.5V18.5" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"/>`),
+	"more": phoneIcon(`<circle cx="4.5" cy="12" r="1.9" fill="currentColor"/><circle cx="12" cy="12" r="1.9" fill="currentColor"/><circle cx="19.5" cy="12" r="1.9" fill="currentColor"/>`),
 }

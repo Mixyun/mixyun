@@ -52,7 +52,11 @@ func TestHomeFeaturedTracks(t *testing.T) {
 			defer tt.Close()
 			show(s, tt, "/")
 			waitText(t, s, tt, "working pick")
-			if tt.HasText("working feed") || !tt.HasText(locales.HomeFeaturedTracks()) {
+			title := locales.HomeFeaturedTracks()
+			if phone {
+				title = locales.HomePhoneForYou()
+			}
+			if tt.HasText("working feed") || !tt.HasText(title) {
 				t.Fatalf("unexpected shelves %q", tt.Texts())
 			}
 			close(gate)
@@ -83,7 +87,11 @@ func TestHomeFeaturedTracks(t *testing.T) {
 			i18n.SetLocaleFunc(func() string { return "zh-Hans" })
 			t.Cleanup(func() { i18n.SetLocaleFunc(func() string { return was }) })
 			show(s, tt, "/")
-			if !tt.HasText("混合") || !tt.HasText("混云精选") {
+			filter, heading := "混合", "混云精选"
+			if phone {
+				filter, heading = "全部音源", "为你推荐"
+			}
+			if !tt.HasText(filter) || !tt.HasText(heading) {
 				t.Fatalf("missing mixed Home labels: %q", tt.Texts())
 			}
 		})

@@ -337,7 +337,7 @@ func (s *shell) phoneRoutes() {
 func (s *shell) phonePage() {
 	path := ui.Untrack(s.router.Path)
 	sec := section(path)
-	search := sec == "home" || sec == "search"
+	search := sec == "search"
 	if ui.Untrack(s.router.CanGoBack) && !search && sec != "settings" {
 		s.phoneTopBar()
 	}
@@ -417,26 +417,17 @@ func (s *shell) phoneDock() {
 	ui.DynamicOn(s.queueViewKey, func(queueViewKey) { s.phoneTrackSheet() })
 }
 
-// phoneSearchShown tells whether the search box shows over the page: over
-// Home, whose box searches both services, and over the search's page.
-func (s *shell) phoneSearchShown() bool {
-	switch section(ui.Untrack(s.router.Path)) {
-	case "home", "search":
-		return true
-	}
-	return false
-}
-
 // Only pages without a fixed header scroll behind the status bar.
 func (s *shell) phoneScrollUnderStatus() bool {
-	return s.phoneSearchShown() || ui.Untrack(s.router.Path) == "/roam" && !ui.Untrack(s.router.CanGoBack)
+	path := ui.Untrack(s.router.Path)
+	return section(path) == "search" || (path == "/" || path == "/roam") && !ui.Untrack(s.router.CanGoBack)
 }
 
 // phonePageTop is the room the page keeps at its head for the search box
 // floating over it, which it scrolls away under.
 func (s *shell) phonePageTop() float32 {
-	if s.phone.on && onPhone && s.phoneSearchShown() {
-		return s.phoneSearchBarHeight()
+	if s.phone.on && onPhone && section(ui.Untrack(s.router.Path)) == "search" {
+		return phoneSearchHeight + phoneSearchHeading
 	}
 	return 0
 }
@@ -969,7 +960,7 @@ func (s *shell) phoneMenuButton(key, text, label string, build func(m *ui.Menu))
 	button := s.buttonBase().Key(key).Style(mygostyle.Height(44), mygostyle.MinWidth(0), mygostyle.Padding(0, 12, 0, 12), mygostyle.Gap(8), mygostyle.Radius(22), mygostyle.Background(k.selected), mygostyle.Cursor(mygostyle.CursorPointer)).Label(label)
 	button.Children(func() {
 		k.labelWeight(ui.Text(k.sentence(text)).Style(mygostyle.FontSize(k.smallSize()), mygostyle.TextColor(k.selectedText), mygostyle.MinWidth(0), mygostyle.SingleLine(true)))
-		ui.Icon(icon("chevronDown")).Style(mygostyle.FontSize(16), mygostyle.TextColor(k.selectedText), mygostyle.NoShrink(true))
+		ui.Icon(phoneIcons["down"]).Style(mygostyle.FontSize(16), mygostyle.TextColor(k.selectedText), mygostyle.NoShrink(true))
 	})
 	return button.PopoverMenuButton(build, s.phoneMenuOptions(button))
 }

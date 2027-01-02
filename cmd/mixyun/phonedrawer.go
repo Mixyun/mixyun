@@ -14,7 +14,12 @@ func (s *shell) phoneHeaderButton(key, name, label string) ui.Element {
 }
 
 func (s *shell) phoneMenuTrigger() {
-	s.phoneHeaderButton("phone-menu", "menu", locales.RailExpand()).OnClick(func() { s.phone.drawer.Set(true) })
+	b := s.buttonBase().Key("phone-menu").Label(locales.RailExpand()).Style(
+		style.Width(44), style.Height(44), style.NoShrink(true), style.Radius(22),
+		style.Background(s.lk.text.Alpha(0.055)), style.Pressed(style.Background(s.lk.press)))
+	b.OnClick(func() { s.phone.drawer.Set(true) }).Children(func() {
+		ui.Icon(phoneIcons["menu"]).Style(style.FontSize(22), style.TextColor(s.lk.text))
+	})
 }
 
 // The menu and the current route share one translation. Keep the route

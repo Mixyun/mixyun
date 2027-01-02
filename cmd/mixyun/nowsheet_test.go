@@ -1025,6 +1025,11 @@ func TestPhonePlayerReturn(t *testing.T) {
 			s.loads["lyrics:"+tr.ID] = &loaded[lyrics.Lyrics]{done: true, value: lyrics.Lyrics{Synced: true, Lines: stageSong}}
 			s.p.PlayTracks([]media.Track{tr}, 0)
 			s.settle(t, func(st player.State) bool { return st.Playing && !st.Loading })
+			if tc.home {
+				if err := s.svc.Collection.RecordPlay(tr); err != nil {
+					t.Fatal(err)
+				}
+			}
 			tt := testerOf(t, s, tc.w, tc.h)
 			tt.SetInsets(36, 0, 24, 0)
 			show(s, tt, "/")
@@ -1032,7 +1037,7 @@ func TestPhonePlayerReturn(t *testing.T) {
 			settle(tt)
 			label := locales.PlayerOpenNowPlaying()
 			if tc.home {
-				label = locales.HomePlayAgain(tr.Title)
+				label = tr.Title
 			}
 			open := func() { tapOn(t, s, tt, label); settle(tt) }
 			open()

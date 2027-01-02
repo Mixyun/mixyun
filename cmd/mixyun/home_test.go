@@ -31,17 +31,16 @@ func TestPhoneHomeLayout(t *testing.T) {
 		}
 		return r
 	}
-	source := find(locales.HomeFilterEverything())
-	edit := find(locales.HomeEditButton())
-	// The search box over Home stands for the tile to search.
-	find(locales.TopbarSearch())
-	if _, ok := tt.Find(locales.HomeSearchMusic()); ok {
-		t.Error("a tile to search under the search box")
+	source := find(locales.HomePhoneAllSources())
+	menu := find(locales.RailExpand())
+	find(locales.HomePhoneForYou())
+	if r, ok := tt.Find(locales.TopbarSearch()); ok && r.Y < height/2 {
+		t.Error("duplicate search field on Home")
 	}
 	first := find(locales.RailLikedSongs())
 	last := find(locales.RailYourMixes())
-	if source.Y != edit.Y || source.H < 44 || edit.W < 44 || source.X+source.W > edit.X {
-		t.Errorf("source and edit should share a toolbar with room to tap: %v, %v", source, edit)
+	if source.Y != menu.Y || source.H < 44 || menu.W < 44 || menu.X+menu.W > source.X {
+		t.Errorf("source and menu should share a toolbar with room to tap: %v, %v", source, menu)
 	}
 	if first.Y != last.Y || first.X+first.W > last.X || last.Y+last.H > height/2 {
 		t.Errorf("home shortcuts should fit in the upper half of the screen: %v, %v", first, last)
@@ -49,7 +48,7 @@ func TestPhoneHomeLayout(t *testing.T) {
 	if dir := os.Getenv("MIXYUN_RENDER"); dir != "" {
 		renderTo(t, s, tt, dir, "phone-home-320")
 	}
-	tapOn(t, s, tt, locales.HomeFilterEverything())
+	tapOn(t, s, tt, locales.HomePhoneAllSources())
 	if err := chooseMenu(tt, "YouTube Music"); err != nil {
 		t.Fatal(err)
 	}
@@ -58,9 +57,43 @@ func TestPhoneHomeLayout(t *testing.T) {
 		t.Errorf("selected source = %q, want %q", got, media.SourceYouTube)
 	}
 	find("YouTube Music")
-	tapOn(t, s, tt, locales.HomeEditButton())
-	if !s.home.editing.Get() {
-		t.Fatal("the edit button did not open the Home editor")
+}
+
+func TestPhoneHomeRecommendations(t *testing.T) {
+	asDevice(t, "android", 384, 854)
+	s := newTestShell(t)
+	tracks := pullAlbum(s, 10).value.Tracks
+	for i, tr := range tracks {
+		if i < 4 {
+			if err := s.svc.Collection.RecordPlay(tr); err != nil {
+				t.Fatal(err)
+			}
+		} else if err := s.svc.Collection.SetLiked(t.Context(), tr, true); err != nil {
+			t.Fatal(err)
+		}
+	}
+	tt := testerOf(t, s, 384, 854)
+	show(s, tt, "/")
+	settle(tt)
+	recent, ok := tt.Find(s.lk.words(locales.HomeEditRecent()))
+	if !ok {
+		t.Fatalf("missing recent plays: %q", tt.Texts())
+	}
+	if tt.HasText(locales.HomeJumpBack()) || tt.HasText(locales.HomeRecommendations()) {
+		t.Fatalf("duplicate heading or resume card: %q", tt.Texts())
+	}
+	if recent.Y < 180 || recent.Y > 300 {
+		t.Fatalf("expected three rows above recent plays, got %v", recent)
+	}
+	tapOn(t, s, tt, locales.TracksMoreFor(locales.HomePhoneForYou()))
+	if err := chooseMenu(tt, locales.TilesPlay(locales.HomePhoneForYou())); err != nil {
+		t.Fatal(err)
+	}
+	until(t, s, tt, "recommendation queue", func() bool { return len(s.st.Queue) >= 6 })
+	s.setHomeShelves(layoutOf(homeRecent, "-"+homeRecommendations))
+	settle(tt)
+	if _, ok := tt.Find(locales.TracksMoreFor(locales.HomePhoneForYou())); ok {
+		t.Fatal("hidden shelf still has a play menu")
 	}
 }
 
@@ -235,10 +268,10 @@ func TestPhoneEdgeToEdge(t *testing.T) {
 			s.loads["home:youtube"] = &loaded[[]media.Shelf]{done: true, value: shelves(6, 4)}
 			show(s, tt, "/")
 			settle(tt)
-			box := sheetControl(t, tt, locales.TopbarSearch())
-			first := sheetControl(t, tt, locales.HomeEditButton())
+			box := sheetControl(t, tt, locales.RailExpand())
+			first := sheetControl(t, tt, locales.RailLikedSongs())
 			if box.Y < tc.top || first.Y < box.Y+box.H {
-				t.Errorf("top inset %v, search %v, first row %v", tc.top, box, first)
+				t.Errorf("top inset %v, menu %v, first row %v", tc.top, box, first)
 			}
 			before := tt.Image()
 			scrollBy(tt, first.Y+first.H/2-tc.top/2)

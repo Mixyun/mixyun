@@ -168,6 +168,21 @@ func (s *shell) homeGroups(layout []settings.HomeShelf, playlistSources []plugin
 			yours.shelves = append(yours.shelves, homeShelf{key: homeFeatured, ui: key, title: sh.Title, shelf: sh, pending: !l.done})
 		}
 	}
+	// The editor and the page share this default order. Saved positions
+	// and hidden shelves still take precedence in homePlaces.
+	if s.phone.on {
+		rank := func(sh homeShelf) int {
+			switch sh.key {
+			case homeFeatured:
+				return 0
+			case homeRecommendations:
+				return 1
+			default:
+				return 2
+			}
+		}
+		slices.SortStableFunc(yours.shelves, func(a, b homeShelf) int { return cmp.Compare(rank(a), rank(b)) })
+	}
 	for _, entry := range playlistSources {
 		key, l := s.pluginPlaylists(entry.Source)
 		g := &homeGroup{key: key, source: entry.Source, done: l.done, err: l.err}

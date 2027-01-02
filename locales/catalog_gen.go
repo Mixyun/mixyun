@@ -11866,6 +11866,42 @@ func (msgs Messages) HomeOpenDownloads() string {
 	return Catalog.Format(msgs.locale, "homeOpenDownloads", nil)
 }
 
+// HomePhoneAllSources says "All sources"
+// in the language the app shows.
+func HomePhoneAllSources() string {
+	return Catalog.Say("homePhoneAllSources", nil)
+}
+
+// HomePhoneAllSources says "All sources"
+// in the language of msgs.
+func (msgs Messages) HomePhoneAllSources() string {
+	return Catalog.Format(msgs.locale, "homePhoneAllSources", nil)
+}
+
+// HomePhoneForYou says "For you"
+// in the language the app shows.
+func HomePhoneForYou() string {
+	return Catalog.Say("homePhoneForYou", nil)
+}
+
+// HomePhoneForYou says "For you"
+// in the language of msgs.
+func (msgs Messages) HomePhoneForYou() string {
+	return Catalog.Format(msgs.locale, "homePhoneForYou", nil)
+}
+
+// HomePhoneLocal says "Local"
+// in the language the app shows.
+func HomePhoneLocal() string {
+	return Catalog.Say("homePhoneLocal", nil)
+}
+
+// HomePhoneLocal says "Local"
+// in the language of msgs.
+func (msgs Messages) HomePhoneLocal() string {
+	return Catalog.Format(msgs.locale, "homePhoneLocal", nil)
+}
+
 // HomePlayAgain says "Play {title} again"
 // in the language the app shows.
 func HomePlayAgain(title string) string {
