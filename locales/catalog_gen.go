@@ -22202,6 +22202,18 @@ func (msgs Messages) RailNewMix() string {
 	return Catalog.Format(msgs.locale, "railNewMix", nil)
 }
 
+// RailRecordWall says "Record wall"
+// in the language the app shows.
+func RailRecordWall() string {
+	return Catalog.Say("railRecordWall", nil)
+}
+
+// RailRecordWall says "Record wall"
+// in the language of msgs.
+func (msgs Messages) RailRecordWall() string {
+	return Catalog.Format(msgs.locale, "railRecordWall", nil)
+}
+
 // RailSearch says "Search"
 // in the language the app shows.
 func RailSearch() string {
@@ -22560,6 +22572,186 @@ func RecapYouPlayed(year int) string {
 // in the language of msgs.
 func (msgs Messages) RecapYouPlayed(year int) string {
 	return Catalog.Format(msgs.locale, "recapYouPlayed", map[string]any{"year": year})
+}
+
+// RecordWallArtist says "Artist · {name}"
+// in the language the app shows.
+func RecordWallArtist(name string) string {
+	return Catalog.Say("recordWallArtist", map[string]any{"name": name})
+}
+
+// RecordWallArtist says "Artist · {name}"
+// in the language of msgs.
+func (msgs Messages) RecordWallArtist(name string) string {
+	return Catalog.Format(msgs.locale, "recordWallArtist", map[string]any{"name": name})
+}
+
+// RecordWallChooseArtist says "Search artists"
+// in the language the app shows.
+func RecordWallChooseArtist() string {
+	return Catalog.Say("recordWallChooseArtist", nil)
+}
+
+// RecordWallChooseArtist says "Search artists"
+// in the language of msgs.
+func (msgs Messages) RecordWallChooseArtist() string {
+	return Catalog.Format(msgs.locale, "recordWallChooseArtist", nil)
+}
+
+// RecordWallColor says "By cover color"
+// in the language the app shows.
+func RecordWallColor() string {
+	return Catalog.Say("recordWallColor", nil)
+}
+
+// RecordWallColor says "By cover color"
+// in the language of msgs.
+func (msgs Messages) RecordWallColor() string {
+	return Catalog.Format(msgs.locale, "recordWallColor", nil)
+}
+
+// RecordWallEmpty says "Like a song, play music or add a local folder to start your record wall."
+// in the language the app shows.
+func RecordWallEmpty() string {
+	return Catalog.Say("recordWallEmpty", nil)
+}
+
+// RecordWallEmpty says "Like a song, play music or add a local folder to start your record wall."
+// in the language of msgs.
+func (msgs Messages) RecordWallEmpty() string {
+	return Catalog.Format(msgs.locale, "recordWallEmpty", nil)
+}
+
+// RecordWallFindArtist says "Enter an artist name"
+// in the language the app shows.
+func RecordWallFindArtist() string {
+	return Catalog.Say("recordWallFindArtist", nil)
+}
+
+// RecordWallFindArtist says "Enter an artist name"
+// in the language of msgs.
+func (msgs Messages) RecordWallFindArtist() string {
+	return Catalog.Format(msgs.locale, "recordWallFindArtist", nil)
+}
+
+// RecordWallFullscreen says "Full screen"
+// in the language the app shows.
+func RecordWallFullscreen() string {
+	return Catalog.Say("recordWallFullscreen", nil)
+}
+
+// RecordWallFullscreen says "Full screen"
+// in the language of msgs.
+func (msgs Messages) RecordWallFullscreen() string {
+	return Catalog.Format(msgs.locale, "recordWallFullscreen", nil)
+}
+
+// RecordWallLocate says "Locate current track"
+// in the language the app shows.
+func RecordWallLocate() string {
+	return Catalog.Say("recordWallLocate", nil)
+}
+
+// RecordWallLocate says "Locate current track"
+// in the language of msgs.
+func (msgs Messages) RecordWallLocate() string {
+	return Catalog.Format(msgs.locale, "recordWallLocate", nil)
+}
+
+// RecordWallMosaic says "Infinite mosaic"
+// in the language the app shows.
+func RecordWallMosaic() string {
+	return Catalog.Say("recordWallMosaic", nil)
+}
+
+// RecordWallMosaic says "Infinite mosaic"
+// in the language of msgs.
+func (msgs Messages) RecordWallMosaic() string {
+	return Catalog.Format(msgs.locale, "recordWallMosaic", nil)
+}
+
+// RecordWallNoArtist says "No matching artists."
+// in the language the app shows.
+func RecordWallNoArtist() string {
+	return Catalog.Say("recordWallNoArtist", nil)
+}
+
+// RecordWallNoArtist says "No matching artists."
+// in the language of msgs.
+func (msgs Messages) RecordWallNoArtist() string {
+	return Catalog.Format(msgs.locale, "recordWallNoArtist", nil)
+}
+
+// RecordWallOpenArtist says "Open artist wall"
+// in the language the app shows.
+func RecordWallOpenArtist() string {
+	return Catalog.Say("recordWallOpenArtist", nil)
+}
+
+// RecordWallOpenArtist says "Open artist wall"
+// in the language of msgs.
+func (msgs Messages) RecordWallOpenArtist() string {
+	return Catalog.Format(msgs.locale, "recordWallOpenArtist", nil)
+}
+
+// RecordWallOrder says "Collection order"
+// in the language the app shows.
+func RecordWallOrder() string {
+	return Catalog.Say("recordWallOrder", nil)
+}
+
+// RecordWallOrder says "Collection order"
+// in the language of msgs.
+func (msgs Messages) RecordWallOrder() string {
+	return Catalog.Format(msgs.locale, "recordWallOrder", nil)
+}
+
+// RecordWallSearchArtist says "Online"
+// in the language the app shows.
+func RecordWallSearchArtist() string {
+	return Catalog.Say("recordWallSearchArtist", nil)
+}
+
+// RecordWallSearchArtist says "Online"
+// in the language of msgs.
+func (msgs Messages) RecordWallSearchArtist() string {
+	return Catalog.Format(msgs.locale, "recordWallSearchArtist", nil)
+}
+
+// RecordWallShelves says "Record shelves"
+// in the language the app shows.
+func RecordWallShelves() string {
+	return Catalog.Say("recordWallShelves", nil)
+}
+
+// RecordWallShelves says "Record shelves"
+// in the language of msgs.
+func (msgs Messages) RecordWallShelves() string {
+	return Catalog.Format(msgs.locale, "recordWallShelves", nil)
+}
+
+// RecordWallShuffle says "Shuffle covers"
+// in the language the app shows.
+func RecordWallShuffle() string {
+	return Catalog.Say("recordWallShuffle", nil)
+}
+
+// RecordWallShuffle says "Shuffle covers"
+// in the language of msgs.
+func (msgs Messages) RecordWallShuffle() string {
+	return Catalog.Format(msgs.locale, "recordWallShuffle", nil)
+}
+
+// RecordWallTools says "Record wall options"
+// in the language the app shows.
+func RecordWallTools() string {
+	return Catalog.Say("recordWallTools", nil)
+}
+
+// RecordWallTools says "Record wall options"
+// in the language of msgs.
+func (msgs Messages) RecordWallTools() string {
+	return Catalog.Format(msgs.locale, "recordWallTools", nil)
 }
 
 // RefreshFailed says "Couldn't refresh: {error}"

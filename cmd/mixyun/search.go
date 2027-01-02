@@ -177,6 +177,25 @@ func (s *shell) searchPageKey(run *interactiveSearch) func() searchPageKey {
 	}
 }
 
+// Use progressive results until the complete response is available. A cache
+// hit may have a run just for pagination, with no source arrival order.
+func (s *shell) currentSearchResults(res *loaded[app.SearchResponse], run *interactiveSearch) (app.SearchResponse, *interactiveSearch) {
+	if run != nil && (res.refreshing || (res.done && len(run.order) == 0 && len(run.failed) == 0 && len(run.retrying) == 0)) {
+		run = nil
+	}
+	if run != nil && (!res.done || res.err != nil) {
+		return s.ofSourcesOn(run.partial), run
+	}
+	return s.ofSourcesOn(res.value), run
+}
+
+func (s *shell) resultsForScope(found app.SearchResponse, run *interactiveSearch, scope int) media.SearchResults {
+	if run != nil && scope == allScope {
+		return s.shownResults(run.ordered(found))
+	}
+	return s.shownResults(mergeResults(found, scope, s.pluginSearchSources()...))
+}
+
 // searchPage searches both services at once, with the query as the page's
 // word; with nothing to search, it shows the recent searches.
 func (s *shell) searchPage(q string) {
@@ -200,14 +219,7 @@ func (s *shell) searchPage(q string) {
 		runSig := run
 		show := func() {
 			s.st = s.p.State()
-			run := runSig
-			if run != nil && (res.refreshing || (res.done && len(run.order) == 0 && len(run.failed) == 0 && len(run.retrying) == 0)) {
-				run = nil
-			}
-			found := s.ofSourcesOn(res.value)
-			if run != nil && (!res.done || res.err != nil) {
-				found = s.ofSourcesOn(run.partial)
-			}
+			found, run := s.currentSearchResults(res, runSig)
 			scopes := s.searchScopes()
 			if !slices.Contains(scopes, s.searchScope) {
 				s.searchScope = scopes[0]
@@ -309,10 +321,7 @@ func (s *shell) searchPage(q string) {
 			ui.Show(func() bool { return len(found.Errors) > 0 && run == nil }, func() {
 				ui.Text(strings.Join(found.Errors, " · ")).Style(style.FontSize(k.smallSize()), style.TextColor(k.danger), style.Margin(0, 0, 16))
 			})
-			r := s.shownResults(mergeResults(found, s.searchScope, s.pluginSearchSources()...))
-			if run != nil && s.searchScope == allScope {
-				r = s.shownResults(run.ordered(found))
-			}
+			r := s.resultsForScope(found, run, s.searchScope)
 			if order == sortMostPlayed {
 				r = playedResults(found, s.searchScope, s.shownResults, s.pluginSearchSources()...)
 				// Spotify's songs have no counts either, signed in or not.
@@ -321,6 +330,9 @@ func (s *shell) searchPage(q string) {
 				}
 			}
 			pivot := searchPivots[s.searchPivot]
+			if !s.phone.on && (pivot == "all" || pivot == "artists" || pivot == "songs") {
+				s.searchArtistWallButton(q, r)
+			}
 			var target searchPlayTarget
 			if run != nil {
 				target, run.activePlay = run.activePlay, searchPlayTarget{}

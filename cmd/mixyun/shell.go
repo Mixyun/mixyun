@@ -127,6 +127,7 @@ func (s *shell) view() {
 	if onPhone {
 		s.lyricStage(root)
 	}
+	s.wallArtistDialog()
 	ui.DynamicOn(func() uint64 { return s.dialogsRev.Get() }, func(_ uint64) { s.dialogs() })
 }
 
@@ -228,7 +229,9 @@ func (s *shell) windowContent(r *ui.Route) {
 	body.Children(func() {
 		s.rail(*edges)
 		ui.Column().Style(style.Grow(1), style.MinWidth(0)).Children(func() {
-			s.topBar(*edges)
+			if r.Path() != "/wall" {
+				s.topBar(*edges)
+			}
 			row := ui.Row().Style(style.Grow(1), style.MinHeight(0), style.Align(style.Stretch))
 			panelTarget := s.panelOpenSignal()
 			initial := float32(0)
@@ -485,6 +488,9 @@ func (s *shell) page(r *ui.Route) {
 	case r.Match("/roam"), r.Match("/roam/styles"), r.Match("/roam/styles/{id}"):
 		r.Title(locales.RoamTitle())
 		s.roamPage()
+	case r.Match("/wall") && !s.phone.on:
+		r.Title(locales.RailRecordWall())
+		s.recordWall()
 	case r.Match("/stats"):
 		r.Title(locales.StatsTitle())
 		s.statsPage()

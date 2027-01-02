@@ -99,7 +99,7 @@ func TestRailPages(t *testing.T) {
 		for _, n := range s.railPages() {
 			ids = append(ids, n.id)
 		}
-		if want := []string{"home", "roam", "library", "marketplace", "settings"}; !slices.Equal(ids, want) {
+		if want := []string{"home", "roam", "library", "wall", "marketplace", "settings"}; !slices.Equal(ids, want) {
 			t.Errorf("sources off %v: sidebar shows %v, want %v", off, ids, want)
 		}
 		for _, c := range s.builtinCommands() {

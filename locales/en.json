@@ -5311,6 +5311,7 @@
   },
   "railName": "Name",
   "railNewMix": "New mix",
+  "railRecordWall": "Record wall",
   "railSearch": "Search",
   "railSettings": "Settings",
   "railStats": "Stats",
@@ -5457,6 +5458,21 @@
       }
     }
   },
+  "recordWallArtist": "Artist · {name}",
+  "recordWallChooseArtist": "Search artists",
+  "recordWallColor": "By cover color",
+  "recordWallEmpty": "Like a song, play music or add a local folder to start your record wall.",
+  "recordWallFindArtist": "Enter an artist name",
+  "recordWallFullscreen": "Full screen",
+  "recordWallLocate": "Locate current track",
+  "recordWallMosaic": "Infinite mosaic",
+  "recordWallNoArtist": "No matching artists.",
+  "recordWallOpenArtist": "Open artist wall",
+  "recordWallOrder": "Collection order",
+  "recordWallSearchArtist": "Online",
+  "recordWallShelves": "Record shelves",
+  "recordWallShuffle": "Shuffle covers",
+  "recordWallTools": "Record wall options",
   "refreshFailed": "Couldn't refresh: {error}",
   "@refreshFailed": {
     "placeholders": {

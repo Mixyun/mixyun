@@ -33,6 +33,8 @@ type Catalog struct{ a *App }
 
 // SearchResponse holds what each service found.
 type SearchResponse struct {
+	// A typeahead result can later serve a submitted search from the cache.
+	preview    bool
 	Additional map[media.Source]media.SearchResults `json:"additional,omitempty"`
 	YouTube    media.SearchResults                  `json:"youtube"`
 	Spotify    media.SearchResults                  `json:"spotify"`
@@ -56,18 +58,26 @@ func (c *Catalog) Search(ctx context.Context, query string) (SearchResponse, err
 }
 
 func (c *Catalog) SearchProgress(ctx context.Context, query string, publish func(catalog.SearchUpdate)) (SearchResponse, error) {
-	res, err := c.runSearch(ctx, query, publish)
-	if query = strings.TrimSpace(query); err == nil && query != "" {
-		c.a.library.AddSearch(query)
+	res, err := c.SearchPreview(ctx, query, publish)
+	if err == nil {
+		c.CommitSearch(query, &res)
 	}
 	return res, err
+}
+
+// CommitSearch records a successful preview once the user submits it.
+func (c *Catalog) CommitSearch(query string, res *SearchResponse) {
+	if res.preview {
+		c.a.library.AddSearch(query)
+		res.preview = false
+	}
 }
 
 // search searches YouTube Music, Spotify when the user signed in and the
 // plugin sources: an AI assistant's searches aren't the user's own. It
 // fails only when every service searched did.
 func (c *Catalog) search(ctx context.Context, query string) (SearchResponse, error) {
-	return c.runSearch(ctx, query, nil)
+	return c.SearchPreview(ctx, query, nil)
 }
 
 // SearchBuiltin searches only MixYun's own services. Plugin catalog bindings
@@ -118,9 +128,13 @@ func (c *Catalog) RetrySource(ctx context.Context, query string, source media.So
 	return c.searchFuncs().Retry(ctx, query, source)
 }
 
-func (c *Catalog) runSearch(ctx context.Context, query string, publish func(catalog.SearchUpdate)) (SearchResponse, error) {
+// SearchPreview searches enabled sources as the user types, without adding
+// intermediate queries to the user's search history.
+func (c *Catalog) SearchPreview(ctx context.Context, query string, publish func(catalog.SearchUpdate)) (SearchResponse, error) {
 	coreRes, err := catalog.SearchProgress(ctx, query, c.searchFuncs(), publish)
-	return searchResponseOf(coreRes), err
+	res := searchResponseOf(coreRes)
+	res.preview = err == nil
+	return res, err
 }
 
 func searchResponseOf(coreRes catalog.SearchResponse) SearchResponse {

@@ -768,9 +768,13 @@ func (s *shell) importPlaylist(id string) {
 	}()
 }
 
+func (s *shell) artistDetails(id string) *loaded[media.Artist] {
+	return fetch(s, "artist:"+id, func(ctx context.Context) (media.Artist, error) { return s.svc.Catalog.Artist(ctx, id) })
+}
+
 func (s *shell) artistPage(id string) {
 	key := "artist:" + id
-	res := fetch(s, key, func(ctx context.Context) (media.Artist, error) { return s.svc.Catalog.Artist(ctx, id) })
+	res := s.artistDetails(id)
 	switch {
 	case !res.done:
 		s.pageLoading(locales.CollectionKindArtist())
@@ -832,6 +836,10 @@ func (s *shell) artistPage(id string) {
 			h.play = func() { s.playAll(a.TopTracks, false) }
 		}
 		s.artistPlay(&h, a)
+		if !s.phone.on {
+			h.actionLabel = locales.RecordWallOpenArtist()
+			h.action = func() { s.openArtistWall(media.Ref{ID: id, Name: a.Name}) }
+		}
 		// Signed out of the artist's service, they're followed in MixYun.
 		// An artist of the music on this computer has no releases to follow.
 		following := s.followsArtist(a)

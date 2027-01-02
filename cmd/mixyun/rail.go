@@ -4,6 +4,7 @@ import (
 	"math"
 	"strings"
 
+	"github.com/egoist/mygo/plugins/glass"
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
@@ -26,6 +27,7 @@ var nav = []navItem{
 	{"home", locales.RailHome, "home", "/"},
 	{"roam", locales.RoamTitle, "shuffle", "/roam"},
 	{"library", locales.RailLibrary, "library", "/library"},
+	{"wall", locales.RailRecordWall, "disc", "/wall"},
 	{"stats", locales.RailStats, "stats", "/stats"},
 	{"marketplace", locales.RailMarketplace, "store", "/marketplace"},
 	{"settings", locales.RailSettings, "settings", "/settings"},
@@ -140,27 +142,30 @@ func (s *shell) railContent(edges playbackEdges) {
 	// Settings stays outside the scrolling pages, level with the player.
 	entries := float32(len(pages) - 1 + len(items))
 	navLeast := entries*s.leastEntry() + (entries-1)*navGap
-	railGround := k.bg
-	if edges.active && !collapsed {
-		// The expanded playlist labels overlap the artwork.
-		railGround = withAlpha(k.bg, 0.96)
-	} else if edges.active || s.onBackdrop() {
-		railGround = style.Color{} // the cover's backdrop shows through
-	}
 	extra := s.playerExtra()
-	railAttrs := []style.Attr{style.Width(s.railWidth()), style.NoShrink(true), style.Background(railGround), style.Padding(0, pad, k.barRoom()-k.player)}
-	// A focused search field can extend past the folded rail.
-	if collapsed {
+	railAttrs := []style.Attr{style.Width(s.railWidth()), style.NoShrink(true), style.Padding(0, pad, k.barRoom()-k.player)}
+	// Draw above the wall and let a focused search extend past the folded rail.
+	wall := path == "/wall"
+	if collapsed || wall {
 		railAttrs = append(railAttrs, style.ZIndex(1))
-	} else {
+	}
+	if !collapsed {
 		railAttrs = append(railAttrs, style.Overflow(style.Clip))
 	}
 	if edges.active {
+		if !collapsed {
+			// Expanded playlist labels overlap the sleeve.
+			railAttrs = append(railAttrs, style.Background(withAlpha(k.bg, 0.96)))
+		}
 		railAttrs = append(railAttrs, style.Position(style.Absolute), style.Top(0), style.Left(0), style.Bottom(0), style.ZIndex(2))
 	}
 	rail := ui.Column().Style(railAttrs...)
 	edges.slide(rail, s.railWidth(), 0, s.searchFocused)
 	rail.Children(func() {
+		// The player's icons float directly over the lyrics backdrop.
+		if path != "/now-playing" {
+			s.railGlass(wall)
+		}
 		ui.Column().Style(style.Grow(1), style.MinHeight(0), style.Gap(gap)).Children(func() {
 			brandHeight := s.brand(collapsed, s.railWidth()-2*pad)
 			least := brandHeight + 3*gap + controlsHeight + navLeast
@@ -208,6 +213,42 @@ func (s *shell) railContent(edges playbackEdges) {
 		ui.Column().Style(style.Height(k.player+extra), style.NoShrink(true), style.Justify(style.Center)).Children(func() {
 			s.navEntry("nav-settings", k.words(locales.RailSettings()), icon("settings"), "/settings", current == "settings", false)
 		})
+	})
+}
+
+// railGlass sits behind the controls so the folded search can still extend
+// past the rail. On ordinary pages the ground can be a solid colour, so
+// reuse the player thumbnail as the light behind the glass.
+func (s *shell) railGlass(wall bool) {
+	c := ui.Current()
+	k := &s.lk
+	ui.Dynamic(func() {
+		layer := func() ui.Element {
+			return ui.Box().Style(style.Position(style.Absolute), style.Insets(0)).PassThrough(true)
+		}
+		if c.Preferences().ReduceTransparency {
+			layer().Style(style.Background(k.bg))
+			return
+		}
+		radius, opacity := float32(32), float32(0.78)
+		if wall {
+			// Let the outlines of the moving sleeves show through the rail.
+			radius, opacity = 20, 0.66
+		} else {
+			var cover *ui.Bitmap
+			if track, ok := s.currentTrack(); ok {
+				size := k.playerArtSize()
+				cover = s.art.watch(s.artAt(track.Artwork, size), s.artPixels(size))
+			}
+			if cover != nil {
+				layer().Draw(func(p *ui.Painter, r ui.Rect) { p.Image(cover, r, ui.Cover) })
+			} else {
+				layer().Style(ui.GradientFill(ui.LinearGradient{From: k.accent.Alpha(0.65), To: k.surface2, Angle: 155}))
+			}
+		}
+		tint := k.surface2.Alpha(0.24).Over(k.bg)
+		layer().Material(frost{glass.Blur{Radius: radius}, tint.Alpha(opacity)}).
+			Style(style.BorderWidth(0, 1, 0, 0), style.BorderColor(k.text.Alpha(0.1)))
 	})
 }
 

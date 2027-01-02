@@ -337,8 +337,13 @@ func TestTabAfterClick(t *testing.T) {
 	click(t, s, tt, "library")
 	tt.Key(0, ui.KeyTab)
 	tt.Frame()
+	if !tt.Focused("record wall") {
+		t.Error("Tab after a click on library doesn't go on to the record wall")
+	}
+	tt.Key(0, ui.KeyTab)
+	tt.Frame()
 	if !tt.Focused("stats") {
-		t.Error("Tab after a click on library doesn't go on to stats")
+		t.Error("Tab from the record wall doesn't go on to stats")
 	}
 }
 

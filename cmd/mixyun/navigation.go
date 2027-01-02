@@ -30,6 +30,7 @@ type pageVisit struct {
 	search                 *searchVisit
 	statsRange, recapPick  int
 	statsTable             bool
+	wall                   wallView
 	nowQueue, sheet, queue bool
 	sheetPage              int
 	queueScroll            *ui.ScrollState
@@ -159,6 +160,8 @@ func (s *shell) leavePage(loc string) *pageVisit {
 		v.search = &searchVisit{scope: s.searchScope, source: source, sort: s.searchSort, groups: g}
 	case "artist":
 		v.artist, v.pivot = s.artistOf, s.artistPivot
+	case "wall":
+		v.wall = s.wall
 	case "stats":
 		v.statsRange, v.statsTable, v.recapPick = s.statsRange, s.statsTable, s.recapPick
 	case "now-playing":
@@ -193,11 +196,23 @@ func (s *shell) enterPage(location string, v *pageVisit) {
 	s.here = shownPage{}
 	s.back = nil
 	if v == nil {
+		// Give the wall the full width by default. The player can still
+		// open the queue here, and Back restores each visit's panel.
+		if path == "/wall" || s.router.Path() == "/wall" {
+			s.panel = shownPanel(s.set.Panel)
+			if path == "/wall" {
+				s.panel = ""
+			}
+			s.panelOpenSignal().Set(s.panel != "")
+		}
 		if path == "/" {
 			s.home.editing.Set(false)
 		}
 		s.shelfScroll = make(map[string]*ui.ScrollState)
 		return
+	}
+	if path == "/wall" {
+		s.wall = v.wall
 	}
 	s.shelfScroll = v.scrolls
 	s.pendingPicks = v.picks
