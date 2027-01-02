@@ -4,12 +4,9 @@ package output
 
 import (
 	"encoding/binary"
-
 	"fmt"
 	"os"
-
 	"path/filepath"
-
 	"slices"
 	"strconv"
 	"strings"
@@ -23,6 +20,7 @@ import (
 type usbPCM struct {
 	Device
 	hw, dir string
+	bus     string
 	rates   []int
 }
 
@@ -67,6 +65,7 @@ func usbPCMs(root string) []usbPCM {
 				Device: Device{ID: usbPrefix + usb + ":" + card + ":" + dev, Name: name},
 				hw:     "hw:CARD=" + card + ",DEV=" + dev,
 				dir:    pcm,
+				bus:    readText(dir + "/usbbus"),
 				rates:  usbRates(stream),
 			})
 		}
@@ -166,6 +165,16 @@ func (d *usbDevice) close() {
 	}
 }
 
+// Card numbers can be reused while WirePlumber releases the device. Check
+// the USB bus address as well as the ALSA name before writing any frames.
+func (d usbPCM) present() bool {
+	dir := filepath.Dir(d.dir)
+	card := readText(dir + "/id")
+	usb := readText(dir + "/usbid")
+	dev := strings.TrimSuffix(strings.TrimPrefix(filepath.Base(d.dir), "pcm"), "p")
+	return usbPrefix+usb+":"+card+":"+dev == d.ID && readText(dir+"/usbbus") == d.bus
+}
+
 func openUSB(id string, rate int) (device, error) {
 	d, err := findUSB(id)
 	if err != nil {
@@ -197,15 +206,20 @@ func openUSB(id string, rate int) (device, error) {
 		}
 		time.Sleep(10 * time.Millisecond)
 	}
-	if e := sndPcmNonblock(pcm, 0); e < 0 {
+	if !d.present() {
 		sndPcmClose(pcm)
-		return nil, fmt.Errorf("USB %s: %s", d.Name, sndStrerror(e))
+		return nil, ErrNoDevice
 	}
 	for _, f := range usbFormats {
-		if sndPcmSetParams(pcm, f.code, sndPcmAccessRWInterleaved, 2, uint32(rate), 0, uint32(bufferDuration/time.Microsecond)) == 0 {
+		result := sndPcmSetParams(pcm, f.code, sndPcmAccessRWInterleaved, 2, uint32(rate), 0, uint32(bufferDuration/time.Microsecond))
+		if result == 0 {
 			dev := &usbDevice{alsaDevice: alsaDevice{pcm}, format: f, reservation: reservation}
 			reservation = nil
 			return dev, nil
+		}
+		if result != -int32(syscall.EINVAL) {
+			sndPcmClose(pcm)
+			return nil, fmt.Errorf("USB %s: %w", d.Name, syscall.Errno(-result))
 		}
 	}
 	sndPcmClose(pcm)
@@ -235,5 +249,51 @@ func (d *usbDevice) write(samples []float32) error {
 		d.buf = make([]byte, size)
 	}
 	d.format.pack(d.buf, samples)
-	return d.writeFrames(unsafe.Pointer(&d.buf[0]), len(samples)/2, 2*d.format.bytes)
+	return d.writePCM(d.buf)
+}
+
+// Keep the USB PCM nonblocking so a stalled clock or unplug cannot strand
+// Stop behind a blocking write. ALSA can report an XRUN from either call.
+func (d *usbDevice) writePCM(buf []byte) error {
+	const timeout = 250 * time.Millisecond
+	stride := 2 * d.format.bytes
+	deadline := time.Now().Add(timeout)
+	for len(buf) > 0 {
+		if time.Now().After(deadline) {
+			return syscall.ETIMEDOUT
+		}
+		n := sndPcmWritei(d.pcm, unsafe.Pointer(&buf[0]), uintptr(len(buf)/stride))
+		if n > 0 {
+			buf = buf[n*stride:]
+			continue
+		}
+		remaining := time.Until(deadline)
+		if remaining <= 0 {
+			return syscall.ETIMEDOUT
+		}
+		if n == 0 || n == -int(syscall.EAGAIN) {
+			n = int(sndPcmWait(d.pcm, int32(remaining.Milliseconds()+1)))
+			if n > 0 {
+				continue
+			}
+			if n == 0 {
+				return syscall.ETIMEDOUT
+			}
+		}
+		switch syscall.Errno(-n) {
+		case syscall.EINTR, syscall.EAGAIN:
+			continue
+		case syscall.EPIPE, syscall.ESTRPIPE:
+			// snd_pcm_recover can retry resume indefinitely after system sleep.
+			// Prepare a fresh buffer instead, retaining the pending audio frames.
+			if e := sndPcmPrepare(d.pcm); e < 0 {
+				return syscall.Errno(-e)
+			}
+		case syscall.ENODEV, syscall.ENXIO:
+			return ErrNoDevice
+		default:
+			return syscall.Errno(-n)
+		}
+	}
+	return nil
 }

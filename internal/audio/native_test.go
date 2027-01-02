@@ -1,6 +1,8 @@
 package audio
 
 import (
+	"errors"
+	"fmt"
 	"testing"
 	"time"
 )
@@ -98,4 +100,32 @@ func TestNativeRateFallsBack(t *testing.T) {
 		t.Errorf("the track decodes at %d Hz, want %d", l.Rate, Rate)
 	}
 	dev.play(t, 4800) // and plays
+}
+
+func TestNativeRateSurvivesUnavailableOutput(t *testing.T) {
+	path, _ := nativeTrack(t, 20000)
+	e, dev, _ := newTestEngine(t)
+	e.SetNative([]int{44100})
+	if err := e.Load(path, Cue{}); err != nil {
+		t.Fatal(err)
+	}
+	buffered(t, e, 0, ringFrames/2)
+	e.followRate()
+	dev.mu.Lock()
+	dev.fail = fmt.Errorf("DAC busy: %w", ErrNoOutput)
+	dev.mu.Unlock()
+	if err := e.Play(); !errors.Is(err, ErrNoOutput) {
+		t.Fatal(err)
+	}
+	if rate, fallback := e.NativeRate(); rate != 44100 || fallback != nil {
+		t.Fatalf("after device failure: %d Hz, %v", rate, fallback)
+	}
+	dev.mu.Lock()
+	dev.fail = nil
+	dev.mu.Unlock()
+	if err := e.Play(); err != nil {
+		t.Fatal(err)
+	}
+	dev.waitRate(t, 44100)
+	dev.play(t, 441)
 }

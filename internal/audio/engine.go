@@ -609,10 +609,7 @@ func (e *Engine) followRate() {
 		return
 	}
 	out.Stop()
-	next, err := e.start(channels, int(hz), e.render, e.outputFailed)
-	if err != nil && hz != Rate {
-		next, err = e.fallBack(err, channels)
-	}
+	next, err := e.startOutput(channels, int(hz))
 	if err != nil {
 		e.outputFailed(err)
 		return
@@ -620,6 +617,16 @@ func (e *Engine) followRate() {
 	e.mu.Lock()
 	e.out, e.outChannels = next, channels
 	e.mu.Unlock()
+}
+
+// A missing or busy output cannot be fixed by resampling. Preserve the
+// native rate and deck so the same track can resume when the device returns.
+func (e *Engine) startOutput(channels, rate int) (Output, error) {
+	out, err := e.start(channels, rate, e.render, e.outputFailed)
+	if err != nil && rate != Rate && !errors.Is(err, ErrNoOutput) {
+		return e.fallBack(err, channels)
+	}
+	return out, err
 }
 
 // fallBack starts the output at Rate, as it failed to start at another for
@@ -801,10 +808,7 @@ func (e *Engine) ensureOutput() error {
 	e.mu.Lock()
 	channels, rate := e.outputChannels(), e.rate
 	e.mu.Unlock()
-	out, err := e.start(channels, int(rate), e.render, e.outputFailed)
-	if err != nil && rate != Rate {
-		out, err = e.fallBack(err, channels)
-	}
+	out, err := e.startOutput(channels, int(rate))
 	if err != nil {
 		return err
 	}
@@ -830,10 +834,7 @@ func (e *Engine) restartOutput(always bool) {
 	rate := e.rate
 	e.mu.Unlock()
 	out.Stop()
-	next, err := e.start(channels, int(rate), e.render, e.outputFailed)
-	if err != nil && rate != Rate {
-		next, err = e.fallBack(err, channels)
-	}
+	next, err := e.startOutput(channels, int(rate))
 	if err != nil {
 		e.outputFailed(err)
 		return

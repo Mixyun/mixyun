@@ -195,7 +195,9 @@ func (a *App) startNative(channels, rate int, render func([]float32, int), faile
 	})
 	switch {
 	case errors.Is(err, output.ErrNoDevice):
-		return nil, errors.New("no audio output device")
+		return nil, audio.ErrNoOutput
+	case err != nil && output.IsUSBExclusive(chosen.ID) && !errors.Is(err, output.ErrRate):
+		return nil, fmt.Errorf("%w (%w)", audio.ErrNoOutput, err)
 	case err != nil:
 		return nil, fmt.Errorf("the audio device couldn't start (%w)", err)
 	}

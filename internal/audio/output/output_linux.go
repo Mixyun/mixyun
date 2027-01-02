@@ -63,7 +63,8 @@ var (
 	alsaOnce sync.Once
 	alsaErr  error
 
-	sndPcmNonblock  func(pcm uintptr, nonblock int32) int32
+	sndPcmWait      func(pcm uintptr, timeout int32) int32
+	sndPcmPrepare   func(pcm uintptr) int32
 	sndPcmOpen      func(pcm *uintptr, name *byte, stream int32, mode int32) int32
 	sndPcmSetParams func(pcm uintptr, format, access int32, channels, rate uint32, softResample int32, latency uint32) int32
 	sndPcmWritei    func(pcm uintptr, buf unsafe.Pointer, frames uintptr) int
@@ -273,7 +274,8 @@ func loadALSA() error {
 			alsaErr = fmt.Errorf("output: ALSA: %w", err)
 			return
 		}
-		purego.RegisterLibFunc(&sndPcmNonblock, lib, "snd_pcm_nonblock")
+		purego.RegisterLibFunc(&sndPcmWait, lib, "snd_pcm_wait")
+		purego.RegisterLibFunc(&sndPcmPrepare, lib, "snd_pcm_prepare")
 		purego.RegisterLibFunc(&sndPcmOpen, lib, "snd_pcm_open")
 		purego.RegisterLibFunc(&sndPcmSetParams, lib, "snd_pcm_set_params")
 		purego.RegisterLibFunc(&sndPcmWritei, lib, "snd_pcm_writei")
@@ -523,15 +525,8 @@ func openALSA(name string) (*alsaDevice, error) {
 func (d *alsaDevice) channels() int { return 2 }
 
 func (d *alsaDevice) write(samples []float32) error {
-	if len(samples) == 0 {
-		return nil
-	}
-	return d.writeFrames(unsafe.Pointer(&samples[0]), len(samples)/2, 8)
-}
-
-func (d *alsaDevice) writeFrames(buf unsafe.Pointer, frames, stride int) error {
-	for frames > 0 {
-		n := sndPcmWritei(d.pcm, buf, uintptr(frames))
+	for len(samples) > 0 {
+		n := sndPcmWritei(d.pcm, unsafe.Pointer(&samples[0]), uintptr(len(samples)/2))
 		if n == 0 {
 			return ErrNoDevice
 		}
@@ -543,10 +538,7 @@ func (d *alsaDevice) writeFrames(buf unsafe.Pointer, frames, stride int) error {
 			}
 			continue
 		}
-		frames -= n
-		if frames > 0 {
-			buf = unsafe.Add(buf, n*stride)
-		}
+		samples = samples[2*n:]
 	}
 	return nil
 }
@@ -622,7 +614,7 @@ func Open(o Options) (*Stream, error) {
 		err := s.run()
 		s.dev.close()
 		close(s.done)
-		if err != nil && o.Failed != nil {
+		if err != nil && !s.stopping.Load() && o.Failed != nil {
 			o.Failed(err)
 		}
 	}()

@@ -27,26 +27,40 @@ func (usbReservation) RequestRelease(int32) (bool, *dbus.Error) { return false, 
 // A rate change closes and immediately reopens the PCM. Keep the bus name
 // briefly across that gap so the session manager need not rebuild the card.
 type cardReservation struct {
-	id    string
-	conn  *dbus.Conn
-	timer *time.Timer
+	id       string
+	conn     *dbus.Conn
+	timer    *time.Timer
+	released time.Time
 }
 
 var reservationMu sync.Mutex
 var pendingReservations = map[string]*cardReservation{}
 
+// WirePlumber needs to finish probing the card before another release
+// request. Only a reopen immediately after returning the card waits.
+const cardSettle = 500 * time.Millisecond
+
 func takeReservation(id string) *cardReservation {
 	reservationMu.Lock()
-	defer reservationMu.Unlock()
 	r := pendingReservations[id]
 	if r == nil {
+		reservationMu.Unlock()
 		return nil
 	}
-	delete(pendingReservations, id)
-	if !r.timer.Stop() || !r.conn.Connected() {
+	if r.released.IsZero() {
+		delete(pendingReservations, id)
+		r.timer.Stop()
+		reservationMu.Unlock()
+		if r.conn.Connected() {
+			// A timer already waiting on reservationMu must only see its old lease.
+			return &cardReservation{id: id, conn: r.conn}
+		}
 		return nil
 	}
-	return r
+	ready := r.released.Add(cardSettle)
+	reservationMu.Unlock()
+	time.Sleep(time.Until(ready))
+	return nil
 }
 
 func (r *cardReservation) release() {
@@ -56,10 +70,18 @@ func (r *cardReservation) release() {
 	r.timer = time.AfterFunc(350*time.Millisecond, func() {
 		reservationMu.Lock()
 		defer reservationMu.Unlock()
-		if pendingReservations[r.id] == r {
-			delete(pendingReservations, r.id)
+		if pendingReservations[r.id] != r {
+			return
 		}
 		r.conn.Close()
+		r.released = time.Now()
+		time.AfterFunc(cardSettle, func() {
+			reservationMu.Lock()
+			defer reservationMu.Unlock()
+			if pendingReservations[r.id] == r {
+				delete(pendingReservations, r.id)
+			}
+		})
 	})
 }
 
@@ -67,7 +89,7 @@ func (r *cardReservation) release() {
 // idle. Otherwise a monitor or a notification can keep trying to reopen it.
 // On ALSA-only systems the kernel itself arbitrates PCM access.
 func (d usbPCM) reserve() (*cardReservation, error) {
-	key := d.dir + ":" + d.ID
+	key := filepath.Dir(d.dir) + ":" + d.bus
 	if held := takeReservation(key); held != nil {
 		return held, nil
 	}
