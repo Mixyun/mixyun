@@ -1203,6 +1203,8 @@
   "lyricsCreditFromLink": "歌词来自 ",
   "lyricsFullScreen": "全屏歌词",
   "lyricsInstrumental": "这首歌曲是纯音乐。",
+  "lyricsInterludeComments": "间奏显示评论",
+  "lyricsInterludeCommentsDescription": "同步歌词出现较长间奏时，向当前音乐源请求并展示歌曲评论。",
   "lyricsKanjiDownloading": "汉字读音正在下载：在此之前，汉字按原样显示。",
   "lyricsKanjiUnavailable": "汉字读音无法下载：汉字按原样显示。",
   "lyricsLangAfrikaans": "南非荷兰语",

@@ -80,6 +80,9 @@ func (s *shell) lyricStyleSettings() {
 					s.save()
 				})
 			}, "font")
+		s.helpRow(locales.LyricsInterludeComments(), locales.LyricsInterludeCommentsDescription(), func() {
+			s.settingsSwitch(&s.set.LyricsInterludeComments, locales.LyricsInterludeComments(), s.save)
+		}, "karaoke")
 	})
 	if !s.stageAvailable() {
 		return

@@ -150,7 +150,7 @@ type stageKey struct {
 	custom                       settings.LyricCustom
 	size                         float64
 	ball                         bool
-	plain                        bool
+	plain, comments              bool
 	data                         uint64
 }
 
@@ -225,7 +225,7 @@ func (s *shell) lyricStage(window ui.Element) {
 			_ = s.chromeRev.Get()
 			k := stageKey{
 				w: c.Size().Get().Width, h: c.Size().Get().Height,
-				style: s.set.LyricsStyle, size: s.set.LyricsSize, ball: s.lyricsBallOn(), plain: s.set.LyricsPlain,
+				style: s.set.LyricsStyle, size: s.set.LyricsSize, ball: s.lyricsBallOn(), plain: s.set.LyricsPlain, comments: s.set.LyricsInterludeComments,
 				data: dataRev.Get(),
 			}
 			if k.style == settings.LyricStyleCustom {

@@ -380,8 +380,10 @@ retry the same page. A full catalog read reports the failure to its caller.
 ### Song comments
 
 Register `comments(id, { limit, cursor })` to add **Song comments** to the
-song menu. `id` is the track ID local to this source. The host only requests
-comments when the user opens the dialog or requests another page. Return
+song menu. `id` is the track ID local to this source. The host requests
+comments when the user opens the dialog or requests another page. If the
+user enables **Show comments during interludes** in Lyrics settings, the
+lyrics view also requests the first page during a long gap between lines. Return
 newest first, using a stable string ID for each comment on this recording:
 
 ```ts

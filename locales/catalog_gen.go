@@ -15138,6 +15138,30 @@ func (msgs Messages) LyricsInstrumental() string {
 	return Catalog.Format(msgs.locale, "lyricsInstrumental", nil)
 }
 
+// LyricsInterludeComments says "Show comments during interludes"
+// in the language the app shows.
+func LyricsInterludeComments() string {
+	return Catalog.Say("lyricsInterludeComments", nil)
+}
+
+// LyricsInterludeComments says "Show comments during interludes"
+// in the language of msgs.
+func (msgs Messages) LyricsInterludeComments() string {
+	return Catalog.Format(msgs.locale, "lyricsInterludeComments", nil)
+}
+
+// LyricsInterludeCommentsDescription says "During long gaps in synced lyrics, request and show comments from the current music source."
+// in the language the app shows.
+func LyricsInterludeCommentsDescription() string {
+	return Catalog.Say("lyricsInterludeCommentsDescription", nil)
+}
+
+// LyricsInterludeCommentsDescription says "During long gaps in synced lyrics, request and show comments from the current music source."
+// in the language of msgs.
+func (msgs Messages) LyricsInterludeCommentsDescription() string {
+	return Catalog.Format(msgs.locale, "lyricsInterludeCommentsDescription", nil)
+}
+
 // LyricsKanjiDownloading says "The readings of kanji are downloading: kanji show as they are until then."
 // in the language the app shows.
 func LyricsKanjiDownloading() string {
