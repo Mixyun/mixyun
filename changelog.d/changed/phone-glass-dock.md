@@ -1,1 +1,1 @@
-- The phone mini player and four labeled tabs float separately, with new Mixyun icons and interactive Liquid Glass when frosted glass is enabled.
+- The phone mini player and four labeled tabs float in separate pill shapes that stay rounded above the gesture area, with new Mixyun icons and interactive Liquid Glass when frosted glass is enabled.

@@ -31,6 +31,7 @@ const phoneWidth = 600
 const (
 	phoneGutter    = 16
 	phoneBar       = 57
+	phoneBarRadius = phoneBar / 2.0
 	phoneGap       = 9
 	phoneTabH      = 63
 	phoneShortTabH = 47
@@ -491,17 +492,8 @@ func (s *shell) phoneTabBar() {
 	tabs := ui.TabsBase(tabSig)
 	bar := tabs.List.Key("phone-tabs").Style(mygostyle.Padding(0, 4), mygostyle.Align(mygostyle.Center))
 	bar.OnChange(func() { s.toTab(phoneTabs[tabSig.Peek()].path) })
-	shape := mygostyle.Dynamic(func() mygostyle.Attr {
-		in := safe.Get()
-		corners := s.phone.corners.Get()
-		height := phoneTabHeight()
-		top := height / 2
-		left := k.radii.dockCorner(corners.BottomLeft, in.Left, in.Bottom, height)
-		right := k.radii.dockCorner(corners.BottomRight, in.Right, in.Bottom, height)
-		return mygostyle.Radius(top, top, right, left)
-	})
 	s.phoneDockSurface(bar)
-	bar.Style(mygostyle.Height(phoneTabHeight), shape)
+	bar.Style(mygostyle.Height(phoneTabHeight), mygostyle.Radius(func() float32 { return phoneTabHeight() / 2 }))
 	selected := mygostyle.Hex("#0064a1")
 	if k.dark {
 		selected = mygostyle.Hex("#68c9ff")
@@ -803,7 +795,7 @@ func (s *shell) phoneDockButton(key, name, label string, disabled bool) ui.Eleme
 func (s *shell) phonePlayerBar() {
 	k := &s.lk
 	bar := ui.Row().Key("phone-player").Style(
-		mygostyle.Height(phoneBar), mygostyle.Radius(phoneBar/2.0), mygostyle.MarginBottom(phoneGap),
+		mygostyle.Height(phoneBar), mygostyle.Radius(phoneBarRadius), mygostyle.MarginBottom(phoneGap),
 		mygostyle.Padding(0, 8, 0, 10), mygostyle.Gap(2), mygostyle.Align(mygostyle.Center),
 	)
 	cur, playing := s.st.Current()

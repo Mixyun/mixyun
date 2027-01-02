@@ -187,7 +187,7 @@ func (pg *sheetPagerState) moveButton(button ui.Element, key string) ui.Element 
 // panel's radius as the sheet leaves the edges of the window.
 func (r phoneRadii) sheetRadii(c screen.Corners, collapse float32, home bool) screen.Corners {
 	blend := sheetPhase(collapse, 0, 0.14)
-	target := r.dock
+	target := float32(phoneBarRadius)
 	if home {
 		target = r.block
 	}
