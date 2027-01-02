@@ -77,7 +77,7 @@ func TestPhoneHomeRecommendations(t *testing.T) {
 	settle(tt)
 	picks := sheetControl(t, tt, locales.HomeRecommendations())
 	recent := sheetControl(t, tt, locales.HomeEditRecent())
-	if picks.Y != recent.Y || picks.X+picks.W > recent.X || tt.HasText(tracks[0].Title) {
+	if picks.H > 56 || picks.Y != recent.Y || picks.X+picks.W > recent.X || tt.HasText(tracks[0].Title) {
 		t.Fatalf("expected two playlist cards, got %v %v", picks, recent)
 	}
 	tapOn(t, s, tt, locales.HomeEditRecent())

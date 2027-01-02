@@ -72,39 +72,29 @@ func (s *shell) phoneHomePlaylists(lists []*homeShelf) int {
 	if len(cards) == 0 {
 		return 0
 	}
-	ui.Row().Style(style.Gap(12), style.Align(style.Start), style.MarginBottom(16)).Children(func() {
+	const size = 48
+	columns := len(cards)
+	if s.catalogWidth() < 2*(size+8+k.size(7))+12 {
+		columns = 1
+	}
+	ui.Box().Style(style.Columns(style.Repeat(columns, style.Fr(1))), style.Gap(12), style.MarginBottom(12)).Children(func() {
 		for _, card := range cards {
 			sh, tracks := card.shelf, card.tracks
-			openButton := func() ui.Element {
-				open := s.buttonBase().Label(sh.title).Style(style.Radius(k.radii.item), style.Pressed(style.Background(k.press)))
+			ui.Row().Key(sh.key).Style(style.Gap(8), style.Align(style.Center), style.MinWidth(0)).Children(func() {
+				play := s.buttonBase().Label(locales.TilesPlay(sh.title)).Style(style.Width(size), style.Height(size), style.NoShrink(true))
+				play.OnClick(func() { s.playAll(tracks, false) })
+				play.Children(func() {
+					s.homePlaylistArt(tracks, size)
+					ui.Box().PassThrough(true).Style(style.Position(style.Absolute), style.Width(size), style.Height(size), style.Radius(k.radii.item), style.Background(style.RGBA(0, 0, 0, 0.36)), style.Align(style.Center), style.Justify(style.Center)).Children(func() {
+						ui.Icon(phoneIcons["play"]).Style(style.FontSize(18), style.TextColor(style.RGB(255, 255, 255)))
+					})
+				})
+				open := s.buttonBase().Label(sh.title).Style(style.Direction(style.Vertical), style.Grow(1), style.MinWidth(0), style.AlignSelf(style.Stretch), style.MinHeight(size), style.Align(style.Start), style.Gap(3), style.Radius(k.radiusSm), style.Pressed(style.Background(k.press)))
 				open.OnClick(func() { s.navigate("/home/" + sh.shelf.Key) })
 				open.ContextMenu(s.collectionMenu(sh.title, tracks, "", media.SourceLocal, ""))
-				return open
-			}
-			labels := func() {
-				ui.Text(sh.title).Style(style.FontSize(k.bodySize()), style.FontWeight(650), style.MaxLines(2))
-				ui.Text(locales.LibraryTrackCount(len(tracks))).Style(style.FontSize(k.captionSize()), style.TextColor(k.muted), style.SingleLine(true))
-			}
-			play := func() { s.playAll(tracks, false) }
-			if len(cards) == 1 {
-				openButton().Key(sh.key).Style(style.Grow(1), style.MinWidth(0), style.Gap(12), style.Align(style.Center)).Children(func() {
-					s.homePlaylistArt(tracks, 56)
-					ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(4)).Children(labels)
-				})
-				s.iconButton(sh.key+"-play", "play", locales.TilesPlay(sh.title), false, 22).Style(style.Width(44), style.Height(44), style.AlignSelf(style.Center), style.NoShrink(true)).OnClick(play)
-				continue
-			}
-			size := (s.catalogWidth() - 12) / 2
-			ui.Column().Key(sh.key).Style(style.Width(size), style.MinWidth(0)).Children(func() {
-				openButton().Style(style.Direction(style.Vertical), style.Align(style.Start), style.Gap(6)).Children(func() {
-					s.homePlaylistArt(tracks, size)
-					labels()
-				})
-				s.buttonBase().Label(locales.TilesPlay(sh.title)).Style(
-					style.Position(style.Absolute), style.Top(size-48), style.Left(size-48), style.Width(44), style.Height(44), style.Radius(22),
-					style.Background(style.RGBA(0, 0, 0, 0.60)), style.Pressed(style.Background(style.RGBA(0, 0, 0, 0.8))),
-				).OnClick(play).Children(func() {
-					ui.Icon(phoneIcons["play"]).Style(style.FontSize(19), style.TextColor(style.RGB(255, 255, 255)))
+				open.Children(func() {
+					ui.Text(sh.title).Style(style.FontSize(k.smallSize()), style.FontWeight(650), style.MaxLines(2))
+					ui.Text(locales.LibraryTrackCount(len(tracks))).Style(style.FontSize(k.captionSize()), style.TextColor(k.muted), style.SingleLine(true))
 				})
 			})
 		}
@@ -131,7 +121,7 @@ func (s *shell) homePlaylistArt(tracks []media.Track, size float32) {
 func (s *shell) phoneHomeLinks() {
 	k := &s.lk
 	ui.Row().Style(style.BorderWidth(1, 0, 0), style.BorderColor(k.border), style.Padding(5, 0), style.MarginBottom(10), style.Wrap(true)).Children(func() {
-		stacked := s.catalogWidth() < k.size(21)
+		stacked := s.catalogWidth() < k.size(21.875)
 		link := func(name, title, label, path string) {
 			b := s.buttonBase().Key("home-link-"+name).Label(label).Style(style.Grow(1), style.MinHeight(44), style.Gap(4), style.NoShrink(true), style.Radius(k.radii.item), style.Pressed(style.Background(k.press)))
 			if stacked {

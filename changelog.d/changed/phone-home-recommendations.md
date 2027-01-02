@@ -1,1 +1,1 @@
-- Phone Home shows MixYun Recommendations and Recently played as two automatically updated playlists. Open a playlist or play it directly from its cover.
+- Phone Home shows MixYun Recommendations and Recently played as two automatically updated playlists. Tap the name to open a playlist or its small cover to play it.
