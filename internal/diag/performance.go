@@ -51,7 +51,7 @@ func (p *Performance) Context(page string, glass bool, width, height, scale floa
 	}
 }
 
-var slowFrame = regexp.MustCompile(`^mygo: frame [0-9]+ took [0-9.]+ ms: build `)
+var slowFrame = regexp.MustCompile(`^mygo: frame [0-9]+ took [0-9.]+ ms: (animation|build) `)
 
 // Route diverts MyGo's frame statistics to performance.log and leaves the
 // previous logger in charge of all other messages.

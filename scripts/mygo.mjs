@@ -40,7 +40,14 @@ function androidRenderer(dir) {
   // specialization and keep its per-instance test for negative radii.
   const vk = read("internal/gpu/vulkan/shader.glsl");
   const geometry = section(vk, "// Continuous corners are", "// Frame is where");
-  const shadows = section(vk, "// The blurred rounded box", "// toLinear and toSRGB");
+  // The outer quarter circle bounds the continuous corner's inset. Nine
+  // sigma inside both sides, erf2 rounds to ±1 even at that inset. Skip
+  // the iterative curve solve along the long edges of floating bars.
+  const shadows = replace(section(vk, "// The blurred rounded box", "// toLinear and toSRGB"),
+    "curved = v < cc.e ? h.x - contInset(cc, v) : h.x;",
+    `float insetBound = v < cc.e ? cc.e - sqrt(v * (2.0 * cc.e - v)) : 0.0;
+        if (h.x - abs(x) >= insetBound + 9.0 * sigma) return 1.0;
+        curved = h.x - contInset(cc, v);`);
   function shadowRadii(src) {
     for (const r of ["vInner", "vRadii"]) {
       src = replace(src, "float corner = max(max(" + r + ".x, " + r + ".y), max(" + r + ".z, " + r + ".w));",
