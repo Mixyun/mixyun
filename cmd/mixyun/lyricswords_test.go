@@ -113,6 +113,25 @@ func sungOn(t *testing.T, path, lang string, lines []lyrics.Line, pos time.Durat
 	return s, tt
 }
 
+// A long run without spaces must wrap before the tools, both while its
+// words light up and while the line is waiting to be sung.
+func TestNowPlayingWrapsUnspacedLyrics(t *testing.T) {
+	first := strings.Repeat("La♡", 16)
+	next := strings.Repeat("Na♡", 16)
+	lines := []lyrics.Line{
+		{TimeMs: 0, Text: first, Words: []lyrics.Word{word(first, 0, 4000)}},
+		{TimeMs: 4000, Text: next},
+	}
+	s, tt := sungOn(t, "/now-playing", "en", lines, time.Second)
+	list := s.lyricsView.page.list.LayoutBounds()
+	for _, text := range []string{first, next} {
+		r, ok := tt.Find(text)
+		if !ok || r.X+r.W > list.X+list.W-lyricsRailWidth || r.H < 2*s.lyricsView.pageLayout.size {
+			t.Errorf("expected %q to wrap clear of the tools, got %v in %v", text, r, list)
+		}
+	}
+}
+
 // wordsAt returns where the words of the line text show on Now Playing,
 // laid out apart from it: the words given, from the left.
 func wordsAt(t *testing.T, s *shell, tt *ui.Tester, text string, words ...string) []ui.Rect {

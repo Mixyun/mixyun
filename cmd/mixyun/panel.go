@@ -982,7 +982,7 @@ func (s *shell) lyricsWith(o lyricsOptions) {
 				}
 				lineAttrs := []mygostyle.Attr{}
 				if largePage {
-					lineAttrs = append(lineAttrs, mygostyle.AlignSelf(mygostyle.Start))
+					lineAttrs = append(lineAttrs, mygostyle.AlignSelf(mygostyle.Start), mygostyle.MinWidth(0), mygostyle.MaxWidth(mygostyle.Fill))
 				}
 				lineEl := ui.Column().Style(lineAttrs...)
 				lineEl.Blur(func() float64 {
