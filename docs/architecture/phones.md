@@ -274,7 +274,8 @@ bar or side panel:
   in `layoutOf`).
 - Home shows the recommendations playlist. Library > History opens with
   the Recently played playlist above the full listening history.
-  The menu opens the drawer, including Edit home. Saved shelf order and
+  The menu button and a right swipe on Home open MyGo's `mobile.Drawer`
+  over the page and dock. It includes Edit home. Saved shelf order and
   visibility take precedence. The source picker filters Home independently
   of Search. Swipe the track grids horizontally to browse more songs.
 - A floating mini player shows progress around the artwork. Tap the

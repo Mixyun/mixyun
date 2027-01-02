@@ -19804,6 +19804,18 @@ func (msgs Messages) PhoneDrawerPlugins() string {
 	return Catalog.Format(msgs.locale, "phoneDrawerPlugins", nil)
 }
 
+// PhoneDrawerTitle says "Quick access"
+// in the language the app shows.
+func PhoneDrawerTitle() string {
+	return Catalog.Say("phoneDrawerTitle", nil)
+}
+
+// PhoneDrawerTitle says "Quick access"
+// in the language of msgs.
+func (msgs Messages) PhoneDrawerTitle() string {
+	return Catalog.Format(msgs.locale, "phoneDrawerTitle", nil)
+}
+
 // PhoneMusicAddSongs says "add songs"
 // in the language the app shows.
 //

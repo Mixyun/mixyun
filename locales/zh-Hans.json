@@ -1580,6 +1580,7 @@
   "performanceTitle": "性能诊断",
   "phoneDrawerMarketplace": "插件市场",
   "phoneDrawerPlugins": "音源与插件",
+  "phoneDrawerTitle": "快捷入口",
   "phoneMusicAddSongs": "添加歌曲",
   "phoneMusicAdded": "{count, plural, other {已添加 # 首歌曲}}",
   "phoneMusicAllow": "允许",

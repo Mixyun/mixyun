@@ -848,7 +848,7 @@ func TestPhoneDrawerActions(t *testing.T) {
 	tapOn(t, s, tt, locales.TopbarBack())
 	settle(tt)
 	open()
-	tapOn(t, s, tt, s.lk.words(locales.AppearanceInDarkMode()))
+	tapOn(t, s, tt, s.lk.words(locales.SettingsTabAppearance()))
 	settle(tt)
 	if err := chooseMenu(tt, locales.AppearanceInLightMode()); err != nil {
 		t.Fatal(err)
@@ -896,52 +896,24 @@ func TestPhoneDrawerRelease(t *testing.T) {
 	tt := testerOf(t, s, width, 844)
 	show(s, tt, "/")
 	settle(tt)
-	position := func() float32 {
-		r, ok := tt.Find(locales.RailExpand())
-		if !ok {
-			t.Fatal("missing Home menu")
-		}
-		return r.X
-	}
-	left := position()
 	for _, distance := range []float32{196, 148, 0} {
-		for _, dir := range []float32{1, -1} {
-			prev := position()
-			if distance == 0 {
-				label := locales.RailExpand()
-				if dir < 0 {
-					label = locales.RailCollapse()
-				}
-				if err := tt.Click(label); err != nil {
-					t.Fatal(err)
-				}
-			} else {
-				start := float32(54)
-				if dir < 0 {
-					start = 320
-				}
-				tt.FingerDown(ui.Point{X: start, Y: 180})
-				for i := 1; i <= 4; i++ {
-					tt.FingerMove(ui.Point{X: start + dir*distance*float32(i)/4, Y: 180})
-				}
-				prev = position()
-				tt.FingerUp(ui.Point{X: start + dir*distance, Y: 180})
-			}
-			for i := range 24 {
-				x := position()
-				if x < left-0.01 || x > left+width/2+0.01 || (x-prev)*dir < -0.01 {
-					t.Fatalf("drag %v, frame %d: Home moved %.2f -> %.2f, bounds %.2f..%.2f", dir*distance, i, prev, x, left, left+width/2)
-				}
-				prev = x
-				tt.Frame()
-			}
-			want := left
-			if dir > 0 {
-				want += width / 2
-			}
-			if abs32(position()-want) > 0.01 {
-				t.Fatalf("Home stopped at %v, want %v", position(), want)
-			}
+		if distance == 0 {
+			tapOn(t, s, tt, locales.RailExpand())
+		} else {
+			fingerSwipe(tt, 54, 180, 54+distance, 180)
+		}
+		settle(tt)
+		if !s.phone.drawer.Peek() {
+			t.Fatalf("drawer did not open after %v", distance)
+		}
+		row := sheetControl(t, tt, s.lk.words(locales.SettingsTabAccounts()))
+		if row.X < 0 || row.X+row.W > width {
+			t.Fatalf("drawer settled outside window: %v", row)
+		}
+		tapOn(t, s, tt, locales.RailCollapse())
+		settle(tt)
+		if s.phone.drawer.Peek() || tt.HasText(locales.PhoneDrawerTitle()) {
+			t.Fatal("close did not dismiss drawer")
 		}
 	}
 }

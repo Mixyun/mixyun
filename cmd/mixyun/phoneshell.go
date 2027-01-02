@@ -936,21 +936,16 @@ func (s *shell) phoneMoreGroup() {
 func (s *shell) phoneMoreGroupContent() {
 	pages := s.morePages()
 	plugins := s.plugins.SidebarItems()
-	if len(pages)+len(plugins) == 0 {
-		return
+	for _, n := range pages {
+		if n.id == "marketplace" {
+			s.drawerLink("more-marketplace", locales.PhoneDrawerMarketplace(), phoneIcons["store"], "/marketplace/plugins")
+		} else {
+			s.drawerLink("more-"+n.id, n.label(), phoneIcons[n.id], n.path)
+		}
 	}
-	s.drawerGroup(func() {
-		for _, n := range pages {
-			label, path := n.label(), n.path
-			if n.id == "marketplace" {
-				label, path = locales.PhoneDrawerMarketplace(), "/marketplace/plugins"
-			}
-			s.drawerLink("more-"+n.id, label, icon(n.icon), path)
-		}
-		for _, it := range plugins {
-			s.drawerLink("more-plugin-"+it.ID, it.Label, s.svgOf(it.Icon), it.Path)
-		}
-	})
+	for _, it := range plugins {
+		s.drawerLink("more-plugin-"+it.ID, it.Label, s.svgOf(it.Icon), it.Path)
+	}
 }
 
 // phoneMenuButton shows the current choice and opens a labeled menu styled

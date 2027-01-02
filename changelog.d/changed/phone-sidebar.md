@@ -1,2 +1,1 @@
-- Swipe right on Home to reveal a half-width menu beside the page. Swipe
-  left or tap the page to return. The player and tabs stay in place.
+- Tap the menu button or swipe right on Home to open the phone's Quick access drawer. Swipe left, tap outside or use Back to close it.
