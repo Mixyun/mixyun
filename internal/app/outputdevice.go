@@ -13,6 +13,7 @@ import (
 	"github.com/mixyun/mixyun/internal/audio"
 	"github.com/mixyun/mixyun/internal/audio/output"
 	"github.com/mixyun/mixyun/internal/settings"
+	"github.com/mixyun/mixyun/locales"
 )
 
 // OutputDevice is an audio output device of this computer.
@@ -63,6 +64,9 @@ func systemOutputs() ([]OutputDevice, error) {
 	}
 	devices := make([]OutputDevice, len(found))
 	for i, d := range found {
+		if output.IsUSBExclusive(d.ID) {
+			d.Name = locales.OutputExclusive() + " · " + d.Name
+		}
 		devices[i] = OutputDevice{ID: d.ID, Name: d.Name, Default: d.Default}
 	}
 	return devices, nil

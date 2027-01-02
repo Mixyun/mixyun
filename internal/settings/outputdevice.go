@@ -5,16 +5,15 @@ import "strings"
 // OutputDevice is the audio output device of this computer that MixYun's
 // own player plays on, as Settings › Playback chooses it.
 type OutputDevice struct {
-	// ID is the system's ID of the device: its endpoint ID on Windows, its
-	// UID on macOS, and on Linux the name of its PulseAudio sink, or
-	// "alsa:" and its ALSA name. Empty, the player plays on the system's
-	// default device, and follows it as it changes.
+	// ID is the endpoint ID on Windows, UID on macOS or, on Linux, a
+	// PulseAudio sink, an ALSA name prefixed with "alsa:" or a USB
+	// exclusive endpoint. Empty follows the system default.
 	ID string `json:"id"`
 	// Name is the device's name as the system told it when it was chosen,
 	// which shows while the device isn't there.
 	Name string `json:"name"`
-	// NativeRate, on macOS, has the device switched to the sample rate of
-	// the FLAC that plays, where it supports it, for the duration of play.
+	// NativeRate follows supported FLAC rates on macOS and Linux USB
+	// exclusive outputs.
 	NativeRate bool `json:"nativeRate,omitempty"`
 }
 

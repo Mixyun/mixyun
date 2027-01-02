@@ -19060,6 +19060,42 @@ func (msgs Messages) OutputDevice() string {
 	return Catalog.Format(msgs.locale, "outputDevice", nil)
 }
 
+// OutputExclusive says "USB exclusive"
+// in the language the app shows.
+func OutputExclusive() string {
+	return Catalog.Say("outputExclusive", nil)
+}
+
+// OutputExclusive says "USB exclusive"
+// in the language of msgs.
+func (msgs Messages) OutputExclusive() string {
+	return Catalog.Format(msgs.locale, "outputExclusive", nil)
+}
+
+// OutputExclusiveDescription says "Direct stereo output to the USB DAC. If it is busy or disconnected, playback stops. Pause to release it."
+// in the language the app shows.
+func OutputExclusiveDescription() string {
+	return Catalog.Say("outputExclusiveDescription", nil)
+}
+
+// OutputExclusiveDescription says "Direct stereo output to the USB DAC. If it is busy or disconnected, playback stops. Pause to release it."
+// in the language of msgs.
+func (msgs Messages) OutputExclusiveDescription() string {
+	return Catalog.Format(msgs.locale, "outputExclusiveDescription", nil)
+}
+
+// OutputExclusiveRate says "Use the FLAC sample rate when supported. Rate changes can cause a short gap. Volume and effects still apply."
+// in the language the app shows.
+func OutputExclusiveRate() string {
+	return Catalog.Say("outputExclusiveRate", nil)
+}
+
+// OutputExclusiveRate says "Use the FLAC sample rate when supported. Rate changes can cause a short gap. Volume and effects still apply."
+// in the language of msgs.
+func (msgs Messages) OutputExclusiveRate() string {
+	return Catalog.Format(msgs.locale, "outputExclusiveRate", nil)
+}
+
 // OutputLookAgain says "Look for devices again"
 // in the language the app shows.
 func OutputLookAgain() string {

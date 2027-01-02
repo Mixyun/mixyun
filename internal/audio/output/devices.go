@@ -12,11 +12,16 @@ import (
 	"time"
 )
 
+const usbPrefix = "usb-exclusive:"
+
+// IsUSBExclusive identifies a direct USB playback endpoint on Linux.
+func IsUSBExclusive(id string) bool { return strings.HasPrefix(id, usbPrefix) }
+
 // Device is an audio output device of the system, as Devices lists it.
 type Device struct {
 	// ID tells the device from the others, from one run to the next: its
 	// endpoint ID on Windows, its UID on macOS, and on Linux the name of
-	// its sink in PulseAudio, or "alsa:" and its name in ALSA.
+	// its sink in PulseAudio, an ALSA name or a USB exclusive endpoint.
 	ID string
 	// Name is what the system calls it, as its sound settings show.
 	Name string
@@ -43,7 +48,8 @@ type Options struct {
 	// Device is the ID of the device to play on, as Devices tells it; ""
 	// plays on the system's default device, and follows it as it changes.
 	// While the device isn't there, or can't play, the stream plays on the
-	// default device, and it goes back to the device once it can.
+	// default device, and it goes back to the device once it can. A USB
+	// exclusive endpoint fails instead of moving to a different output.
 	Device string
 	// Moved, when set, is told whether the stream plays on the default
 	// device because Device isn't there or can't play: as the stream
@@ -51,8 +57,8 @@ type Options struct {
 	// "". It is called from the stream's goroutines, and must not block.
 	Moved func(fallback bool)
 	// Rate is the sample rate the stream plays at, in Hz; 0 means Rate.
-	// Only macOS plays at another, on a Device it opens at that rate, and
-	// Open returns ErrRate where it can't.
+	// macOS and Linux USB exclusive support other rates. Open returns
+	// ErrRate for unsupported rates.
 	Rate int
 }
 

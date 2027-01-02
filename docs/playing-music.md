@@ -269,11 +269,12 @@ MixYun plays on the system's default output device, and moves to the new one whe
 
 - **The choices** are **System default**, which names the device it is now, and each output device of your computer by the name your system gives it. Two of one name, as two monitors of one model, are told apart by a number. The refresh button beside it looks for devices again.
 - **The speaker button** beside the volume chooses too, where the window is wide enough for it beside the player bar's other buttons, and while there's a choice to make: more than one device, or one chosen. It turns to the accent while a device is chosen, and its tip names it.
-- **When the device goes away,** as headphones you unplug, MixYun plays on the system's default device and says so, and goes back to the device a second after it's back, saying so too. A device that's there but can't play, as one another app holds, gives way to the default for 10 seconds before MixYun tries it again. Settings and the menu still show the device chosen, as not connected.
+- **USB exclusive on Linux** gives MixYun sole use of the selected USB playback endpoint. Pause other audio and wait for the sound server to release it before pressing Play. A busy or unplugged device stops output. Pause MixYun for about a second to release it. You can enable **Play FLAC at its own sample rate** for supported rates.
+- **When a shared device goes away,** as headphones you unplug, MixYun plays on the system's default device and says so, and goes back to the device a second after it's back, saying so too. A device that's there but can't play, as one another app holds, gives way to the default for 10 seconds before MixYun tries it again. Settings and the menu still show the device chosen, as not connected.
 - **Where it doesn't apply:** a [cast device](casting.md) plays what you cast on itself, and Spotify tracks that Spotify plays, in MixYun itself or on Spotify Connect, play where Spotify plays them: in MixYun, on the system's default device. The menu says so while one plays.
 - **What each system lists:** on Windows, its playback devices that are enabled; on macOS, its devices with outputs, as Sound settings shows them; on Linux, PulseAudio's or PipeWire's sinks, or, without either, ALSA's devices. [The audio engine](audio-engine.md#the-output-on-each-system) tells more.
 
-5.1 surround, the visualizer and Even loudness work on any device.
+USB exclusive plays in stereo. The visualizer and Even loudness work on any device.
 
 ## 5.1 surround
 
