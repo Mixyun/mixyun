@@ -418,3 +418,5 @@ func (s *Stream) reopen(e *iMMDeviceEnumerator) (*device, error) {
 		time.Sleep(100 * time.Millisecond)
 	}
 }
+
+func (*Stream) Backend() string { return "WASAPI" }

@@ -12,7 +12,9 @@ import (
 
 	"github.com/mixyun/mixyun/internal/audio"
 	"github.com/mixyun/mixyun/internal/audio/output"
+	"github.com/mixyun/mixyun/internal/core/engine"
 	"github.com/mixyun/mixyun/internal/settings"
+	"github.com/mixyun/mixyun/locales"
 )
 
 // OutputDevice is an audio output device of this computer.
@@ -29,10 +31,9 @@ type OutputDevice struct {
 // outputState is the output device the engine plays on.
 type outputState struct {
 	mu sync.Mutex
-	// chosen is the device the settings chose, as the engine opens it next;
-	// fallback is set while the engine plays on the system's default device
-	// as chosen isn't there, or can't play.
-	chosen   settings.OutputDevice
+	// fallback tracks shared playback on the default device while the
+	// chosen endpoint is unavailable.
+	route    engine.OutputRoute
 	fallback bool
 	watchers []*func(note string)
 }
@@ -63,6 +64,9 @@ func systemOutputs() ([]OutputDevice, error) {
 	}
 	devices := make([]OutputDevice, len(found))
 	for i, d := range found {
+		if output.IsUSBExclusive(d.ID) {
+			d.Name = locales.OutputExclusive() + " · " + d.Name
+		}
 		devices[i] = OutputDevice{ID: d.ID, Name: d.Name, Default: d.Default}
 	}
 	return devices, nil
@@ -104,32 +108,23 @@ func (a *App) OnOutputDevice(fn func(note string)) (cancel func()) {
 func (a *App) applyOutputDevice(e *audio.Engine, d settings.OutputDevice) {
 	o := &a.output
 	o.mu.Lock()
-	changed := o.chosen.ID != d.ID
-	native := changed || o.chosen.NativeRate != d.NativeRate
-	o.chosen = d
-	if changed {
+	if o.route.Device.ID != d.ID {
 		o.fallback = false
 	}
+	refresh := o.route.Select(d)
+	route := o.route
 	o.mu.Unlock()
-	if native {
-		var rates []int
-		if d.ID != "" && d.NativeRate {
-			rates, _ = deviceRates(d.ID) // none where the device isn't there
-		}
-		e.SetNative(rates)
-		e.ReopenOutput()
+	if refresh {
+		route.Apply(e)
 	}
 }
-
-// deviceRates is output.DeviceRates, which tests replace.
-var deviceRates = output.DeviceRates
 
 // chosenOutput returns the device the engine opens.
 func (a *App) chosenOutput() settings.OutputDevice {
 	o := &a.output
 	o.mu.Lock()
 	defer o.mu.Unlock()
-	return o.chosen
+	return o.route.Device
 }
 
 // outputMoved hears from an output that asked for the device chosen
@@ -138,7 +133,7 @@ func (a *App) chosenOutput() settings.OutputDevice {
 func (a *App) outputMoved(chosen settings.OutputDevice, fallback bool) {
 	o := &a.output
 	o.mu.Lock()
-	if o.chosen.ID != chosen.ID || o.fallback == fallback {
+	if o.route.Device.ID != chosen.ID || o.fallback == fallback {
 		o.mu.Unlock()
 		return
 	}
@@ -171,12 +166,20 @@ var deviceRate = output.DeviceRate
 func (a *App) playingOutput() *TrackOutput {
 	o := &a.output
 	o.mu.Lock()
-	id := o.chosen.ID
-	name := o.chosen.Name
+	id := o.route.Device.ID
+	name := o.route.Device.Name
+	stats := o.route.USB.Stats()
+
 	if o.fallback {
 		id, name = "", ""
 	}
 	o.mu.Unlock()
+	if stats.Endpoint != "" {
+		return &TrackOutput{Name: stats.Name, Rate: float64(stats.Format.Hardware.SampleRate), USB: stats}
+	}
+	if output.IsUSBExclusive(id) {
+		return &TrackOutput{Name: name}
+	}
 	list := systemOutputs
 	if a.opts.OutputDevices != nil {
 		list = a.opts.OutputDevices
@@ -187,5 +190,5 @@ func (a *App) playingOutput() *TrackOutput {
 			name = d.Name
 		}
 	}
-	return &TrackOutput{Name: name, Rate: deviceRate(id)}
+	return &TrackOutput{Name: name, Rate: deviceRate(id), USB: stats}
 }

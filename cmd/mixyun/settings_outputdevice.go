@@ -7,6 +7,7 @@ import (
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
+	"github.com/mixyun/mixyun/internal/audio/output"
 	"github.com/mixyun/mixyun/locales"
 )
 
@@ -34,7 +35,9 @@ func (s *shell) outputDeviceRow() {
 	}
 	row := s.helpRow
 	description := outputDescription()
-	if s.set.OutputDevice.ID != "" && s.svc.Player.OutputFallback() {
+	if output.IsUSBExclusive(s.set.OutputDevice.ID) {
+		description = ""
+	} else if s.set.OutputDevice.ID != "" && s.svc.Player.OutputFallback() {
 		description = locales.OutputDescriptionGone(s.set.OutputDevice.Name)
 		row = s.row
 	}
@@ -60,7 +63,7 @@ func (s *shell) outputDeviceRow() {
 		s.iconButton("output-again", "refresh", locales.OutputLookAgain(), false, 16).OnClick(func() {
 			s.refetch(outputDevicesKey)
 		})
-	}, "speakers", "headphones", "sound card", "dac", "audio device")
+	}, "speakers", "headphones", "sound card", "dac", "audio device", locales.OutputExclusive())
 }
 
 // outputDescription tells what the output device does, in Settings ›
@@ -70,12 +73,15 @@ func outputDescription() string { return locales.OutputDescription() }
 func init() { addSettings(audioRows, 11, (*shell).nativeRateRow) }
 
 // nativeRateRow has the device chosen switch to the rate of the FLAC that
-// plays, in Settings › Audio › Output: on macOS, with a device chosen.
+// plays, in Settings › Audio › Output: on macOS or a Linux USB exclusive endpoint.
 func (s *shell) nativeRateRow() {
-	if runtime.GOOS != "darwin" || s.set.OutputDevice.ID == "" {
+	description := locales.OutputNativeRateDescription()
+	if output.IsUSBExclusive(s.set.OutputDevice.ID) {
+		description = locales.OutputExclusiveDescription() + "\n" + locales.OutputExclusiveRate()
+	} else if runtime.GOOS != "darwin" || s.set.OutputDevice.ID == "" {
 		return
 	}
-	s.row(locales.OutputNativeRateTitle(), locales.OutputNativeRateDescription(), func() {
+	s.row(locales.OutputNativeRateTitle(), description, func() {
 		s.settingsSwitch(&s.set.OutputDevice.NativeRate, locales.OutputNativeRateTitle(), s.save)
 	}, "sample rate", "44.1", "96", "hi-res", "dac")
 }

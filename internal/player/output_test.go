@@ -240,3 +240,23 @@ func TestOutputLeavesSpotifyDevices(t *testing.T) {
 		t.Error("the Spotify device's track stopped")
 	}
 }
+
+func TestOutputErrorHoldsTrack(t *testing.T) {
+	h := newHarness(t, Saved{})
+	h.p.PlayTracks(tracks("a", "b"), 0)
+	h.wait("a playing", playing("a"))
+	h.p.Time(30*time.Second, 200*time.Second)
+	h.p.Playing(false)
+	at := 30*time.Second + 70*time.Millisecond
+	h.p.OutputError("DAC busy", &at)
+	h.wait("device error", func(p *Player) bool { return p.s.Error == "DAC busy" })
+	s := h.p.State()
+	if s.Index != 0 || s.Position != at || s.Playing || s.Loading || s.Buffering || len(h.p.Failures()) != 0 {
+		t.Fatalf("device failure changed playback: %+v", s)
+	}
+	h.p.Play()
+	h.wait("a playing again", playing("a"))
+	if got := h.stream.lastLoad(); got != "load url:yt:a 30.07s true" {
+		t.Errorf("retried with %q", got)
+	}
+}

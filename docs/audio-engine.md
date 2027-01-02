@@ -62,7 +62,7 @@ engine, from its files, which the engine tells apart by their first bytes:
 
 ## Resampling
 
-The engine plays everything at 48 kHz, the rate Opus decodes to. YouTube's
+The engine defaults to 48 kHz, the rate Opus decodes to. YouTube's
 AAC is at 44.1 kHz (22.05 kHz for a live stream with data saver), so
 `resample` converts it: a polyphase filter of Kaiser-windowed sincs, with
 exact coefficients for each of its phases, 160 of them from 44.1 to 48 kHz.
@@ -104,7 +104,7 @@ sound crackle on some desktops. After a second of silence, as
 when you pause, it lets the device go, so that the computer can sleep.
 
 [The output device](playing-music.md#the-output-device) of Settings ›
-Audio › Output has it play on another device. It plays there while the device
+Audio › Output has it play on another device. In shared mode it plays there while the device
 is there, and checks every second that it still is: once it's gone, the
 engine plays on the default device and says so, and once it's back, the
 engine plays there again. What the device held, 40 ms at most (100 ms on Linux), is
@@ -130,6 +130,17 @@ chosen as it does on the default one.
   server's sinks, by their descriptions, or, without a sound server,
   ALSA's: each card's default device, its HDMI and S/PDIF outputs, and the
   devices of your own ALSA configuration.
+  **USB exclusive** opens a single-substream USB playback PCM directly
+  through ALSA hw, including on systems running PipeWire. The kernel
+  USB audio driver owns the USB interface. MixYun requests the USB card through
+  ReserveDevice1 on the session bus before opening the PCM. It holds the
+  reservation across rate changes and releases it after closing the PCM.
+  Without a session bus, ALSA handles contention directly. A failed handoff leaves the current
+  track paused for retry. MixYun requests stereo integer
+  PCM at 32, packed 24, padded 24 or 16 bits, in order. It uses 48 kHz
+  by default and can follow supported FLAC rates. If a native rate fails,
+  the engine retries 48 kHz on the same endpoint. A busy or disconnected
+  endpoint stops output. Volume, fades and effects still apply.
 
 Spotify tracks that Spotify's own player plays don't go through the
 engine: in MixYun, on Windows and macOS, its web view plays them on the

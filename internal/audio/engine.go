@@ -54,6 +54,9 @@ const (
 // ErrNoOutput is why an engine can't play when the output can't start.
 var ErrNoOutput = errors.New("no audio output device")
 
+// ErrOutputRate permits a retry at the engine rate on the selected route.
+var ErrOutputRate = errors.New("unsupported output rate")
+
 // ErrInterrupted is why an output stopped when the system took the audio
 // for a while, as for a phone call on an iPhone: an output's failure that
 // wraps it pauses the engine with no error, and the engine plays again,
@@ -105,12 +108,10 @@ type Engine struct {
 	// native is the rates, as SetNative told, a FLAC track decodes and
 	// plays at, not converted to Rate; rate is the rate the engine
 	// processes and the output plays at: the active deck's, once its
-	// headers were read. fallback is why it last couldn't play at a rate
-	// native named.
-	native   []int
-	rate     int64
-	fallback error
-	eq       *equalizer
+	// headers were read.
+	native []int
+	rate   int64
+	eq     *equalizer
 	// peq is the headphone profile after the equalizer, nil when off.
 	peq    *peqStage
 	comp   *compressor
@@ -130,6 +131,10 @@ type Engine struct {
 	// What the audio thread saw, for the event loop.
 	underrun   bool
 	outFailure error
+	// Keep the audible position while paused after a device failure. A seek
+	// replaces the ring, so it immediately supersedes this snapshot.
+	failedRing     *ring
+	failedPosition time.Duration
 
 	an     *analyser
 	notify chan struct{}
@@ -186,6 +191,7 @@ func (e *Engine) wake() {
 func (e *Engine) Load(url string, cue Cue) error {
 	e.mu.Lock()
 	e.clearMix()
+	e.failedRing = nil
 	var stale []*deck
 	e.fading = false
 	e.follow = ""
@@ -407,6 +413,7 @@ func (e *Engine) Play() error {
 		e.levels[1-e.active].to(1, pauseFade)
 	}
 	wasPaused := e.paused
+	e.failedRing = nil
 	e.paused = false
 	e.mu.Unlock()
 	if err := e.ensureOutput(); err != nil {
@@ -415,7 +422,7 @@ func (e *Engine) Play() error {
 		e.paused = true
 		e.mu.Unlock()
 		e.events.Playing(false)
-		e.events.Error(err.Error())
+		e.reportOutputError(err.Error(), nil)
 		return err
 	}
 	if wasPaused {
@@ -444,6 +451,7 @@ func (e *Engine) Pause() {
 func (e *Engine) Stop() {
 	e.mu.Lock()
 	e.clearMix()
+	e.failedRing = nil
 	stale := []*deck{e.decks[0], e.decks[1]}
 	e.decks = [2]*deck{}
 	e.levels = [2]ramp{}
@@ -466,6 +474,7 @@ func (e *Engine) Stop() {
 func (e *Engine) Unload() {
 	e.mu.Lock()
 	e.clearMix()
+	e.failedRing = nil
 	stale := []*deck{e.decks[e.active]}
 	e.decks[e.active] = nil
 	if e.fading {
@@ -560,16 +569,20 @@ func (e *Engine) SetEqualizer(enabled bool, gains [len(Bands)]float64, preamp fl
 func (e *Engine) SetNative(rates []int) {
 	e.mu.Lock()
 	e.native = rates
-	e.fallback = nil
+	if d := e.decks[e.active]; d != nil {
+		d.fallback = nil
+	}
 	e.mu.Unlock()
 }
 
-// NativeRate returns the rate the engine plays at, in Hz, and why it last
-// fell back to Rate from a rate SetNative named, or nil.
+// NativeRate returns the engine rate and the active deck's fallback reason.
 func (e *Engine) NativeRate() (int, error) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
-	return int(e.rate), e.fallback
+	if d := e.decks[e.active]; d != nil {
+		return int(e.rate), d.fallback
+	}
+	return int(e.rate), nil
 }
 
 // followRate switches the engine to the rate of the active deck, once its
@@ -609,10 +622,7 @@ func (e *Engine) followRate() {
 		return
 	}
 	out.Stop()
-	next, err := e.start(channels, int(hz), e.render, e.outputFailed)
-	if err != nil && hz != Rate {
-		next, err = e.fallBack(err, channels)
-	}
+	next, err := e.startOutput(channels, int(hz))
 	if err != nil {
 		e.outputFailed(err)
 		return
@@ -622,14 +632,23 @@ func (e *Engine) followRate() {
 	e.mu.Unlock()
 }
 
-// fallBack starts the output at Rate, as it failed to start at another for
-// why: native rates are off until SetNative, and the active deck loads
-// again where it is, converted to Rate. outMu is held.
+// A missing or busy output cannot be fixed by resampling. Preserve the
+// native rate and deck so the same track can resume when the device returns.
+func (e *Engine) startOutput(channels, rate int) (Output, error) {
+	out, err := e.start(channels, rate, e.render, e.outputFailed)
+	if err != nil && rate != Rate && errors.Is(err, ErrOutputRate) {
+		return e.fallBack(err, channels)
+	}
+	return out, err
+}
+
+// fallBack reloads only the active deck at Rate. The next track may use
+// another native rate supported by the same device. outMu is held.
 func (e *Engine) fallBack(why error, channels int) (Output, error) {
 	e.mu.Lock()
-	e.native, e.fallback = nil, why
 	if d := e.decks[e.active]; d != nil && d.hz.Load() != Rate {
-		nd := e.newDeck(d.url, e.position())
+		nd := newDeckSkipping(d.url, e.position(), e.skips[d.url], nil, e.open, e.wake)
+		nd.fallback = why
 		nd.speed, nd.gain = d.speed, d.gain
 		e.decks[e.active] = nd
 		closeDecks([]*deck{d})
@@ -763,6 +782,9 @@ func (e *Engine) position() time.Duration {
 	if d == nil {
 		return 0
 	}
+	if e.paused && e.failedRing != nil && e.failedRing == d.ring.Load() {
+		return e.failedPosition
+	}
 	pos := d.timeOf(d.heard())
 	if e.out != nil && !e.paused {
 		// What waits to be heard plays the track at the deck's rate.
@@ -801,10 +823,7 @@ func (e *Engine) ensureOutput() error {
 	e.mu.Lock()
 	channels, rate := e.outputChannels(), e.rate
 	e.mu.Unlock()
-	out, err := e.start(channels, int(rate), e.render, e.outputFailed)
-	if err != nil && rate != Rate {
-		out, err = e.fallBack(err, channels)
-	}
+	out, err := e.startOutput(channels, int(rate))
 	if err != nil {
 		return err
 	}
@@ -830,10 +849,7 @@ func (e *Engine) restartOutput(always bool) {
 	rate := e.rate
 	e.mu.Unlock()
 	out.Stop()
-	next, err := e.start(channels, int(rate), e.render, e.outputFailed)
-	if err != nil && rate != Rate {
-		next, err = e.fallBack(err, channels)
-	}
+	next, err := e.startOutput(channels, int(rate))
 	if err != nil {
 		e.outputFailed(err)
 		return
@@ -854,6 +870,16 @@ func (e *Engine) stopOutput() {
 	if out != nil {
 		out.Stop()
 	}
+}
+
+// Output errors concern the device across the whole queue. Clients that
+// handle them separately can pause without retrying the source.
+func (e *Engine) reportOutputError(message string, position *time.Duration) {
+	if events, ok := e.events.(interface{ OutputError(string, *time.Duration) }); ok {
+		events.OutputError(message, position)
+		return
+	}
+	e.events.Error(message)
 }
 
 // outputFailed is called by an output that stopped of itself.
@@ -1114,6 +1140,12 @@ func (e *Engine) report() {
 	}
 	reportBuffering := buffering != e.reported.buffering
 	e.reported.buffering = buffering
+	if outFailure != nil && playing && d != nil && !errors.Is(outFailure, ErrInterrupted) {
+		r := d.ring.Load()
+		position = max(position, d.timeOf(r.start))
+		e.failedRing, e.failedPosition = r, position
+		e.pending = nil
+	}
 	if ended || failed || outFailure != nil {
 		e.paused = true
 		e.levels = [2]ramp{}
@@ -1132,7 +1164,18 @@ func (e *Engine) report() {
 		e.stopOutput()
 		e.events.Playing(false)
 		if !errors.Is(outFailure, ErrInterrupted) {
-			e.events.Error(ErrNoOutput.Error())
+			// Send the last audible time with the pause. A separate Time
+			// event could start a crossfade or arrive after a user retry.
+			var at *time.Duration
+			if playing && d != nil {
+				e.lastTime.Store(int64(position))
+				at = new(position)
+			}
+			message := ErrNoOutput.Error()
+			if errors.Is(outFailure, ErrNoOutput) || errors.Is(outFailure, ErrOutputRate) {
+				message = outFailure.Error()
+			}
+			e.reportOutputError(message, at)
 		}
 		return
 	}

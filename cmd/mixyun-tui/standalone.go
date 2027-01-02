@@ -67,6 +67,7 @@ type StandaloneBackend struct {
 	audioSettingsMu sync.Mutex
 	eng             *audio.Engine
 	engClosed       bool
+	route           engine.OutputRoute
 
 	// Lazy service clients & stores.
 	youtubeOnce sync.Once
@@ -212,13 +213,12 @@ func (b *StandaloneBackend) updateAudio(change func(*settings.Settings)) error {
 	if prev.Quality != next.Quality || prev.AutoPause != next.AutoPause {
 		b.player.SettingsChanged(next)
 	}
-	if prev.OutputDevice.ID != next.OutputDevice.ID {
-		b.engMu.Lock()
-		e := b.eng
-		b.engMu.Unlock()
-		if e != nil {
-			e.ReopenOutput()
-		}
+	b.engMu.Lock()
+	refresh := b.route.Select(next.OutputDevice)
+	e, route := b.eng, b.route
+	b.engMu.Unlock()
+	if refresh && e != nil {
+		route.Apply(e)
 	}
 	return nil
 }
@@ -902,8 +902,11 @@ func (b *StandaloneBackend) getEngine() *audio.Engine {
 	if os.Getenv("MIXYUN_SILENT") != "" {
 		start = startSilentOutput
 	}
+	st := b.Settings()
+	b.route.Select(st.OutputDevice)
 	e := audio.NewEngine(b.openAudioSource, start, b.player)
-	engine.ApplySettings(e, b.Settings())
+	engine.ApplySettings(e, st)
+	b.route.Apply(e)
 	b.eng = e
 	return e
 }
@@ -966,24 +969,10 @@ func (s localFileSource) Wake()            {}
 func (s localFileSource) Local() bool      { return true }
 
 func (b *StandaloneBackend) startOutput(channels, rate int, render func([]float32, int), failed func(error)) (audio.Output, error) {
-	dev := b.Settings().OutputDevice
-	s, err := output.Open(output.Options{
-		Rate:     rate,
-		Channels: channels,
-		Render:   render,
-		Failed: func(err error) {
-			if errors.Is(err, output.ErrInterrupted) {
-				failed(fmt.Errorf("%w: %w", audio.ErrInterrupted, err))
-				return
-			}
-			failed(err)
-		},
-		Device: dev.ID,
-	})
-	if errors.Is(err, output.ErrNoDevice) {
-		return nil, errors.New("no audio output device")
-	}
-	return s, err
+	b.engMu.Lock()
+	route := b.route
+	b.engMu.Unlock()
+	return route.Start(output.Options{Rate: rate, Channels: channels, Render: render, Failed: failed}, nil)
 }
 
 func startSilentOutput(_, rate int, render func([]float32, int), _ func(error)) (audio.Output, error) {

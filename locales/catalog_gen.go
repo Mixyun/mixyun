@@ -19060,6 +19060,102 @@ func (msgs Messages) OutputDevice() string {
 	return Catalog.Format(msgs.locale, "outputDevice", nil)
 }
 
+// OutputExclusive says "USB exclusive"
+// in the language the app shows.
+func OutputExclusive() string {
+	return Catalog.Say("outputExclusive", nil)
+}
+
+// OutputExclusive says "USB exclusive"
+// in the language of msgs.
+func (msgs Messages) OutputExclusive() string {
+	return Catalog.Format(msgs.locale, "outputExclusive", nil)
+}
+
+// OutputExclusiveBusy says "USB audio device busy. Release it in the other app and retry."
+// in the language the app shows.
+func OutputExclusiveBusy() string {
+	return Catalog.Say("outputExclusiveBusy", nil)
+}
+
+// OutputExclusiveBusy says "USB audio device busy. Release it in the other app and retry."
+// in the language of msgs.
+func (msgs Messages) OutputExclusiveBusy() string {
+	return Catalog.Format(msgs.locale, "outputExclusiveBusy", nil)
+}
+
+// OutputExclusiveDescription says "Other apps may switch to speakers while MixYun reserves this USB card. Pause to release it."
+// in the language the app shows.
+func OutputExclusiveDescription() string {
+	return Catalog.Say("outputExclusiveDescription", nil)
+}
+
+// OutputExclusiveDescription says "Other apps may switch to speakers while MixYun reserves this USB card. Pause to release it."
+// in the language of msgs.
+func (msgs Messages) OutputExclusiveDescription() string {
+	return Catalog.Format(msgs.locale, "outputExclusiveDescription", nil)
+}
+
+// OutputExclusiveFailed says "USB audio output failed"
+// in the language the app shows.
+func OutputExclusiveFailed() string {
+	return Catalog.Say("outputExclusiveFailed", nil)
+}
+
+// OutputExclusiveFailed says "USB audio output failed"
+// in the language of msgs.
+func (msgs Messages) OutputExclusiveFailed() string {
+	return Catalog.Format(msgs.locale, "outputExclusiveFailed", nil)
+}
+
+// OutputExclusiveFormat says "The USB audio device does not support this playback format."
+// in the language the app shows.
+func OutputExclusiveFormat() string {
+	return Catalog.Say("outputExclusiveFormat", nil)
+}
+
+// OutputExclusiveFormat says "The USB audio device does not support this playback format."
+// in the language of msgs.
+func (msgs Messages) OutputExclusiveFormat() string {
+	return Catalog.Format(msgs.locale, "outputExclusiveFormat", nil)
+}
+
+// OutputExclusiveMissing says "USB audio device unavailable. Reconnect it and retry."
+// in the language the app shows.
+func OutputExclusiveMissing() string {
+	return Catalog.Say("outputExclusiveMissing", nil)
+}
+
+// OutputExclusiveMissing says "USB audio device unavailable. Reconnect it and retry."
+// in the language of msgs.
+func (msgs Messages) OutputExclusiveMissing() string {
+	return Catalog.Format(msgs.locale, "outputExclusiveMissing", nil)
+}
+
+// OutputExclusiveRate says "Use the FLAC sample rate when supported. Rate changes can cause a short gap. Volume and effects still apply."
+// in the language the app shows.
+func OutputExclusiveRate() string {
+	return Catalog.Say("outputExclusiveRate", nil)
+}
+
+// OutputExclusiveRate says "Use the FLAC sample rate when supported. Rate changes can cause a short gap. Volume and effects still apply."
+// in the language of msgs.
+func (msgs Messages) OutputExclusiveRate() string {
+	return Catalog.Format(msgs.locale, "outputExclusiveRate", nil)
+}
+
+// OutputExclusiveTimeout says "USB audio device timed out. Check the connection and retry."
+// in the language the app shows.
+func OutputExclusiveTimeout() string {
+	return Catalog.Say("outputExclusiveTimeout", nil)
+}
+
+// OutputExclusiveTimeout says "USB audio device timed out. Check the connection and retry."
+// in the language of msgs.
+func (msgs Messages) OutputExclusiveTimeout() string {
+	return Catalog.Format(msgs.locale, "outputExclusiveTimeout", nil)
+}
+
 // OutputLookAgain says "Look for devices again"
 // in the language the app shows.
 func OutputLookAgain() string {
@@ -29562,6 +29658,234 @@ func TrackInfoSignedOut() string {
 // in the language of msgs.
 func (msgs Messages) TrackInfoSignedOut() string {
 	return Catalog.Format(msgs.locale, "trackInfoSignedOut", nil)
+}
+
+// TrackInfoSignalAudio says "Source audio"
+// in the language the app shows.
+func TrackInfoSignalAudio() string {
+	return Catalog.Say("trackInfoSignalAudio", nil)
+}
+
+// TrackInfoSignalAudio says "Source audio"
+// in the language of msgs.
+func (msgs Messages) TrackInfoSignalAudio() string {
+	return Catalog.Format(msgs.locale, "trackInfoSignalAudio", nil)
+}
+
+// TrackInfoSignalBuffer says "Buffer"
+// in the language the app shows.
+func TrackInfoSignalBuffer() string {
+	return Catalog.Say("trackInfoSignalBuffer", nil)
+}
+
+// TrackInfoSignalBuffer says "Buffer"
+// in the language of msgs.
+func (msgs Messages) TrackInfoSignalBuffer() string {
+	return Catalog.Format(msgs.locale, "trackInfoSignalBuffer", nil)
+}
+
+// TrackInfoSignalDecoded says "Decoded PCM"
+// in the language the app shows.
+func TrackInfoSignalDecoded() string {
+	return Catalog.Say("trackInfoSignalDecoded", nil)
+}
+
+// TrackInfoSignalDecoded says "Decoded PCM"
+// in the language of msgs.
+func (msgs Messages) TrackInfoSignalDecoded() string {
+	return Catalog.Format(msgs.locale, "trackInfoSignalDecoded", nil)
+}
+
+// TrackInfoSignalExclusive says "Exclusive"
+// in the language the app shows.
+func TrackInfoSignalExclusive() string {
+	return Catalog.Say("trackInfoSignalExclusive", nil)
+}
+
+// TrackInfoSignalExclusive says "Exclusive"
+// in the language of msgs.
+func (msgs Messages) TrackInfoSignalExclusive() string {
+	return Catalog.Format(msgs.locale, "trackInfoSignalExclusive", nil)
+}
+
+// TrackInfoSignalHardware says "Hardware readback"
+// in the language the app shows.
+func TrackInfoSignalHardware() string {
+	return Catalog.Say("trackInfoSignalHardware", nil)
+}
+
+// TrackInfoSignalHardware says "Hardware readback"
+// in the language of msgs.
+func (msgs Messages) TrackInfoSignalHardware() string {
+	return Catalog.Format(msgs.locale, "trackInfoSignalHardware", nil)
+}
+
+// TrackInfoSignalIdle says "Output closed"
+// in the language the app shows.
+func TrackInfoSignalIdle() string {
+	return Catalog.Say("trackInfoSignalIdle", nil)
+}
+
+// TrackInfoSignalIdle says "Output closed"
+// in the language of msgs.
+func (msgs Messages) TrackInfoSignalIdle() string {
+	return Catalog.Format(msgs.locale, "trackInfoSignalIdle", nil)
+}
+
+// TrackInfoSignalLossy says "Lossy"
+// in the language the app shows.
+func TrackInfoSignalLossy() string {
+	return Catalog.Say("trackInfoSignalLossy", nil)
+}
+
+// TrackInfoSignalLossy says "Lossy"
+// in the language of msgs.
+func (msgs Messages) TrackInfoSignalLossy() string {
+	return Catalog.Format(msgs.locale, "trackInfoSignalLossy", nil)
+}
+
+// TrackInfoSignalNegotiated says "Negotiated PCM"
+// in the language the app shows.
+func TrackInfoSignalNegotiated() string {
+	return Catalog.Say("trackInfoSignalNegotiated", nil)
+}
+
+// TrackInfoSignalNegotiated says "Negotiated PCM"
+// in the language of msgs.
+func (msgs Messages) TrackInfoSignalNegotiated() string {
+	return Catalog.Format(msgs.locale, "trackInfoSignalNegotiated", nil)
+}
+
+// TrackInfoSignalOutput says "Output"
+// in the language the app shows.
+func TrackInfoSignalOutput() string {
+	return Catalog.Say("trackInfoSignalOutput", nil)
+}
+
+// TrackInfoSignalOutput says "Output"
+// in the language of msgs.
+func (msgs Messages) TrackInfoSignalOutput() string {
+	return Catalog.Format(msgs.locale, "trackInfoSignalOutput", nil)
+}
+
+// TrackInfoSignalPath says "Signal path"
+// in the language the app shows.
+func TrackInfoSignalPath() string {
+	return Catalog.Say("trackInfoSignalPath", nil)
+}
+
+// TrackInfoSignalPath says "Signal path"
+// in the language of msgs.
+func (msgs Messages) TrackInfoSignalPath() string {
+	return Catalog.Format(msgs.locale, "trackInfoSignalPath", nil)
+}
+
+// TrackInfoSignalProcessed says "Processed"
+// in the language the app shows.
+func TrackInfoSignalProcessed() string {
+	return Catalog.Say("trackInfoSignalProcessed", nil)
+}
+
+// TrackInfoSignalProcessed says "Processed"
+// in the language of msgs.
+func (msgs Messages) TrackInfoSignalProcessed() string {
+	return Catalog.Format(msgs.locale, "trackInfoSignalProcessed", nil)
+}
+
+// TrackInfoSignalRate says "Resampling"
+// in the language the app shows.
+func TrackInfoSignalRate() string {
+	return Catalog.Say("trackInfoSignalRate", nil)
+}
+
+// TrackInfoSignalRate says "Resampling"
+// in the language of msgs.
+func (msgs Messages) TrackInfoSignalRate() string {
+	return Catalog.Format(msgs.locale, "trackInfoSignalRate", nil)
+}
+
+// TrackInfoSignalRemote says "Remote playback"
+// in the language the app shows.
+func TrackInfoSignalRemote() string {
+	return Catalog.Say("trackInfoSignalRemote", nil)
+}
+
+// TrackInfoSignalRemote says "Remote playback"
+// in the language of msgs.
+func (msgs Messages) TrackInfoSignalRemote() string {
+	return Catalog.Format(msgs.locale, "trackInfoSignalRemote", nil)
+}
+
+// TrackInfoSignalShared says "Shared"
+// in the language the app shows.
+func TrackInfoSignalShared() string {
+	return Catalog.Say("trackInfoSignalShared", nil)
+}
+
+// TrackInfoSignalShared says "Shared"
+// in the language of msgs.
+func (msgs Messages) TrackInfoSignalShared() string {
+	return Catalog.Format(msgs.locale, "trackInfoSignalShared", nil)
+}
+
+// TrackInfoSignalStandard says "Engine rate"
+// in the language the app shows.
+func TrackInfoSignalStandard() string {
+	return Catalog.Say("trackInfoSignalStandard", nil)
+}
+
+// TrackInfoSignalStandard says "Engine rate"
+// in the language of msgs.
+func (msgs Messages) TrackInfoSignalStandard() string {
+	return Catalog.Format(msgs.locale, "trackInfoSignalStandard", nil)
+}
+
+// TrackInfoSignalSystem says "System reports"
+// in the language the app shows.
+func TrackInfoSignalSystem() string {
+	return Catalog.Say("trackInfoSignalSystem", nil)
+}
+
+// TrackInfoSignalSystem says "System reports"
+// in the language of msgs.
+func (msgs Messages) TrackInfoSignalSystem() string {
+	return Catalog.Format(msgs.locale, "trackInfoSignalSystem", nil)
+}
+
+// TrackInfoSignalUnknown says "Unknown"
+// in the language the app shows.
+func TrackInfoSignalUnknown() string {
+	return Catalog.Say("trackInfoSignalUnknown", nil)
+}
+
+// TrackInfoSignalUnknown says "Unknown"
+// in the language of msgs.
+func (msgs Messages) TrackInfoSignalUnknown() string {
+	return Catalog.Format(msgs.locale, "trackInfoSignalUnknown", nil)
+}
+
+// TrackInfoSignalUnverified says "Bit-perfect unverified"
+// in the language the app shows.
+func TrackInfoSignalUnverified() string {
+	return Catalog.Say("trackInfoSignalUnverified", nil)
+}
+
+// TrackInfoSignalUnverified says "Bit-perfect unverified"
+// in the language of msgs.
+func (msgs Messages) TrackInfoSignalUnverified() string {
+	return Catalog.Format(msgs.locale, "trackInfoSignalUnverified", nil)
+}
+
+// TrackInfoSignalVerified says "Bit-perfect verified"
+// in the language the app shows.
+func TrackInfoSignalVerified() string {
+	return Catalog.Say("trackInfoSignalVerified", nil)
+}
+
+// TrackInfoSignalVerified says "Bit-perfect verified"
+// in the language of msgs.
+func (msgs Messages) TrackInfoSignalVerified() string {
+	return Catalog.Format(msgs.locale, "trackInfoSignalVerified", nil)
 }
 
 // TrackInfoSource says "Source"

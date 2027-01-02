@@ -3,6 +3,7 @@
 package output
 
 import (
+	"runtime"
 	"sync"
 
 	"github.com/mixyun/mixyun/internal/phoneaudio"
@@ -15,6 +16,13 @@ import (
 
 // Stream plays audio on the phone.
 type Stream = phoneStream
+
+func (*phoneStream) Backend() string {
+	if runtime.GOOS == "android" {
+		return "AudioTrack"
+	}
+	return "AVAudioEngine"
+}
 
 // available is why the phone has no output, or nil: the module's
 // constructor fails where it has no implementation.

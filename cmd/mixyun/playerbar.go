@@ -273,6 +273,7 @@ func (s *shell) nowPlayingInfo(compact bool) {
 				return
 			}
 			ui.Row().Style(style.NoShrink(true)).Children(func() {
+				s.iconButton("player-signal", "playing", locales.TrackInfoSignalPath(), false, 18).OnClick(func() { s.showSignalPath(t.Track) })
 				s.likeButton("player-like", t.Track, 18)
 				s.dislikeButton("player-dislike", t.Track, 18)
 			})

@@ -1,4 +1,4 @@
-//go:build !(darwin && (amd64 || arm64))
+//go:build !((darwin || (linux && !android)) && (amd64 || arm64))
 
 package output
 
@@ -7,6 +7,6 @@ package output
 // shortcut: no WASAPI mix rate or PulseAudio sink rate yet, add them when a Windows or Linux user asks.
 func DeviceRate(id string) float64 { return 0 }
 
-// DeviceRates returns ErrUnsupported: only macOS opens a device at another
+// DeviceRates returns ErrUnsupported: this backend does not open at another
 // rate.
 func DeviceRates(id string) ([]int, error) { return nil, ErrUnsupported }

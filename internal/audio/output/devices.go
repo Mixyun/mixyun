@@ -9,20 +9,68 @@ import (
 	"cmp"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"time"
 )
+
+const usbPrefix = "usb-exclusive:"
+
+// IsUSBExclusive identifies a direct USB playback endpoint on Linux.
+func IsUSBExclusive(id string) bool { return strings.HasPrefix(id, usbPrefix) }
 
 // Device is an audio output device of the system, as Devices lists it.
 type Device struct {
 	// ID tells the device from the others, from one run to the next: its
 	// endpoint ID on Windows, its UID on macOS, and on Linux the name of
-	// its sink in PulseAudio, or "alsa:" and its name in ALSA.
+	// its sink in PulseAudio, an ALSA name or a USB exclusive endpoint.
 	ID string
 	// Name is what the system calls it, as its sound settings show.
 	Name string
 	// Default is set on the device the system plays on by default, where
 	// the system tells which it is.
 	Default bool
+}
+
+// USBSelection remembers the physical endpoint across opens for one
+// device selection. The engine serializes opens. A new selection gets a
+// fresh binding. Hardware identifiers stay in memory only.
+type USBSelection struct {
+	id, modelPCM, serial, port string
+	requirePort                bool
+	current                    atomic.Pointer[usbSession]
+}
+
+type usbSession struct {
+	format                     OutputFormat
+	endpoint, name, uacVersion string
+	buffer, period             int
+	delay, xruns               atomic.Int64
+}
+
+// USBStats describes the current ALSA stream. Sizes and delay are frames.
+type USBStats struct {
+	Format                     OutputFormat
+	Endpoint, Name, UACVersion string
+	BufferFrames, PeriodFrames int
+	DelayFrames, XRuns         int64
+}
+
+func (u *USBSelection) Stats() USBStats {
+	if u != nil {
+		if s := u.current.Load(); s != nil {
+			return USBStats{
+				Endpoint:     s.endpoint,
+				Name:         s.name,
+				UACVersion:   s.uacVersion,
+				Format:       s.format,
+				BufferFrames: s.buffer,
+				PeriodFrames: s.period,
+				DelayFrames:  s.delay.Load(),
+				XRuns:        s.xruns.Load(),
+			}
+		}
+	}
+	return USBStats{}
 }
 
 // Options are those of a Stream: what Start takes, and the device it
@@ -43,16 +91,19 @@ type Options struct {
 	// Device is the ID of the device to play on, as Devices tells it; ""
 	// plays on the system's default device, and follows it as it changes.
 	// While the device isn't there, or can't play, the stream plays on the
-	// default device, and it goes back to the device once it can.
+	// default device, and it goes back to the device once it can. A USB
+	// exclusive endpoint fails instead of moving to a different output.
 	Device string
+	// USB binds retries to the same exclusive DAC during this selection.
+	USB *USBSelection
 	// Moved, when set, is told whether the stream plays on the default
 	// device because Device isn't there or can't play: as the stream
 	// starts, and each time that changes. It is never told while Device is
 	// "". It is called from the stream's goroutines, and must not block.
 	Moved func(fallback bool)
 	// Rate is the sample rate the stream plays at, in Hz; 0 means Rate.
-	// Only macOS plays at another, on a Device it opens at that rate, and
-	// Open returns ErrRate where it can't.
+	// macOS and Linux USB exclusive support other rates. Open returns
+	// ErrRate for unsupported rates.
 	Rate int
 }
 

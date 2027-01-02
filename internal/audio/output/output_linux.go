@@ -16,6 +16,7 @@ package output
 import (
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -62,7 +63,10 @@ var (
 	alsaOnce sync.Once
 	alsaErr  error
 
+	sndPcmWait      func(pcm uintptr, timeout int32) int32
+	sndPcmPrepare   func(pcm uintptr) int32
 	sndPcmOpen      func(pcm *uintptr, name *byte, stream int32, mode int32) int32
+	sndPcmGetParams func(pcm uintptr, buffer, period *uintptr) int32
 	sndPcmSetParams func(pcm uintptr, format, access int32, channels, rate uint32, softResample int32, latency uint32) int32
 	sndPcmWritei    func(pcm uintptr, buf unsafe.Pointer, frames uintptr) int
 	sndPcmRecover   func(pcm uintptr, err int32, silent int32) int32
@@ -271,7 +275,10 @@ func loadALSA() error {
 			alsaErr = fmt.Errorf("output: ALSA: %w", err)
 			return
 		}
+		purego.RegisterLibFunc(&sndPcmWait, lib, "snd_pcm_wait")
+		purego.RegisterLibFunc(&sndPcmPrepare, lib, "snd_pcm_prepare")
 		purego.RegisterLibFunc(&sndPcmOpen, lib, "snd_pcm_open")
+		purego.RegisterLibFunc(&sndPcmGetParams, lib, "snd_pcm_get_params")
 		purego.RegisterLibFunc(&sndPcmSetParams, lib, "snd_pcm_set_params")
 		purego.RegisterLibFunc(&sndPcmWritei, lib, "snd_pcm_writei")
 		purego.RegisterLibFunc(&sndPcmRecover, lib, "snd_pcm_recover")
@@ -279,6 +286,7 @@ func loadALSA() error {
 		purego.RegisterLibFunc(&sndPcmDrop, lib, "snd_pcm_drop")
 		purego.RegisterLibFunc(&sndPcmClose, lib, "snd_pcm_close")
 		purego.RegisterLibFunc(&sndStrerror, lib, "snd_strerror")
+		registerPCMParams(lib)
 		registerHints(lib)
 	})
 	return alsaErr
@@ -304,14 +312,21 @@ func Devices() ([]Device, error) {
 	if err := Available(); err != nil {
 		return nil, err
 	}
+	var devices []Device
 	if sinks, ok := pulseSinks(); ok {
 		def, _ := sinkNamed(defaultSink)
-		return pulseDevices(sinks, def.name), nil
+		devices = pulseDevices(sinks, def.name)
+	} else if loadALSA() == nil {
+		devices = alsaDevices(alsaHints())
+	} else {
+		return nil, ErrNoDevice
 	}
 	if loadALSA() == nil {
-		return alsaDevices(alsaHints()), nil
+		for _, pcm := range usbPCMs("/proc/asound") {
+			devices = append(devices, pcm.Device)
+		}
 	}
-	return nil, ErrNoDevice
+	return sortDevices(devices), nil
 }
 
 // present reports whether the device of the ID id is there, as Devices
@@ -515,6 +530,9 @@ func (d *alsaDevice) channels() int { return 2 }
 func (d *alsaDevice) write(samples []float32) error {
 	for len(samples) > 0 {
 		n := sndPcmWritei(d.pcm, unsafe.Pointer(&samples[0]), uintptr(len(samples)/2))
+		if n == 0 {
+			return ErrNoDevice
+		}
 		if n < 0 {
 			// An underrun or a suspend, recovered from by preparing the
 			// device again.
@@ -548,6 +566,7 @@ type Stream struct {
 	// asked is the channels the stream asks for, and want the device it
 	// asks for, "" for the default.
 	asked int
+	rate  int
 	want  string
 	avoid avoid
 	mover *mover
@@ -556,6 +575,7 @@ type Stream struct {
 	// move once the stream should open its device again, as the device it
 	// asks for went away or came back.
 	dev      device
+	pulse    atomic.Bool // read outside the stream goroutine by Backend
 	fallback atomic.Bool
 	move     atomic.Bool
 	stopping atomic.Bool
@@ -563,32 +583,51 @@ type Stream struct {
 	delay    atomic.Int64 // frames
 }
 
+func (s *Stream) Backend() string {
+	if s.pulse.Load() {
+		return "PulseAudio"
+	}
+	return "ALSA"
+}
+
 // Open starts a stream as o tells: of o.Channels, 2, or Surround for 5.1,
 // which it plays where PulseAudio's sink has 5.1 or more, else stereo, on
 // o.Device or the default device. A stream of 5.1 on the default device
 // stays one when the default sink changes, which the sound server then
-// mixes down. Open returns once the device is open, or ErrRate for a rate
-// other than Rate.
+// mixes down. Open returns once the device is open, or ErrRate for an unsupported rate.
 func Open(o Options) (*Stream, error) {
-	if o.Rate != 0 && o.Rate != Rate {
+	if o.Rate == 0 {
+		o.Rate = Rate
+	}
+	exclusive := IsUSBExclusive(o.Device)
+	if o.Rate != Rate && (!exclusive || !slices.Contains(standardRates, o.Rate)) {
 		return nil, ErrRate
 	}
-	s := &Stream{render: o.Render, asked: o.Channels, want: o.Device, mover: newMover(o), done: make(chan struct{})}
-	dev, fallback, err := openDevice(s.want, &s.avoid, s.asked)
+	s := &Stream{rate: o.Rate, render: o.Render, asked: o.Channels, want: o.Device, mover: newMover(o), done: make(chan struct{})}
+	var dev device
+	var fallback bool
+	var err error
+	if exclusive {
+		dev, err = openUSB(s.want, s.rate, o.Channels, o.USB)
+	} else {
+		dev, fallback, err = openDevice(s.want, &s.avoid, s.asked)
+	}
 	if err != nil {
 		return nil, err
 	}
 	s.dev = dev
+	_, pulse := dev.(*pulseDevice)
+	s.pulse.Store(pulse)
 	s.fallback.Store(fallback)
 	s.mover.tell(fallback)
-	if s.want != "" {
+	if s.want != "" && !exclusive {
 		go s.watch()
 	}
 	go func() {
 		err := s.run()
 		s.dev.close()
 		close(s.done)
-		if err != nil && o.Failed != nil {
+		if err != nil && !s.stopping.Load() && o.Failed != nil {
 			o.Failed(err)
 		}
 	}()
@@ -604,7 +643,7 @@ func (s *Stream) Stop() {
 
 // Delay returns how long what render makes now waits before it plays.
 func (s *Stream) Delay() time.Duration {
-	return time.Duration(s.delay.Load()) * time.Second / Rate
+	return time.Duration(s.delay.Load()) * time.Second / time.Duration(s.rate)
 }
 
 // watch checks, every checkInterval until the stream ends, whether the
@@ -629,6 +668,7 @@ func (s *Stream) watch() {
 
 func (s *Stream) run() error {
 	var buf []float32
+	frames := s.rate / 100
 	for !s.stopping.Load() {
 		if s.move.Swap(false) && s.moves() {
 			if err := s.reopen(); err != nil {
@@ -636,13 +676,18 @@ func (s *Stream) run() error {
 			}
 		}
 		ch := s.dev.channels()
-		if len(buf) != ch*periodFrames {
-			buf = make([]float32, ch*periodFrames)
+		if len(buf) != ch*frames {
+			buf = make([]float32, ch*frames)
 		}
 		if err := s.fill(buf, ch); err != nil {
 			return err
 		}
 		if err := s.dev.write(buf); err != nil {
+			if IsUSBExclusive(s.want) {
+				// The last rendered period may never have reached the DAC.
+				s.delay.Add(int64(frames))
+				return err
+			}
 			if s.want == "" || s.fallback.Load() {
 				return err
 			}
@@ -676,6 +721,8 @@ func (s *Stream) reopen() error {
 		return err
 	}
 	s.dev = dev
+	_, pulse := dev.(*pulseDevice)
+	s.pulse.Store(pulse)
 	s.fallback.Store(fallback)
 	s.mover.tell(fallback)
 	return nil

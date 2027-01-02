@@ -97,7 +97,7 @@ func TestStartNativeOnAGoneDevice(t *testing.T) {
 	}
 	a := newQuietApp(t, nil)
 	gone := settings.OutputDevice{ID: "mixyun-test-no-such-device", Name: "Gone"}
-	a.output.chosen = gone
+	a.output.route.Select(gone)
 	notes := make(chan string, 4)
 	defer a.OnOutputDevice(func(note string) { notes <- note })()
 	out, err := a.startNative(2, 48000, func(out []float32, _ int) { clear(out) }, nil)
@@ -130,7 +130,7 @@ func TestPlayingOutput(t *testing.T) {
 	rates := map[string]float64{"": 48000, "hp": 96000}
 	deviceRate = func(id string) float64 { return rates[id] }
 	t.Cleanup(func() { deviceRate = output.DeviceRate })
-	if got := *a.playingOutput(); got != (TrackOutput{"Speakers", 48000}) {
+	if got := *a.playingOutput(); got != (TrackOutput{Name: "Speakers", Rate: 48000}) {
 		t.Errorf("none chosen: %+v", got)
 	}
 	headphones := settings.OutputDevice{ID: "hp", Name: "Headphones"}
@@ -139,11 +139,11 @@ func TestPlayingOutput(t *testing.T) {
 	if _, err := (&Preferences{a}).Set(st); err != nil {
 		t.Fatal(err)
 	}
-	if got := *a.playingOutput(); got != (TrackOutput{"Headphones", 96000}) {
+	if got := *a.playingOutput(); got != (TrackOutput{Name: "Headphones", Rate: 96000}) {
 		t.Errorf("chosen: %+v", got)
 	}
 	a.outputMoved(headphones, true)
-	if got := *a.playingOutput(); got != (TrackOutput{"Speakers", 48000}) {
+	if got := *a.playingOutput(); got != (TrackOutput{Name: "Speakers", Rate: 48000}) {
 		t.Errorf("fallen back: %+v", got)
 	}
 }

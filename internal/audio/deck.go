@@ -144,6 +144,8 @@ type deck struct {
 	// read.
 	native []int
 	hz     atomic.Int64
+	// fallback records a rate rejection for this deck only, under Engine.mu.
+	fallback error
 
 	cancel context.CancelFunc
 	done   chan struct{}

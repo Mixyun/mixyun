@@ -37,7 +37,7 @@ func (s *shell) nowQualityLine(t media.Track) {
 	}
 	b := s.buttonBase().Style(style.Width(style.Fill), style.Justify(style.Start), style.MinWidth(0), style.Cursor(style.CursorPointer)).Tooltip(line).Label(locales.TrackInfoTitle())
 	b.OnClick(func() {
-		s.showTrackInfo(t)
+		s.showSignalPath(t)
 	})
 	width := b.LayoutBounds().W
 	v := &s.nowQuality
