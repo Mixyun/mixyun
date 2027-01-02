@@ -228,7 +228,8 @@ func TestArtworkSharesOriginal(t *testing.T) {
 		if parallel {
 			a.settle(t)
 			a.settle(t)
-		} else if src.count("cover") != 1 {
+		}
+		if src.count("cover") != 1 {
 			t.Fatal("decoded the original again")
 		}
 		small := a.get("cover", 64)
@@ -238,6 +239,29 @@ func TestArtworkSharesOriginal(t *testing.T) {
 		if a.originalCover(artKey{url: "cover", px: 2}) != nil || a.originalCover(artKey{url: "cover", px: 128, backdrop: true}) != nil || a.originalCover(artKey{url: "cover", px: 128, phosphor: true}) != nil {
 			t.Fatal("shared across different transformations")
 		}
+	}
+}
+
+func TestArtworkSharedDecodeRetry(t *testing.T) {
+	src := &scriptedArt{fails: map[string][]error{"cover": {errOffline}}}
+	a := newTestArt(src)
+	a.get("cover", 64)
+	a.get("cover", 512)
+	a.settle(t)
+	a.settle(t)
+	if src.count("cover") != 1 || len(a.decoding) != 0 || len(a.m) != 2 {
+		t.Fatal("failed sizes did not share and release one decode")
+	}
+	for _, e := range a.m {
+		if e.fails != 1 || e.loading || !e.retryAt.After(a.at) {
+			t.Fatal("missing retry deadline")
+		}
+	}
+	a.at = a.at.Add(artFirstRetry)
+	a.get("cover", 64)
+	a.settle(t)
+	if src.count("cover") != 2 || a.get("cover", 512) == nil || len(a.decoding) != 0 {
+		t.Fatal("retry did not publish a fresh original")
 	}
 }
 

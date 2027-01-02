@@ -6,6 +6,7 @@ import (
 	"image"
 	"math/rand/v2"
 	"net/url"
+	"sync"
 	"time"
 
 	"github.com/egoist/mygo/ui"
@@ -63,6 +64,12 @@ type artSource interface {
 	Image(ctx context.Context, rawURL string) (image.Image, error)
 }
 
+// Concurrent sizes and effects share the decoded source until the first
+// rendition finishes. Only the finished bitmaps belong in the cache.
+type artDecode struct {
+	image func() (image.Image, error)
+}
+
 // artworks fetches the artwork the interface shows, scaled down to the
 // sizes it shows it at, and keeps the most recently shown. An image that
 // couldn't load tries again after a few seconds, then less often, and at
@@ -73,6 +80,7 @@ type artworks struct {
 	update      func(func())
 	src         artSource
 	m           map[artKey]*artEntry
+	decoding    map[string]*artDecode
 	bytes       int
 	clock       uint64
 	evictQueued bool
@@ -88,12 +96,13 @@ type artworks struct {
 
 func newArtworks(update func(func()), src artSource) *artworks {
 	return &artworks{
-		update:  update,
-		src:     src,
-		m:       map[artKey]*artEntry{},
-		failing: map[string]bool{},
-		now:     time.Now,
-		jitter:  func(d time.Duration) time.Duration { return d/2 + rand.N(d/2+1) },
+		update:   update,
+		src:      src,
+		m:        map[artKey]*artEntry{},
+		decoding: make(map[string]*artDecode),
+		failing:  map[string]bool{},
+		now:      time.Now,
+		jitter:   func(d time.Duration) time.Duration { return d/2 + rand.N(d/2+1) },
 	}
 }
 
@@ -158,7 +167,14 @@ func (a *artworks) lookup(k artKey, mounted bool) *ui.Bitmap {
 	default:
 		e.cancelRetry()
 		e.loading = true
-		go a.fetch(k, e)
+		decode := a.decoding[k.url]
+		if decode == nil {
+			decode = &artDecode{image: sync.OnceValues(func() (image.Image, error) {
+				return a.src.Image(context.Background(), k.url)
+			})}
+			a.decoding[k.url] = decode
+		}
+		go a.fetch(k, e, decode)
 	}
 	return a.observe(k, e, mounted)
 }
@@ -228,14 +244,27 @@ func bucket(px int) int {
 	return artBuckets[len(artBuckets)-1]
 }
 
-func (a *artworks) fetch(k artKey, e *artEntry) {
-	img, original, err := a.load(k)
-	if err != nil {
-		a.update(func() {
-			if a.m[k] != e {
-				return
-			}
-			e.loading = false
+func (a *artworks) fetch(k artKey, e *artEntry, decode *artDecode) {
+	img, err := decode.image()
+	var bmp *ui.Bitmap
+	var palette *flowPalette
+	var original bool
+	if err == nil {
+		img, original = renderCover(img, k)
+		if blurred, ok := img.(*image.RGBA); k.backdrop && ok {
+			palette = extractFlowPalette(blurred)
+		}
+		bmp = ui.NewBitmap(img)
+	}
+	a.update(func() {
+		if a.decoding[k.url] == decode {
+			delete(a.decoding, k.url)
+		}
+		e.loading = false
+		if a.m[k] != e {
+			return // dropped meanwhile
+		}
+		if err != nil {
 			e.fails++
 			now := a.now()
 			e.retryAt = now.Add(a.retryIn(e.fails, err))
@@ -248,19 +277,7 @@ func (a *artworks) fetch(k artKey, e *artEntry) {
 			a.failing[e.host] = true
 			a.schedule(k, e)
 			e.bump()
-		})
-		return
-	}
-	var palette *flowPalette
-	if blurred, ok := img.(*image.RGBA); k.backdrop && ok {
-		palette = extractFlowPalette(blurred)
-	}
-	bmp := ui.NewBitmap(img)
-	w, h := bmp.Size()
-	a.update(func() {
-		e.loading = false
-		if a.m[k] != e {
-			return // dropped meanwhile
+			return
 		}
 		if original {
 			if same := a.originalCover(k); same != nil {
@@ -272,6 +289,7 @@ func (a *artworks) fetch(k artKey, e *artEntry) {
 			e.original = true
 		}
 		e.palette = palette
+		w, h := bmp.Size()
 		e.bmp, e.size, e.fails, e.retryAt = bmp, w*h*4, 0, time.Time{}
 		a.bytes += e.size
 		a.evict()
@@ -326,12 +344,8 @@ func artColorWait(err error) time.Duration {
 	return max(artColorRetry, ae.RetryAfter)
 }
 
-// load gets an image and scales it down to k's size.
-func (a *artworks) load(k artKey) (image.Image, bool, error) {
-	src, err := a.src.Image(context.Background(), k.url)
-	if err != nil {
-		return nil, false, err
-	}
+// renderCover reads the shared source without modifying its pixels.
+func renderCover(src image.Image, k artKey) (image.Image, bool) {
 	b := src.Bounds()
 	original := !k.backdrop && max(b.Dx(), b.Dy()) <= k.px
 	img := scaleDown(src, k.px)
@@ -341,7 +355,7 @@ func (a *artworks) load(k artKey) (image.Image, bool, error) {
 	if k.backdrop {
 		img = blurBackdrop(img)
 	}
-	return img, original, nil
+	return img, original
 }
 
 // A source smaller than both requests produces identical pixels. Keep one

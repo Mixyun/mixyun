@@ -9,7 +9,7 @@ import { join } from "node:path";
 
 const moduleName = "github.com/egoist/mygo";
 
-function androidRenderer(dir) {
+function patchAndroid(dir) {
   const read = file => readFileSync(join(dir, file), "utf8");
   function update(file, edit) {
     const path = join(dir, file);
@@ -20,13 +20,31 @@ function androidRenderer(dir) {
   function section(src, start, end) {
     const first = src.indexOf(start);
     const last = src.indexOf(end, first + start.length);
-    if (first < 0 || last < 0) throw new Error("Review MyGo shader section " + start);
+    if (first < 0 || last < 0) throw new Error("Review MyGo section " + start);
     return src.slice(first, last);
   }
   function replace(src, from, to, count = 1) {
-    if (src.split(from).length !== count + 1) throw new Error("Review MyGo corner code at " + from);
+    if (src.split(from).length !== count + 1) throw new Error("Review MyGo code at " + from);
     return src.replaceAll(from, to);
   }
+
+  // MyGo pins the Go event loop to its own OS thread before recording its
+  // identity. Android can check that thread directly on every signal read
+  // instead of formatting a stack trace. The JVM's UI thread is separate.
+  const locked = "runtime.LockOSThread()\n\tmainGoroutine.Store(goroutineID())";
+  update("internal/mobile/start.go", src => replace(src, locked,
+    locked + "\n\tmainThreadID.Store(threadID())\n\tdefer mainThreadID.Store(0)"));
+  update("internal/mobile/backend.go", src => {
+    src = replace(src, '"sync/atomic"', '"sync/atomic"\n\t"syscall"');
+    src = replace(src, "var mainGoroutine atomic.Uint64", `var mainGoroutine atomic.Uint64
+var mainThreadID atomic.Int64
+
+func threadID() int64 { return int64(syscall.Gettid()) }`);
+    return replace(src, "id := b.mainID.Load()", `if tid := mainThreadID.Load(); tid != 0 {
+		return threadID() == tid
+	}
+	id := b.mainID.Load()`);
+  });
 
   // Enable MyGo's built-in continuous geometry throughout this private build.
   update("ui/paint.go", src => replace(replace(src, '\t"runtime"\n', ''),
@@ -93,7 +111,7 @@ function androidWorkspace(root) {
   for (const entry of readdirSync(dir, { recursive: true, withFileTypes: true })) {
     if (entry.isDirectory()) chmodSync(join(entry.parentPath, entry.name), 0o755);
   }
-  androidRenderer(dir);
+  patchAndroid(dir);
   execFileSync("go", ["work", "init", process.cwd()], { cwd: root });
   execFileSync("go", ["work", "edit", "-replace=" + moduleName + "=./mygo"], { cwd: root });
   return join(root, "go.work");
