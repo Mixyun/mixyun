@@ -369,7 +369,7 @@ func TestPhoneLyricsArriveAfterOpening(t *testing.T) {
 		t.Fatal("lyrics never appeared")
 	}
 	tt.Advance(sheetLyricsIdle + sheetImmersionTime)
-	if _, ok := tt.Find(locales.PlayerSeek()); ok {
+	if _, ok := tt.AccessNamed(locales.PlayerSeek()); ok {
 		t.Fatal("controls stayed after lyrics arrived")
 	}
 }
@@ -421,14 +421,17 @@ func TestPhoneLyricsImmersion(t *testing.T) {
 	last := start
 	for range 30 {
 		tt.Frame()
+		if list.LayoutBounds().H != normal {
+			t.Fatal("immersion resized the lyric list")
+		}
 		y := middle()
 		if y < last-1 || y > last+12 {
 			t.Fatalf("entering immersion jumped from %.1f to %.1f", last, y)
 		}
 		last = y
 	}
-	if last < start+40 || list.LayoutBounds().H < 872 {
-		t.Fatal("lyrics did not expand")
+	if last < start+40 || abs32(last-873.0/2) > 2 {
+		t.Fatalf("lyrics did not move to screen center: %v", last)
 	}
 	pt := ui.Point{X: 180, Y: last}
 	tt.FingerDown(pt)
@@ -448,19 +451,19 @@ func TestPhoneLyricsImmersion(t *testing.T) {
 
 func TestPhoneLyricsImmersionReversal(t *testing.T) {
 	s, tt, _ := sheetLyricsAt(t, 20)
-	list := s.lyricsView.sheet.list
-	normal := list.LayoutBounds().H
+	middle := func() float32 { return stageMid(t, tt, "Line number 10") }
+	normal := middle()
 	tt.Advance(sheetLyricsIdle - time.Second + 180*time.Millisecond)
-	if h := list.LayoutBounds().H; h <= normal || h >= 872 {
-		t.Fatalf("expected partial expansion, got %v", h)
+	if y := middle(); y <= normal || y >= 873.0/2 {
+		t.Fatalf("expected partial expansion, got %v", y)
 	}
 	tapOn(t, s, tt, "Line number 11")
-	if list.LayoutBounds().H != normal || s.p.State().Position != 20*time.Second {
+	if abs32(middle()-normal) > 1 || s.p.State().Position != 20*time.Second {
 		t.Fatal("tap during fade should restore controls without seeking")
 	}
 	tt.SetReduceMotion(true)
 	tt.Advance(sheetLyricsIdle)
-	if list.LayoutBounds().H < 872 {
+	if abs32(middle()-873.0/2) > 2 {
 		t.Fatal("reduced motion should enter immersion immediately")
 	}
 }
@@ -469,13 +472,13 @@ func TestPhoneLyricsIdle(t *testing.T) {
 	s, tt, at := sheetLyricsAt(t, 20)
 	list := s.lyricsView.sheet.list
 	normal := list.LayoutBounds().H
-	if normal < 600 {
-		t.Fatalf("lyrics only get %.1f of 873 DIPs", normal)
+	if abs32(normal-873) > 1 {
+		t.Fatalf("expected full height lyrics, got %.1f DIPs", normal)
 	}
 	check := func(want bool) {
 		t.Helper()
 		for _, label := range []string{locales.PlayerSeek(), locales.CompactHeadMore(s.lyricsTitle()), locales.TopbarBack()} {
-			if _, ok := tt.Find(label); ok != want {
+			if _, ok := tt.AccessNamed(label); ok != want {
 				t.Errorf("%q visible = %v, want %v", label, ok, want)
 			}
 		}
@@ -485,9 +488,6 @@ func TestPhoneLyricsIdle(t *testing.T) {
 	at(22)
 	tt.Advance(sheetLyricsIdle)
 	check(false)
-	if list.LayoutBounds().H < 872 {
-		t.Errorf("immersive viewport %v", list.LayoutBounds())
-	}
 	at(24)
 	s.refreshChrome()
 	settle(tt)
@@ -495,7 +495,8 @@ func TestPhoneLyricsIdle(t *testing.T) {
 	if s.lyricsView.sheet.scrolled != 12 {
 		t.Fatal("immersive lyrics stopped following playback")
 	}
-	tapOn(t, s, tt, "Line number 14")
+	// A tap in the former transport area must reach the expanded list.
+	tap(s, tt, 190, 790)
 	check(true)
 	if got := s.p.State().Position; got != 24*time.Second || s.lyricsView.sheet.list.LayoutBounds().H != normal {
 		t.Fatalf("waking controls changed playback to %v, viewport %v", got, s.lyricsView.sheet.list.LayoutBounds())
@@ -504,7 +505,7 @@ func TestPhoneLyricsIdle(t *testing.T) {
 	s.settle(t, func(st player.State) bool { return st.Position == 28*time.Second })
 	tapOn(t, s, tt, locales.TopbarBack())
 	tt.Advance(sheetLyricsIdle + sheetImmersionTime)
-	if _, ok := tt.Find(locales.PlayerSeek()); !ok || s.phone.pages.Page.Peek() != sheetPlaying {
+	if _, ok := tt.AccessNamed(locales.PlayerSeek()); !ok || s.phone.pages.Page.Peek() != sheetPlaying {
 		t.Fatal("cover page lost its controls")
 	}
 }
@@ -682,7 +683,7 @@ func TestPhoneLyricsToolbar(t *testing.T) {
 	tapOn(t, shell, window, more)
 	tapOn(t, shell, window, locales.LyricsShareLines())
 	window.Advance(sheetLyricsIdle)
-	if _, ok := window.Find(locales.PlayerSeek()); !ok {
+	if _, ok := window.AccessNamed(locales.PlayerSeek()); !ok {
 		t.Error("controls disappeared while picking lyrics")
 	}
 	if !shell.lyricPick.picking(testTracks[0].ID) {

@@ -584,9 +584,12 @@ func (s *shell) trackLyrics(t media.Track) *loaded[lyrics.Lyrics] {
 func (s *shell) lyricsWith(o lyricsOptions) {
 	// Publish readiness once the new lyrics view has settled. A temporary
 	// teardown during a theme refresh must not wake immersive controls.
-	sheetReady := false
+	sheetReady, sheetSynced := false, false
 	if o.sheet != nil {
-		ui.AfterFrame(func() { o.sheet.ready.Set(sheetReady) })
+		ui.AfterFrame(func() {
+			o.sheet.synced.Set(sheetSynced)
+			o.sheet.ready.Set(sheetReady)
+		})
 	}
 
 	c := ui.Current()
@@ -709,6 +712,7 @@ func (s *shell) lyricsWith(o lyricsOptions) {
 	reading := ui.NewSignal(readingLyrics(view))
 	if o.sheet != nil {
 		sheetReady = len(ly.Lines) > 0
+		sheetSynced = sheetReady && synced
 		ui.Watch(reading.Get, func(on, _ bool) { o.sheet.reading.Set(on) })
 	}
 	var cancelRead func()
@@ -1032,7 +1036,8 @@ func (s *shell) lyricsWith(o lyricsOptions) {
 	// Observe reading gestures on the parent. OnScroll on a List would
 	// replace MyGo's wheel and touchpad handling.
 	var list *ui.ListElement[int, int]
-	ui.Column().Style(mygostyle.Grow(1), mygostyle.MinHeight(0)).OnScroll(func(ev ui.ScrollEvent) bool {
+	viewport := ui.Column().Style(mygostyle.Grow(1), mygostyle.MinHeight(0))
+	viewport.OnScroll(func(ev ui.ScrollEvent) bool {
 		if o.sheet != nil {
 			return false
 		}
@@ -1053,6 +1058,10 @@ func (s *shell) lyricsWith(o lyricsOptions) {
 		list = ui.List(items, func(i int) int { return i }, buildLine)
 	})
 	list.Key("lyrics-"+where+"-"+t.ID).Style(mygostyle.Grow(1), mygostyle.MinHeight(0))
+	var edge *ui.Memo[float32]
+	if sheetSynced {
+		edge = o.sheet.placeLyrics(viewport, list.Element)
+	}
 	view.list = list
 	if view.scroll == nil {
 		view.scroll = ui.NewScrollState()
@@ -1171,8 +1180,6 @@ func (s *shell) lyricsWith(o lyricsOptions) {
 		})
 		mask := ui.Mask{Image: ui.LinearGradient{Angle: 180, Stops: lyricEdges}}
 		ui.Effect(func() {
-			// A moving gradient mask is rasterized again on every translated
-			// frame, so let the page motion carry the lyrics until it settles.
 			if s.move.moveRev != nil {
 				s.move.moveRev.Get()
 			}
@@ -1180,7 +1187,16 @@ func (s *shell) lyricsWith(o lyricsOptions) {
 			pick := s.lyricPick.picking(t.ID)
 			still := o.sheet == nil || o.sheet.lyricsStill.Get()
 			if synced && (largePage || active.Get() >= 0) && !rd && !pick && !s.move.fromBar && !s.move.leaving && still {
-				list.Mask(mask)
+				if edge != nil {
+					inset := edge.Get()
+					stops := slices.Clone(lyricEdges)
+					for i := range stops {
+						stops[i].At = inset + stops[i].At*(1-2*inset)
+					}
+					list.Mask(ui.Mask{Image: ui.LinearGradient{Angle: 180, Stops: stops}})
+				} else {
+					list.Mask(mask)
+				}
 			} else {
 				list.Mask()
 			}

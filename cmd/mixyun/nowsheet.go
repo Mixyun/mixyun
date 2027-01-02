@@ -425,20 +425,24 @@ type sheetControls struct {
 	lyricsStill *ui.Memo[bool]
 	hidden      *ui.Signal[bool]
 	immersion   *ui.Animated
+	synced      *ui.Signal[bool]
 	ready       *ui.Signal[bool]
 	reading     *ui.Signal[bool]
 	paging      *ui.Signal[bool]
 	activity    func()
 }
 
-// Fade before the controls move past the screen edge. The lyrics take
-// over their space continuously, including when a tap reverses the fade.
+// Synced lyrics extend under the controls. Keep the controls in layout
+// so fading them never resizes the pager or its cover.
 func (ch *sheetControls) fadingControl(el ui.Element, top bool) ui.Element {
 	if ch == nil {
 		return el
 	}
 	size := el.Size()
 	margin := func() float32 {
+		if ch.synced.Get() {
+			return 0
+		}
 		return -size.Get().Height * sheetPhase(ch.immersion.Get(), 0.25, 1)
 	}
 	if top {
@@ -448,15 +452,49 @@ func (ch *sheetControls) fadingControl(el ui.Element, top bool) ui.Element {
 	}
 	inactive := func() bool { return ch.hidden.Get() || ch.immersion.Get() >= sheetFadeEnd }
 	return el.IgnoreInput(inactive).AccessHidden(inactive).Hidden(func() bool {
-		return ch.hidden.Get() && ch.immersion.Get() == 1
-	}).Style(ui.LiveOpacity(func() float32 {
+		return !ch.synced.Get() && ch.hidden.Get() && ch.immersion.Get() == 1
+	}).Style(style.Invisible(func() bool { return ch.immersion.Get() >= sheetFadeEnd }), ui.LiveOpacity(func() float32 {
 		return 1 - sheetPhase(ch.immersion.Get(), 0, sheetFadeEnd)
 	}))
 }
 
+// Lay out the list once across the safe area. Its center moves between
+// the controls' midpoint and the screen's, with equal clipping at both
+// ends. The mask uses the same inset as hit testing.
+func (ch *sheetControls) placeLyrics(viewport, list ui.Element) *ui.Memo[float32] {
+	c := ui.Current()
+	room := ui.NewSignal(style.Inset{})
+	ui.AfterFrame(func() {
+		box := viewport.LayoutBounds()
+		safe := c.SafeArea().Peek()
+		room.Set(style.Inset{
+			Top:    max(0, box.Y-safe.Top),
+			Bottom: max(0, c.Size().Peek().Height-safe.Bottom-box.Y-box.H),
+		})
+	})
+	remaining := ui.NewMemo(func() float32 { return 1 - sheetPhase(ch.immersion.Get(), 0.25, 1) })
+	clip := ui.NewMemo(func() float32 {
+		in := room.Get()
+		return (in.Top + in.Bottom) * 0.5 * remaining.Get()
+	})
+	list.Style(style.Position(style.Absolute), style.Left(0), style.Right(0),
+		style.Top(func() float32 { return -room.Get().Top }),
+		style.Bottom(func() float32 { return -room.Get().Bottom }),
+		ui.LivePose(func() style.Transform {
+			in := room.Get()
+			return style.Transform{Y: (in.Top - in.Bottom) * 0.5 * remaining.Get()}
+		}),
+		style.ClipInset(func() style.Inset { return style.Inset{Top: clip.Get(), Bottom: clip.Get()} }))
+	size := list.Size()
+	return ui.NewMemo(func() float32 { return min(0.5, clip.Get()/max(1, size.Get().Height)) })
+}
+
 func newSheetControls(s *shell, panel ui.Element) *sheetControls {
 	c := ui.Current()
-	ch := &sheetControls{hidden: ui.NewSignal(false), ready: ui.NewSignal(false), reading: ui.NewSignal(false), paging: ui.NewSignal(false)}
+	ch := &sheetControls{
+		hidden: ui.NewSignal(false), synced: ui.NewSignal(false), ready: ui.NewSignal(false),
+		reading: ui.NewSignal(false), paging: ui.NewSignal(false),
+	}
 	ch.immersion = ui.AnimateTo(func() float32 {
 		if ch.hidden.Get() {
 			return 1
@@ -661,19 +699,13 @@ func (s *shell) nowSheetContent(controls *sheetControls) {
 		}
 	}).Style(style.Grow(1), style.MinHeight(0))
 	// Keep the indicator stationary while the two pages slide behind it.
-	indicator := controls.fadingControl(ui.Box().Key("sheet-indicator"), false).Style(style.Height(10), style.NoShrink(true), style.Width(38), style.AlignSelf(style.Center)).PassThrough(true)
-
-	ui.Effect(func() {
-		shown.Get()
-		pg.expand.Get()
-		indicator.Repaint()
-	})
-	indicator.Draw(func(p *ui.Painter, r ui.Rect) {
-		ink := white.Alpha(sheetPhase(pg.expand.Peek(), 0.9, 1))
-		progress := clamp01f(-shown.Peek().X / max(1, pg.width))
-		x, y := r.X+(r.W-30)/2, r.Y+(r.H-5)/2
-		p.Fill(ui.Rect{X: x, Y: y, W: 30, H: 5}, ink.Alpha(0.22), 2.5)
-		p.Fill(ui.Rect{X: x + 15*progress, Y: y, W: 15, H: 5}, ink.Alpha(0.94), 2.5)
+	indicator := controls.fadingControl(ui.Box().Key("sheet-indicator"), false)
+	indicator.Style(style.Height(10), style.NoShrink(true), style.AlignSelf(style.Center), style.Justify(style.Center)).PassThrough(true).Children(func() {
+		ui.Box().Style(pg.reveal(0.9, 1), style.Width(30), style.Height(5), style.Radius(2.5), style.Background(white.Alpha(0.22))).Children(func() {
+			ui.Box().Style(style.Width(15), style.Height(5), style.Radius(2.5), style.Background(white.Alpha(0.94)), ui.LivePose(func() style.Transform {
+				return style.Transform{X: 15 * progress()}
+			}))
+		})
 	})
 	controls.fadingControl(ui.Column().Key("sheet-controls"), false).Style(style.NoShrink(true), style.Gap(min(space, 12)), style.Padding(min(space, 5), inset, min(space, 20))).Children(func() {
 		withLook := func(build func()) { old := s.lk; s.lk = playerLook; defer func() { s.lk = old }(); build() }
@@ -734,6 +766,9 @@ func (s *shell) sheetPager(st *sheetPagerState, count int, controls *sheetContro
 	box.Style(style.Dynamic(func() style.Attr {
 		if !st.covered.Get() {
 			return style.Attr{}
+		}
+		if controls.synced.Get() {
+			return style.Overflow(style.ClipX)
 		}
 		return style.Overflow(style.Clip)
 	}))
