@@ -65,6 +65,7 @@ func TestUSBHardware(t *testing.T) {
 	if len(rates) == 0 {
 		rates = []int{Rate}
 	}
+	var held *cardReservation
 	for _, rate := range rates {
 		t.Run(fmt.Sprint(rate), func(t *testing.T) {
 			opts := Options{Device: id, Rate: rate, Render: func(out []float32, _ int) { clear(out) }}
@@ -73,6 +74,11 @@ func TestUSBHardware(t *testing.T) {
 				t.Fatal(err)
 			}
 			defer s.Stop()
+			dev := s.dev.(*usbDevice)
+			if held != nil && dev.reservation != held {
+				t.Fatal("rate change released the USB card")
+			}
+			held = dev.reservation
 			time.Sleep(100 * time.Millisecond)
 			select {
 			case <-s.done:
@@ -88,21 +94,11 @@ func TestUSBHardware(t *testing.T) {
 			}
 		})
 	}
-}
-
-func TestUSBPipeWireSink(t *testing.T) {
-	d := usbPCM{dir: "/proc/asound/card2/pcm0p", hw: "hw:CARD=Pro,DEV=0"}
-	data := []byte(`[
- {"id":1,"type":"PipeWire:Interface:Node","info":{"props":{"media.class":"Audio/Source","alsa.card":2,"alsa.device":0,"alsa.id":"Pro"}}},
- {"id":2,"type":"PipeWire:Interface:Node","info":{"props":{"media.class":"Audio/Sink","alsa.card":2,"alsa.id":"Pro"}}},
- {"id":3,"type":"PipeWire:Interface:Node","info":{"props":{"media.class":"Audio/Sink","alsa.card":2,"alsa.device":1,"alsa.id":"Pro"}}},
- {"id":4,"type":"PipeWire:Interface:Node","info":{"props":{"media.class":"Audio/Sink","alsa.card":2,"alsa.device":0,"alsa.id":"Pro"}}}
- ]`)
-	if got := d.pipeWireSink(data); got != 4 {
-		t.Errorf("sink %d", got)
-	}
-	d.dir = "/proc/asound/card3/pcm0p"
-	if got := d.pipeWireSink(data); got != 0 {
-		t.Errorf("matched different card %d", got)
+	if held != nil {
+		select {
+		case <-held.conn.Context().Done():
+		case <-time.After(2 * time.Second):
+			t.Fatal("USB reservation held after stop")
+		}
 	}
 }

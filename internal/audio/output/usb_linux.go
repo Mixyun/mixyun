@@ -3,14 +3,13 @@
 package output
 
 import (
-	"context"
 	"encoding/binary"
-	"encoding/json"
+
 	"fmt"
 	"os"
-	"os/exec"
+
 	"path/filepath"
-	"runtime"
+
 	"slices"
 	"strconv"
 	"strings"
@@ -153,88 +152,18 @@ var usbFormats = []pcmFormat{{10, 4, 32}, {32, 3, 24}, {6, 4, 24}, {2, 2, 16}}
 
 type usbDevice struct {
 	alsaDevice
-	format pcmFormat
-	buf    []byte
+	format      pcmFormat
+	buf         []byte
+	reservation *cardReservation
 }
 
-// pipeWireSink matches the playback PCM, never the system default or a
-// second endpoint on the same card. A missing property must not match 0.
-func (d usbPCM) pipeWireSink(data []byte) int {
-	var nodes []pipeObject
-	if json.Unmarshal(data, &nodes) != nil {
-		return 0
+// Close the PCM before releasing the reservation. WirePlumber probes the
+// hardware as soon as the bus name disappears to rebuild its profiles.
+func (d *usbDevice) close() {
+	d.alsaDevice.close()
+	if d.reservation != nil {
+		d.reservation.release()
 	}
-	card := strings.TrimPrefix(filepath.Base(filepath.Dir(d.dir)), "card")
-	for _, node := range nodes {
-		if node.Type != "PipeWire:Interface:Node" || node.Info == nil {
-			continue
-		}
-		props := node.Info.Props
-		if props.Class != "Audio/Sink" || props.Card.String() != card || props.Device == "" || props.CardID == "" {
-			continue
-		}
-		if d.hw == "hw:CARD="+props.CardID+",DEV="+props.Device.String() {
-			return node.ID
-		}
-	}
-	return 0
-}
-
-func (d usbPCM) heldByPipeWire() bool {
-	for line := range strings.SplitSeq(readText(d.dir+"/sub0/status"), "\n") {
-		key, pid, _ := strings.Cut(line, ":")
-		if strings.TrimSpace(key) == "owner_pid" {
-			n, err := strconv.Atoi(strings.TrimSpace(pid))
-			return err == nil && readText(fmt.Sprintf("/proc/%d/comm", n)) == "pipewire"
-		}
-	}
-	return false
-}
-
-// A live PipeWire link can reactivate a suspended node within a millisecond.
-// Start the command asynchronously and claim the hardware as it closes.
-// Leave the node and its links in place so the server can resume on close.
-func (d usbPCM) acquire(pcm *uintptr) int32 {
-	const nonblock = 1
-	name := cstr(d.hw)
-	open := func() int32 { return sndPcmOpen(pcm, name, sndPcmStreamPlayback, nonblock) }
-	const busy = -int32(syscall.EBUSY)
-	result := open()
-	if result != busy || !d.heldByPipeWire() {
-		return result
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), 500*time.Millisecond)
-	defer cancel()
-	data, err := exec.CommandContext(ctx, "pw-dump", "-N").Output()
-	if err != nil {
-		return open()
-	}
-	node := d.pipeWireSink(data)
-	if node == 0 {
-		return open()
-	}
-	for range 2 {
-		if !d.heldByPipeWire() {
-			return open()
-		}
-		cmd := exec.CommandContext(ctx, "pw-cli", "send-command", strconv.Itoa(node), "Suspend", "{}")
-		if cmd.Start() != nil {
-			return open()
-		}
-		deadline := time.Now().Add(20 * time.Millisecond)
-		for time.Now().Before(deadline) {
-			result = open()
-			if result != busy {
-				break
-			}
-			runtime.Gosched()
-		}
-		_ = cmd.Wait()
-		if result != busy {
-			return result
-		}
-	}
-	return result
 }
 
 func openUSB(id string, rate int) (device, error) {
@@ -245,10 +174,28 @@ func openUSB(id string, rate int) (device, error) {
 	if err := loadALSA(); err != nil {
 		return nil, err
 	}
-	// Fail promptly on a busy PCM, then restore paced blocking writes.
+	reservation, err := d.reserve()
+	if err != nil {
+		return nil, err
+	}
+	defer func() {
+		if reservation != nil {
+			reservation.release()
+		}
+	}()
+	// The session manager can acknowledge release just before ALSA closes.
 	var pcm uintptr
-	if e := d.acquire(&pcm); e < 0 {
-		return nil, fmt.Errorf("USB %s: %s", d.Name, sndStrerror(e))
+	const nonblock = 1
+	deadline := time.Now().Add(250 * time.Millisecond)
+	for {
+		e := sndPcmOpen(&pcm, cstr(d.hw), sndPcmStreamPlayback, nonblock)
+		if e >= 0 {
+			break
+		}
+		if reservation == nil || e != -int32(syscall.EBUSY) || time.Now().After(deadline) {
+			return nil, fmt.Errorf("USB %s: %s", d.Name, sndStrerror(e))
+		}
+		time.Sleep(10 * time.Millisecond)
 	}
 	if e := sndPcmNonblock(pcm, 0); e < 0 {
 		sndPcmClose(pcm)
@@ -256,7 +203,9 @@ func openUSB(id string, rate int) (device, error) {
 	}
 	for _, f := range usbFormats {
 		if sndPcmSetParams(pcm, f.code, sndPcmAccessRWInterleaved, 2, uint32(rate), 0, uint32(bufferDuration/time.Microsecond)) == 0 {
-			return &usbDevice{alsaDevice: alsaDevice{pcm}, format: f}, nil
+			dev := &usbDevice{alsaDevice: alsaDevice{pcm}, format: f, reservation: reservation}
+			reservation = nil
+			return dev, nil
 		}
 	}
 	sndPcmClose(pcm)

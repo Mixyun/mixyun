@@ -65,9 +65,6 @@ type pipeObject struct {
 		State string
 		Props struct {
 			Class  string      `json:"media.class"`
-			Card   json.Number `json:"alsa.card"`
-			Device json.Number `json:"alsa.device"`
-			CardID string      `json:"alsa.id"`
 			PID    json.Number `json:"application.process.id"`
 			Client json.Number `json:"client.id"`
 			Name   string      `json:"application.name"`
