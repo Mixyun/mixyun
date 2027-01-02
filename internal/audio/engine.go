@@ -415,7 +415,7 @@ func (e *Engine) Play() error {
 		e.paused = true
 		e.mu.Unlock()
 		e.events.Playing(false)
-		e.events.Error(err.Error())
+		e.reportOutputError(err.Error())
 		return err
 	}
 	if wasPaused {
@@ -856,6 +856,16 @@ func (e *Engine) stopOutput() {
 	}
 }
 
+// Output errors concern the device across the whole queue. Clients that
+// handle them separately can pause without retrying the source.
+func (e *Engine) reportOutputError(message string) {
+	if events, ok := e.events.(interface{ OutputError(string) }); ok {
+		events.OutputError(message)
+		return
+	}
+	e.events.Error(message)
+}
+
 // outputFailed is called by an output that stopped of itself.
 func (e *Engine) outputFailed(err error) {
 	e.mu.Lock()
@@ -1132,7 +1142,7 @@ func (e *Engine) report() {
 		e.stopOutput()
 		e.events.Playing(false)
 		if !errors.Is(outFailure, ErrInterrupted) {
-			e.events.Error(ErrNoOutput.Error())
+			e.reportOutputError(ErrNoOutput.Error())
 		}
 		return
 	}

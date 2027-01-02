@@ -19072,13 +19072,13 @@ func (msgs Messages) OutputExclusive() string {
 	return Catalog.Format(msgs.locale, "outputExclusive", nil)
 }
 
-// OutputExclusiveDescription says "Direct stereo output to the USB DAC. If it is busy or disconnected, playback stops. Pause to release it."
+// OutputExclusiveDescription says "Direct stereo output. Other apps on this DAC may go silent. Pause to release it. If it stays busy, try again after pa…"
 // in the language the app shows.
 func OutputExclusiveDescription() string {
 	return Catalog.Say("outputExclusiveDescription", nil)
 }
 
-// OutputExclusiveDescription says "Direct stereo output to the USB DAC. If it is busy or disconnected, playback stops. Pause to release it."
+// OutputExclusiveDescription says "Direct stereo output. Other apps on this DAC may go silent. Pause to release it. If it stays busy, try again after pa…"
 // in the language of msgs.
 func (msgs Messages) OutputExclusiveDescription() string {
 	return Catalog.Format(msgs.locale, "outputExclusiveDescription", nil)

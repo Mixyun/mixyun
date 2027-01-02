@@ -4435,7 +4435,7 @@
   },
   "outputDevice": "Output device",
   "outputExclusive": "USB exclusive",
-  "outputExclusiveDescription": "Direct stereo output to the USB DAC. If it is busy or disconnected, playback stops. Pause to release it.",
+  "outputExclusiveDescription": "Direct stereo output. Other apps on this DAC may go silent. Pause to release it. If it stays busy, try again after pausing other audio.",
   "outputExclusiveRate": "Use the FLAC sample rate when supported. Rate changes can cause a short gap. Volume and effects still apply.",
   "outputLookAgain": "Look for devices again",
   "outputNativeRateDescription": "Switches the output device to the sample rate of the FLAC file that plays, where the device supports it, and back when MixYun stops. Other apps on the device keep playing, converted by macOS. A change of rate between tracks leaves a short gap. The equalizer and the volume still change the sound: this isn't bit-perfect output.",

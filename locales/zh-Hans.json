@@ -1519,7 +1519,7 @@
   "outputDescriptionGone": "{device} 已断开，正使用系统默认输出",
   "outputDevice": "输出设备",
   "outputExclusive": "USB 独占",
-  "outputExclusiveDescription": "直连 USB 声卡，使用立体声输出。设备忙或断开时停止输出，暂停后释放设备。",
+  "outputExclusiveDescription": "独占期间，其他应用在这只声卡上可能静音。暂停后释放设备。若仍提示占用，请暂停其他音频再试。",
   "outputExclusiveRate": "按设备支持的采样率播放 FLAC，切换时可能短暂停顿。音量和音效仍生效。",
   "outputLookAgain": "重新查找设备",
   "outputNativeRateDescription": "跟随 FLAC 采样率，切歌时可能短暂停顿。停止后恢复。",

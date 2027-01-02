@@ -46,6 +46,12 @@ func (e engineEvents) Error(message string)                  { e.to().Error(mess
 func (e engineEvents) Playing(playing bool)                  { e.to().Playing(playing) }
 func (e engineEvents) Buffering(buffering bool)              { e.to().Buffering(buffering) }
 
+func (e engineEvents) OutputError(message string) {
+	if p := e.a.goPlayer.Load(); p != nil && !e.a.cast.remote.Load() {
+		p.OutputError(message)
+	}
+}
+
 // noEvents are the events of the engine before the player is.
 type noEvents struct{}
 

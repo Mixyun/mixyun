@@ -132,7 +132,10 @@ chosen as it does on the default one.
   devices of your own ALSA configuration.
   **USB exclusive** opens a single-substream USB playback PCM directly
   through ALSA hw, including on systems running PipeWire. The kernel
-  USB audio driver owns the USB interface. MixYun requests stereo integer
+  USB audio driver owns the USB interface. On EBUSY from a PipeWire-owned
+  PCM, MixYun uses pw-dump and pw-cli to suspend only the matching sink
+  and attempts a bounded handoff. A failed handoff leaves the current
+  track paused for retry. MixYun requests stereo integer
   PCM at 32, packed 24, padded 24 or 16 bits, in order. It uses 48 kHz
   by default and can follow supported FLAC rates. If a native rate fails,
   the engine retries 48 kHz on the same endpoint. A busy or disconnected

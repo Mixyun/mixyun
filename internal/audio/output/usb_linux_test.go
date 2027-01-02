@@ -89,3 +89,20 @@ func TestUSBHardware(t *testing.T) {
 		})
 	}
 }
+
+func TestUSBPipeWireSink(t *testing.T) {
+	d := usbPCM{dir: "/proc/asound/card2/pcm0p", hw: "hw:CARD=Pro,DEV=0"}
+	data := []byte(`[
+ {"id":1,"type":"PipeWire:Interface:Node","info":{"props":{"media.class":"Audio/Source","alsa.card":2,"alsa.device":0,"alsa.id":"Pro"}}},
+ {"id":2,"type":"PipeWire:Interface:Node","info":{"props":{"media.class":"Audio/Sink","alsa.card":2,"alsa.id":"Pro"}}},
+ {"id":3,"type":"PipeWire:Interface:Node","info":{"props":{"media.class":"Audio/Sink","alsa.card":2,"alsa.device":1,"alsa.id":"Pro"}}},
+ {"id":4,"type":"PipeWire:Interface:Node","info":{"props":{"media.class":"Audio/Sink","alsa.card":2,"alsa.device":0,"alsa.id":"Pro"}}}
+ ]`)
+	if got := d.pipeWireSink(data); got != 4 {
+		t.Errorf("sink %d", got)
+	}
+	d.dir = "/proc/asound/card3/pcm0p"
+	if got := d.pipeWireSink(data); got != 0 {
+		t.Errorf("matched different card %d", got)
+	}
+}

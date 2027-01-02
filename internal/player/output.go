@@ -68,6 +68,27 @@ func (p *Player) setOutput(o Output) {
 	p.moveStream(o.Paused)
 }
 
+// OutputError holds the current entry for Play after a device change.
+// Retrying the source or skipping a song cannot fix the local output.
+func (p *Player) OutputError(message string) {
+	p.do(func() {
+		if p.out.Stream != nil || !p.loaded || p.connect.active() {
+			return
+		}
+		p.cancelQuality()
+		p.listening.resetInterval()
+		p.paused = true
+		p.unsounded = false
+		p.s.Playing = false
+		p.s.Buffering = false
+		p.s.Loading = false
+		p.s.Error = message
+		p.report()
+		p.emit(StateChange)
+		p.notify(Notice{Message: message, Error: true, Settings: true})
+	})
+}
+
 // OutputVolume takes in the remote output's volume changing by itself, as
 // by its own buttons: the player shows it, and keeps nothing of it. On the
 // computer, it changes nothing.
