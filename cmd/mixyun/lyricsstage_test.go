@@ -824,7 +824,7 @@ func TestStageRender(t *testing.T) {
 	for _, id := range []settings.LyricStyle{settings.LyricStyleSpotlight, settings.LyricStyleGlow, settings.LyricStyleCalm} {
 		s.set.LyricsStyle = id
 		show(s, tt, "/settings/lyrics")
-		reveal(tt, "Preview of the full-screen lyrics")
+		reveal(tt, locales.LyricsPreviewLabel())
 		renderTo(t, s, tt, dir, "preview-"+string(id))
 	}
 	// A white cover is the worst ground for white ink.

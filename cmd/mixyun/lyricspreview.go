@@ -114,6 +114,7 @@ func (s *shell) lyricPreview() {
 						text := lines[line%n]
 						ui.Column().Style(
 							mygostyle.AlignSelf(mygostyle.Start), mygostyle.Opacity(style.opacity(dist)),
+							mygostyle.Scale(lyricFocusScale(dist)),
 						).Blur(func() float64 { return float64(style.blurAt(dist) * previewScale) }).Children(func() {
 							draw := func() ui.Element {
 								e := ui.Text(text).Style(

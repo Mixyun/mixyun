@@ -57,15 +57,16 @@ func (l *stageLineLive) isActive() bool {
 	return l != nil && l.synced && l.active.Get() == l.index
 }
 
+func (l *stageLineLive) distance() int {
+	dist := l.index - l.active.Get()
+	return max(dist, -dist)
+}
+
 func (l *stageLineLive) opacity() float32 {
 	if !l.synced {
 		return 0.92
 	}
-	dist := l.index - l.active.Get()
-	if dist < 0 {
-		dist = -dist
-	}
-	o := l.style.opacity(dist)
+	o := l.style.opacity(l.distance())
 	if l.read.Get() {
 		o = max(o, 0.7)
 	}
@@ -79,11 +80,7 @@ func (l *stageLineLive) blur() float32 {
 	if l.read.Get() {
 		return 0
 	}
-	dist := l.index - l.active.Get()
-	if dist < 0 {
-		dist = -dist
-	}
-	return l.style.blurAt(dist) * l.scale
+	return l.style.blurAt(l.distance()) * l.scale
 }
 
 // ballNext is the line after the one sung, as the ball goes on to it: set
@@ -100,7 +97,7 @@ type ballNext struct {
 // dimmer and blurrier the farther they lie from it. A line the user clicks
 // plays the song from there.
 func (s *shell) stageLine(a stageLine) {
-	opacity, blur := float32(0.92), float32(0)
+	opacity, blur, focus := float32(0.92), float32(0), float32(1)
 	if a.live != nil {
 		// Its fade and blur follow the live line through bindings.
 	} else if a.synced {
@@ -114,12 +111,14 @@ func (s *shell) stageLine(a stageLine) {
 		if a.reading {
 			// The user reads back: nothing blurs, and all can be read.
 			opacity, blur = max(opacity, 0.7), 0
+		} else if a.active >= 0 {
+			focus = lyricFocusScale(dist)
 		}
 	}
 	col := s.stageLineView(stageLineView{
 		style: a.style, scale: s.stage.lineScale(), text: a.text, roman: a.roman, meaning: a.meaning,
 		words: a.words, romanWords: a.romanWords, active: a.live == nil && a.synced && a.index == a.active,
-		opacity: opacity, blur: blur, ball: a.ball,
+		opacity: opacity, blur: blur, focus: focus, ball: a.ball,
 		rig: &s.stage.ball, line: a.index, motion: s.set.LyricsBallMotion, motionFn: a.motionFn, next: a.next, shift: a.shift,
 		live: a.live,
 	})
@@ -150,7 +149,7 @@ type stageLineView struct {
 	active            bool
 	// opacity and blur are where the line's distance from the line sung puts
 	// it, which it moves to, rather than jumps.
-	opacity, blur float32
+	opacity, blur, focus float32
 	// state is the state of a player to follow in place of the real one.
 	state *player.State
 	// stateFn gives the state of a player to follow reactively, as the
@@ -206,10 +205,24 @@ func (s *shell) stageLineView(v stageLineView) ui.Element {
 		}
 		return v.blur * v.scale
 	}
+	focusTarget := func() float32 {
+		// Keep the words aligned with the ball's flight path.
+		if v.ball {
+			return 1
+		}
+		if v.live == nil {
+			return v.focus
+		}
+		if !v.live.synced || v.live.read.Get() || v.live.active.Get() < 0 {
+			return 1
+		}
+		return lyricFocusScale(v.live.distance())
+	}
+	focus := ui.AnimateTo(focusTarget, ui.Animation{Duration: stageFade, Ease: ui.EaseInOut})
 	opacity := ui.AnimateTo(opacityTarget, ui.Animation{Duration: stageFade})
 	blur := ui.AnimateTo(blurTarget, ui.Animation{Duration: stageFade})
 	col.Children(func() {
-		line := ui.Column().Style(mygostyle.AlignSelf(mygostyle.Start), ui.LiveOpacity(opacity))
+		line := ui.Column().Style(mygostyle.AlignSelf(mygostyle.Start), mygostyle.Scale(focus.Get), ui.LiveOpacity(opacity))
 		line.Blur(func() float64 { return float64(blur.Get()) })
 		content := func(active bool) {
 			vv := v

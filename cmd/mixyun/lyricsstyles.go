@@ -194,3 +194,8 @@ func (st lyricStyle) blurAt(dist int) float32 {
 	}
 	return float32(math.Round(float64(min(st.blur*float32(dist), st.maxBlur))))
 }
+
+// lyricFocusScale shrinks surrounding lines without changing layout.
+func lyricFocusScale(dist int) float32 {
+	return max(0.92, 1-0.04*float32(dist))
+}
