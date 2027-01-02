@@ -575,11 +575,19 @@ type Stream struct {
 	// move once the stream should open its device again, as the device it
 	// asks for went away or came back.
 	dev      device
+	pulse    atomic.Bool // read outside the stream goroutine by Backend
 	fallback atomic.Bool
 	move     atomic.Bool
 	stopping atomic.Bool
 	done     chan struct{}
 	delay    atomic.Int64 // frames
+}
+
+func (s *Stream) Backend() string {
+	if s.pulse.Load() {
+		return "PulseAudio"
+	}
+	return "ALSA"
 }
 
 // Open starts a stream as o tells: of o.Channels, 2, or Surround for 5.1,
@@ -608,6 +616,8 @@ func Open(o Options) (*Stream, error) {
 		return nil, err
 	}
 	s.dev = dev
+	_, pulse := dev.(*pulseDevice)
+	s.pulse.Store(pulse)
 	s.fallback.Store(fallback)
 	s.mover.tell(fallback)
 	if s.want != "" && !exclusive {
@@ -711,6 +721,8 @@ func (s *Stream) reopen() error {
 		return err
 	}
 	s.dev = dev
+	_, pulse := dev.(*pulseDevice)
+	s.pulse.Store(pulse)
 	s.fallback.Store(fallback)
 	s.mover.tell(fallback)
 	return nil

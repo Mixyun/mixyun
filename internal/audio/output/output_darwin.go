@@ -493,3 +493,5 @@ func (s *Stream) fill(q *queue, b *audioQueueBuffer) (err error) {
 	}
 	return nil
 }
+
+func (*Stream) Backend() string { return "Core Audio" }

@@ -60,6 +60,8 @@ type TrackInfo struct {
 	Plays TrackPlays
 	// Playing is set for the track that plays.
 	Playing bool
+	// Remote playback leaves processing and output to the receiver.
+	Remote bool
 	// Recording is the track of YouTube Music that plays for a Spotify
 	// track, once MixYun found it, or that its download holds.
 	Recording *media.Track
@@ -180,7 +182,7 @@ var engineLoaded = func(a *App) (audio.Loaded, bool) {
 func (p *Player) TrackInfo(ctx context.Context, t media.Track, now *player.Source) (TrackInfo, error) {
 	a := p.a
 	st := a.settings.Get()
-	info := TrackInfo{Plays: PlaysEngine, Playing: now != nil, EvenLoudness: st.Loudness, Levelling: st.Normalize}
+	info := TrackInfo{Plays: PlaysEngine, Playing: now != nil, Remote: now != nil && a.cast.remote.Load(), EvenLoudness: st.Loudness, Levelling: st.Normalize}
 	if now != nil && now.Mode == player.ModeStream {
 		if token, ok := strings.CutPrefix(now.URL, schemeURL(streamScheme)+"plugin/"); ok {
 			if held, ok := a.PluginSources().Held(token); ok && held.Track.ID == now.Track.ID {
@@ -313,6 +315,14 @@ func recordingOf(a *App, t media.Track, now *player.Source) (media.Track, string
 		return media.Track{}, ""
 	}
 	return rec, video
+}
+
+// SignalPath refreshes playback data without opening the file or querying the provider.
+func (p *Player) SignalPath(base TrackInfo, now *player.Source) TrackInfo {
+	info := TrackInfo{Playing: true, Plays: base.Plays, File: base.File, Stream: base.Stream,
+		Recording: base.Recording, PluginQuality: base.PluginQuality}
+	info.engine(p.a, now)
+	return info
 }
 
 // engine adds what the engine plays of the track playing, as now tells

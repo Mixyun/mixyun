@@ -138,6 +138,9 @@ func TestUSBHardware(t *testing.T) {
 			}
 			stats := binding.Stats()
 			path := stats.Format
+			if s.Backend() != "ALSA" || stats.Name == "" || stats.UACVersion != caps.UACVersion {
+				t.Fatalf("wrong signal path: %s %+v", s.Backend(), stats)
+			}
 			t.Logf("ALSA: %d Hz %d/%d bits, buffer %d in [%d,%d]", rate, path.Hardware.ValidBits, path.Hardware.ContainerBits, stats.BufferFrames, path.MinBufferFrames, path.MaxBufferFrames)
 			if !path.Exclusive || path.BitPerfectVerified || path.Requested.Encoding != "float" || path.Requested.SampleRate != rate || path.Negotiated != path.Hardware || path.Hardware.SampleRate != rate || path.Hardware.Channels != 2 {
 				t.Fatalf("format path: %+v", path)

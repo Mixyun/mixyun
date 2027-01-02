@@ -175,6 +175,11 @@ type Loaded struct {
 	// its headers.
 	Format Format
 	Ready  bool
+	// DecoderChannels and OutputChannels describe the PCM ring and render bus.
+	DecoderChannels, OutputChannels int
+	Volume                          float64
+	HeadphoneEQ, OutputActive       bool
+	Backend                         string
 	// LKFS is the track's loudness, when Measured: its source told it.
 	LKFS     float64
 	Measured bool
@@ -202,10 +207,16 @@ func (e *Engine) Loaded() (Loaded, bool) {
 	e.mu.Lock()
 	d := e.decks[e.active]
 	l := Loaded{EvenLoudness: e.loudness, Levelling: e.normalize}
+	l.Volume, l.HeadphoneEQ = e.vol, e.peq != nil
+	if e.out != nil {
+		l.OutputActive, l.OutputChannels = true, e.bus
+		if stream, ok := e.out.(interface{ Backend() string }); ok {
+			l.Backend = stream.Backend()
+		}
+	}
 	if d != nil {
 		l.Fallback = d.fallback
 		l.Speed = d.rate()
-		l.Rate = int(d.hz.Load())
 	}
 	mode := e.replayGain
 	e.mu.Unlock()
@@ -214,6 +225,8 @@ func (e *Engine) Loaded() (Loaded, bool) {
 	}
 	l.URL = d.url
 	l.Format, l.Ready = d.format()
+	l.Rate = int(d.hz.Load())
+	l.DecoderChannels = d.ring.Load().channels
 	l.CacheKey = d.cacheKey()
 	if lkfs := math.Float64frombits(d.lkfs.Load()); !math.IsNaN(lkfs) {
 		l.LKFS, l.Measured = lkfs, true

@@ -30,6 +30,8 @@ import (
 // trackInfoView is the dialog of Track info: whether it shows, the track
 // it tells of, and when it opened and last asked for what it shows.
 type trackInfoView struct {
+	live          *ui.Signal[app.TrackInfo]
+	follow        bool
 	playback      playbackIdentity
 	open          bool
 	openSig       *ui.Signal[bool]
@@ -113,6 +115,13 @@ func (s *shell) trackInfoDialog() {
 		return
 	}
 	open := v.openSig
+	if v.follow && s.playback != nil {
+		ui.Watch(func() string { return s.playback.Track.Get().Track.ID }, func(id, _ string) {
+			if cur, ok := s.playback.CurrentTrack(); ok && id != v.track.ID && v.open {
+				s.showSignalPath(cur)
+			}
+		})
+	}
 	ui.Watch(open.Get, func(on, _ bool) { v.open = on })
 	s.dialog(open, dialogOptions{key: "track-info", title: locales.TrackInfoTitle(), width: 560}, func() {
 		ui.DynamicOn(func() playbackIdentity {
@@ -120,6 +129,7 @@ func (s *shell) trackInfoDialog() {
 				m.Current.Get()
 				m.Track.Get()
 				m.Source.Get()
+				m.Volume.Get()
 			}
 			return s.playbackOf(v.track)
 		}, func(playback playbackIdentity) {
@@ -127,6 +137,7 @@ func (s *shell) trackInfoDialog() {
 			key := trackInfoKey(t)
 			if v.playback != playback {
 				v.playback = playback
+				v.live = nil
 				v.opened = time.Time{}
 				s.forget(key)
 			}
@@ -138,7 +149,7 @@ func (s *shell) trackInfoDialog() {
 			}
 			// The track started or stopped playing, or the engine opens it a
 			// moment after it's asked to: what the dialog shows is asked again.
-			if l.done && l.err == nil && (l.value.Playing != (now != nil) || waitsForEngine(l.value, now)) &&
+			if !playback.remote && l.done && l.err == nil && (l.value.Playing != (now != nil) || waitsForEngine(l.value, now)) &&
 				at.Sub(v.opened) < trackInfoWait {
 				if at.Sub(v.asked) >= time.Second {
 					v.asked = at
@@ -217,13 +228,17 @@ func (s *shell) trackInfoBody(t media.Track, l *loaded[app.TrackInfo]) {
 		ui.Text(l.err.Error()).Style(style.FontSize(k.smallSize()), style.TextColor(k.danger))
 		return
 	}
-	rows := trackFacts(t, l.value)
-	if st := s.p.State(); st.Mix.At > 0 {
-		if cur, ok := st.Current(); ok && cur.Track.ID == t.ID {
-			rows = append(rows, infoRow{label: locales.AutomixTitle(), value: mixDescription(st.Mix)})
-		}
+	info := l.value
+	now := s.playingSource(t)
+	if info.Playing && (s.st.Remote || info.Remote) && info.Plays == app.PlaysEngine {
+		info.Engine, info.Output = nil, nil
+		info.Remote = true
+		s.infoRows(trackFacts(t, info))
+	} else if info.Output != nil && info.Engine != nil && info.Engine.Ready && info.Plays == app.PlaysEngine && now != nil && now.Mode == player.ModeStream {
+		s.liveFacts(t, info, now)
+	} else {
+		s.showFacts(t, info)
 	}
-	s.infoRows(rows)
 	s.streamCopy(l.value.Stream)
 	if rows := tagRows(l.value); len(rows) > 0 {
 		ui.Text(k.sentence(locales.TrackInfoTags())).Style(style.FontSize(k.smallSize()), style.FontWeight(style.Weight(k.leadWeight())), style.Margin(8, 0, 0))
@@ -358,6 +373,9 @@ func trackFacts(t media.Track, info app.TrackInfo) []infoRow {
 		rows = append(rows, infoRow{locales.CacheSettingsSize(), byteSize(st.Size), false})
 	}
 	rows = append(rows, streamRows(st)...)
+	if info.Remote {
+		return append(rows, infoRow{label: locales.TrackInfoSignalOutput(), value: locales.TrackInfoSignalRemote()})
+	}
 	if info.Playing {
 		rows = append(rows, infoRow{locales.TrackInfoPlaying(), playingLine(info), false})
 		if info.Engine != nil && info.Engine.Ready {
@@ -543,7 +561,7 @@ func playingLine(info app.TrackInfo) string {
 		if device == "" {
 			device = locales.TrackInfoDefaultDevice()
 		}
-		if o.Rate > 0 {
+		if o.Rate > 0 && o.USB.Endpoint == "" {
 			device = locales.TrackInfoDeviceRate(device, kilohertz(int(o.Rate)))
 		}
 		line = locales.TrackInfoEngineDevice(line, device)

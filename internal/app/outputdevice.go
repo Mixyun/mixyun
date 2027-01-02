@@ -169,13 +169,17 @@ func (a *App) playingOutput() *TrackOutput {
 	id := o.route.Device.ID
 	name := o.route.Device.Name
 	stats := o.route.USB.Stats()
-	if stats.Endpoint != "" {
-		id = stats.Endpoint
-	}
+
 	if o.fallback {
 		id, name = "", ""
 	}
 	o.mu.Unlock()
+	if stats.Endpoint != "" {
+		return &TrackOutput{Name: stats.Name, Rate: float64(stats.Format.Hardware.SampleRate), USB: stats}
+	}
+	if output.IsUSBExclusive(id) {
+		return &TrackOutput{Name: name}
+	}
 	list := systemOutputs
 	if a.opts.OutputDevices != nil {
 		list = a.opts.OutputDevices

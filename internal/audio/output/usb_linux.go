@@ -251,7 +251,7 @@ func openUSB(id string, rate, channels int, bound *USBSelection) (device, error)
 					requested.Channels = Surround
 					requested.Layout = "FL FR FC LFE SL SR"
 				}
-				dev.session = &usbSession{endpoint: d.ID, format: OutputFormat{
+				dev.session = &usbSession{endpoint: d.ID, name: d.Name, uacVersion: d.caps.UACVersion, format: OutputFormat{
 					Requested:       requested,
 					MinBufferFrames: low,
 					MaxBufferFrames: high,
