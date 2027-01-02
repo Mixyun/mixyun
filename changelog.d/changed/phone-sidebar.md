@@ -1,1 +1,1 @@
-- Tap the menu button or swipe right on Home to open the phone's Quick access drawer. Swipe left, tap outside or use Back to close it.
+- Open Quick access from the menu button or swipe right on Home. The page slides halfway across beside the menu while the player and tabs stay in place.
