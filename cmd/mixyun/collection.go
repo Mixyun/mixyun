@@ -333,18 +333,19 @@ func (s *shell) playlistStart(id string) *loaded[media.Playlist] {
 	})
 }
 
-// Home playlists follow the same filtered library snapshot as their cards.
-// They have no saved playlist ID or editable membership.
-func (s *shell) homePlaylistPage(key string) {
-	title := localShelfTitle(key, "")
-	var tracks []media.Track
+func (s *shell) localPlaylistTracks(key string) []media.Track {
 	for _, sh := range s.localShelves() {
 		if string(sh.Source)+":"+sh.Key == key {
 			visible, _ := s.shownShelf(sh)
-			tracks = shelfTracks(visible)
-			break
+			return shelfTracks(visible)
 		}
 	}
+	return nil
+}
+
+func (s *shell) homePlaylistPage(key string) {
+	title := localShelfTitle(key, "")
+	tracks := s.localPlaylistTracks(key)
 	s.pageScroll(func() {
 		info := locales.LibraryTrackCount(len(tracks))
 		h := headProps{title: title, source: media.SourceLocal}

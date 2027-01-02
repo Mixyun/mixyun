@@ -149,16 +149,9 @@ func (s *shell) homePage() {
 			// once they came: one that still loads holds back those after it,
 			// which would move once it came (homePlaces).
 			shortcuts := s.phone.on
-			for len(places) > 0 {
-				p := places[0]
-				places = places[1:]
-				if s.phone.on && phoneHomePlaylist(p.shelf) {
-					lists := []*homeShelf{p.shelf}
-					if len(places) > 0 && phoneHomePlaylist(places[0].shelf) {
-						lists = append(lists, places[0].shelf)
-						places = places[1:]
-					}
-					shown += s.phoneHomePlaylists(lists)
+			for _, p := range places {
+				if s.phone.on && p.shelf != nil && p.shelf.key == homeRecommendations {
+					shown += s.phonePlaylistRow(homeRecommendations, "/home/recommendations", 80)
 					continue
 				}
 				if shortcuts && (p.shelf == nil || p.shelf.key != homeFeatured) {

@@ -87,6 +87,9 @@ func (s *shell) homeGroups(layout []settings.HomeShelf, playlistSources []plugin
 	yours := &homeGroup{key: "home-yours", done: true}
 	local := s.localShelves()
 	for i, key := range shelfKeys(local) {
+		if s.phone.on && key == homeRecent {
+			continue
+		}
 		sh := local[i]
 		sh.Title = localShelfTitle(key, sh.Title)
 		yours.shelves = append(yours.shelves, homeShelf{key: key, ui: "home-yours-" + count(i), title: sh.Title, source: sh.Source, shelf: sh})

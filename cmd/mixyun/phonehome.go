@@ -52,54 +52,38 @@ func (s *shell) phoneHomeHeader(pivots []homeFilter, selected int, pick *ui.Sign
 	})
 }
 
-func phoneHomePlaylist(sh *homeShelf) bool {
-	return sh != nil && (sh.key == homeRecommendations || sh.key == homeRecent)
-}
-
-func (s *shell) phoneHomePlaylists(lists []*homeShelf) int {
-	k := &s.lk
-	type playlist struct {
-		shelf  *homeShelf
-		tracks []media.Track
-	}
-	var cards []playlist
-	for _, sh := range lists {
-		visible, _ := s.shownShelf(sh.shelf)
-		if tracks := shelfTracks(visible); len(tracks) > 0 {
-			cards = append(cards, playlist{sh, tracks})
-		}
-	}
-	if len(cards) == 0 {
+func (s *shell) phonePlaylistRow(key, path string, size float32) int {
+	tracks := s.localPlaylistTracks(key)
+	if len(tracks) == 0 {
 		return 0
 	}
-	const size = 48
-	columns := len(cards)
-	if s.catalogWidth() < 2*(size+8+k.size(7))+12 {
-		columns = 1
+	k := &s.lk
+	title := localShelfTitle(key, "")
+	titleSize := k.size(1.0625)
+	if s.catalogWidth() < k.size(21) {
+		size = min(size, 64)
+		titleSize = k.bodySize()
 	}
-	ui.Box().Style(style.Columns(style.Repeat(columns, style.Fr(1))), style.Gap(12), style.MarginBottom(12)).Children(func() {
-		for _, card := range cards {
-			sh, tracks := card.shelf, card.tracks
-			ui.Row().Key(sh.key).Style(style.Gap(8), style.Align(style.Center), style.MinWidth(0)).Children(func() {
-				play := s.buttonBase().Label(locales.TilesPlay(sh.title)).Style(style.Width(size), style.Height(size), style.NoShrink(true))
-				play.OnClick(func() { s.playAll(tracks, false) })
-				play.Children(func() {
-					s.homePlaylistArt(tracks, size)
-					ui.Box().PassThrough(true).Style(style.Position(style.Absolute), style.Width(size), style.Height(size), style.Radius(k.radii.item), style.Background(style.RGBA(0, 0, 0, 0.36)), style.Align(style.Center), style.Justify(style.Center)).Children(func() {
-						ui.Icon(phoneIcons["play"]).Style(style.FontSize(18), style.TextColor(style.RGB(255, 255, 255)))
-					})
-				})
-				open := s.buttonBase().Label(sh.title).Style(style.Direction(style.Vertical), style.Grow(1), style.MinWidth(0), style.AlignSelf(style.Stretch), style.MinHeight(size), style.Align(style.Start), style.Gap(3), style.Radius(k.radiusSm), style.Pressed(style.Background(k.press)))
-				open.OnClick(func() { s.navigate("/home/" + sh.shelf.Key) })
-				open.ContextMenu(s.collectionMenu(sh.title, tracks, "", media.SourceLocal, ""))
-				open.Children(func() {
-					ui.Text(sh.title).Style(style.FontSize(k.smallSize()), style.FontWeight(650), style.MaxLines(2))
-					ui.Text(locales.LibraryTrackCount(len(tracks))).Style(style.FontSize(k.captionSize()), style.TextColor(k.muted), style.SingleLine(true))
-				})
+	info := locales.LibraryTrackCount(len(tracks))
+	if d := total(tracks); d > 0 {
+		info += " · " + longDuration(d)
+	}
+	ui.Row().Key(key).Style(style.Align(style.Center), style.Gap(8), style.MarginBottom(16)).Children(func() {
+		open := s.buttonBase().Label(title).Style(style.Grow(1), style.MinWidth(0), style.Gap(14), style.Align(style.Center), style.Radius(k.radii.item), style.Pressed(style.Background(k.press)))
+		open.OnClick(func() { s.navigate(path) })
+		open.ContextMenu(s.collectionMenu(title, tracks, "", media.SourceLocal, ""))
+		open.Children(func() {
+			s.homePlaylistArt(tracks, size)
+			ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(6)).Children(func() {
+				ui.Text(title).Style(style.FontSize(titleSize), style.FontWeight(700), style.MaxLines(2))
+				ui.Text(info).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted), style.SingleLine(true))
 			})
-		}
+		})
+		s.buttonBase().Label(locales.TilesPlay(title)).Style(style.Width(44), style.Height(44), style.NoShrink(true), style.Radius(22), style.Background(k.surface), style.Pressed(style.Background(k.press))).OnClick(func() { s.playAll(tracks, false) }).Children(func() {
+			ui.Icon(phoneIcons["play"]).Style(style.FontSize(20), style.TextColor(k.accent))
+		})
 	})
-	return len(cards)
+	return len(tracks)
 }
 
 func (s *shell) homePlaylistArt(tracks []media.Track, size float32) {

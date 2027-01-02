@@ -1,1 +1,1 @@
-- Phone Home shows MixYun Recommendations and Recently played as two automatically updated playlists. Tap the name to open a playlist or its small cover to play it.
+- On phones, Home gives MixYun Recommendations a larger cover and a play button. Find Recently played under Library > History.

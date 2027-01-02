@@ -76,15 +76,19 @@ func TestPhoneHomeRecommendations(t *testing.T) {
 	show(s, tt, "/")
 	settle(tt)
 	picks := sheetControl(t, tt, locales.HomeRecommendations())
-	recent := sheetControl(t, tt, locales.HomeEditRecent())
-	if picks.H > 56 || picks.Y != recent.Y || picks.X+picks.W > recent.X || tt.HasText(tracks[0].Title) {
-		t.Fatalf("expected two playlist cards, got %v %v", picks, recent)
+	if picks.H < 80 || tt.HasText(locales.HomeEditRecent()) || tt.HasText(tracks[0].Title) {
+		t.Fatalf("expected only the recommendation playlist on Home, got %v %q", picks, tt.Texts())
 	}
+	s.toTab("/library")
+	settle(tt)
+	tapOn(t, s, tt, s.lk.words(locales.LibraryHistory()))
 	tapOn(t, s, tt, locales.HomeEditRecent())
-	if s.router.Path() != "/home/recent" || !tt.HasText(tracks[3].Title) {
+	if s.router.Path() != "/library/history/recent" || !tt.HasText(tracks[3].Title) {
 		t.Fatalf("recent playlist: %v %q", s.router.Path(), tt.Texts())
 	}
 	tapOn(t, s, tt, locales.TopbarBack())
+	s.toTab("/")
+	settle(tt)
 	tapOn(t, s, tt, locales.TilesPlay(locales.HomeRecommendations()))
 	until(t, s, tt, "recommendation queue", func() bool { return len(s.st.Queue) >= 6 })
 	s.setHomeShelves(layoutOf(homeRecent, "-"+homeRecommendations))

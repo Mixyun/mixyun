@@ -500,6 +500,9 @@ func (s *shell) history() {
 		ui.Text(locales.LibraryHistoryHint()).Style(style.FontSize(k.subtitleSize()), style.FontWeight(style.Weight(k.leadWeight())))
 		return
 	}
+	if s.phone.on {
+		s.phonePlaylistRow(homeRecent, "/library/history/recent", 56)
+	}
 	tracks := make([]media.Track, len(plays))
 	for i, p := range plays {
 		tracks[i] = p.Track

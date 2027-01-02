@@ -272,7 +272,8 @@ bar or side panel:
 
 - The pages take the whole width, with margins of 16 DIPs (`look.phone`
   in `layoutOf`).
-- Home shows recommendations and recent plays as dynamic playlists.
+- Home shows the recommendations playlist. Library > History opens with
+  the Recently played playlist above the full listening history.
   The menu opens the drawer, including Edit home. Saved shelf order and
   visibility take precedence. The source picker filters Home independently
   of Search. Swipe the track grids horizontally to browse more songs.

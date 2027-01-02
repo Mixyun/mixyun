@@ -112,6 +112,8 @@ func (s *shell) homeEditor() {
 	var shown, hidden []settings.HomeShelf
 	for _, e := range full {
 		switch {
+		case s.phone.on && e.Key == homeRecent:
+			continue
 		case e.Hidden:
 			hidden = append(hidden, e)
 		case listed(e.Key):
@@ -351,7 +353,9 @@ func (s *shell) addShelfMenu(m *ui.Menu, full []settings.HomeShelf) {
 		}
 	})
 	m.Separator()
-	item(m, homeRecent, locales.HomeEditRecent())
+	if !s.phone.on {
+		item(m, homeRecent, locales.HomeEditRecent())
+	}
 	item(m, homeTopMonth, locales.HomeEditMostPlayed())
 	item(m, homeDownloads, locales.RailDownloads())
 }
