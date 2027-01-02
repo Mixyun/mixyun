@@ -1,2 +1,2 @@
-- In full-screen lyrics, surrounding lines shrink slightly as the song
-  moves on, making the current line easier to follow.
+- Full-screen lyrics keep the next line clear and gently shrink the
+  surrounding lines. Scrolling speeds up for closely spaced lines.

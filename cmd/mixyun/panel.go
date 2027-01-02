@@ -803,6 +803,12 @@ func (s *shell) lyricsWith(o lyricsOptions) {
 	} else if o.sheet != nil {
 		rankAnim = ui.Animation{Duration: rankMotion}
 	}
+	var glideTime *ui.Memo[time.Duration]
+	if o.stage != nil {
+		glideTime = ui.NewMemo(func() time.Duration {
+			return stageGlide(ly.Lines, active.Get(), s.playbackSpeed())
+		})
+	}
 	buildLine := func(i int, _ ui.ListRow) {
 		if i == len(ly.Lines) {
 			if o.stage != nil {
@@ -840,9 +846,9 @@ func (s *shell) lyricsWith(o lyricsOptions) {
 					next = ballNext{ok: true, text: ntext, word: first}
 				}
 			}
-			live := &stageLineLive{index: i, style: *o.stage, scale: s.stage.lineScale(), synced: synced, active: active, read: reading}
-			s.stageLine(stageLine{style: *o.stage, index: i, active: -1, line: line, text: text, roman: roman, meaning: meaning,
-				words: words, romanWords: romanWords, synced: synced, reading: false, ball: ball, next: next, shift: shift, live: live,
+			live := &stageLineLive{index: i, synced: synced, active: active, read: reading, glide: glideTime}
+			s.stageLine(stageLine{style: *o.stage, index: i, line: line, text: text, roman: roman, meaning: meaning,
+				words: words, romanWords: romanWords, synced: synced, ball: ball, next: next, shift: shift, live: live,
 				motionFn: func() settings.LyricBallMotion { return s.set.LyricsBallMotion }})
 			return
 		}
@@ -1327,7 +1333,7 @@ func (s *shell) lyricsWith(o lyricsOptions) {
 		glide := lyricsGlide
 		near := delta >= -4 && delta <= 4
 		if o.stage != nil {
-			glide = stageGlide
+			glide = ui.Animation{Duration: glideTime.Get(), Ease: ui.EaseInOut}
 		} else if o.sheet != nil {
 			first, last := view.visible()
 			near = kf.active >= first && kf.active < last

@@ -15,19 +15,15 @@ import (
 type stageLine struct {
 	// style is the style the stage is in.
 	style lyricStyle
-	// index is the line's place, and active the place of the line sung now:
-	// -1 before the first is sung.
-	index, active int
-	line          lyrics.Line
+	index int
+	line  lyrics.Line
 	// text, roman and meaning are what the line shows: its words, those in
 	// Latin letters under it, and its translation (lyricsExtra.line).
 	text, roman, meaning string
 	// words are the line's words with their times, while it is the one sung
 	// now.
 	words, romanWords []lyrics.Word
-	// synced tells whether the lyrics follow the song, and reading whether
-	// the user scrolled them lately, to read back.
-	synced, reading bool
+	synced            bool
 	// ball is set when the ball is on and the lyrics have words with times:
 	// every line keeps room for it, and the line sung has it.
 	ball bool
@@ -46,8 +42,7 @@ type stageLine struct {
 // list remaking its row: the line sung now, and whether the user reads back.
 type stageLineLive struct {
 	index  int
-	style  lyricStyle
-	scale  float32
+	glide  *ui.Memo[time.Duration]
 	synced bool
 	active *ui.Memo[int]
 	read   *ui.Signal[bool]
@@ -57,30 +52,23 @@ func (l *stageLineLive) isActive() bool {
 	return l != nil && l.synced && l.active.Get() == l.index
 }
 
-func (l *stageLineLive) distance() int {
-	dist := l.index - l.active.Get()
-	return max(dist, -dist)
-}
-
-func (l *stageLineLive) opacity() float32 {
+func (v stageLineView) depth() lyricDepth {
+	l := v.live
 	if !l.synced {
-		return 0.92
+		return lyricDepth{opacity: 0.92, scale: 1}
 	}
-	o := l.style.opacity(l.distance())
+	active := l.active.Get()
+	offset := l.index - active
+	d := v.style.depth(offset)
+	d.blur *= v.scale
 	if l.read.Get() {
-		o = max(o, 0.7)
+		return lyricDepth{opacity: max(d.opacity, 0.7), scale: 1}
 	}
-	return o
-}
-
-func (l *stageLineLive) blur() float32 {
-	if !l.synced {
-		return 0
+	// The ball uses unscaled word positions for the current and next lines.
+	if active < 0 || v.ball && (offset == 0 || offset == 1) {
+		d.scale = 1
 	}
-	if l.read.Get() {
-		return 0
-	}
-	return l.style.blurAt(l.distance()) * l.scale
+	return d
 }
 
 // ballNext is the line after the one sung, as the ball goes on to it: set
@@ -97,28 +85,9 @@ type ballNext struct {
 // dimmer and blurrier the farther they lie from it. A line the user clicks
 // plays the song from there.
 func (s *shell) stageLine(a stageLine) {
-	opacity, blur, focus := float32(0.92), float32(0), float32(1)
-	if a.live != nil {
-		// Its fade and blur follow the live line through bindings.
-	} else if a.synced {
-		// Before the first line is sung, all lie ahead: the first is the
-		// nearest.
-		dist := a.index - a.active
-		if dist < 0 {
-			dist = -dist
-		}
-		opacity, blur = a.style.opacity(dist), a.style.blurAt(dist)
-		if a.reading {
-			// The user reads back: nothing blurs, and all can be read.
-			opacity, blur = max(opacity, 0.7), 0
-		} else if a.active >= 0 {
-			focus = lyricFocusScale(dist)
-		}
-	}
 	col := s.stageLineView(stageLineView{
 		style: a.style, scale: s.stage.lineScale(), text: a.text, roman: a.roman, meaning: a.meaning,
-		words: a.words, romanWords: a.romanWords, active: a.live == nil && a.synced && a.index == a.active,
-		opacity: opacity, blur: blur, focus: focus, ball: a.ball,
+		words: a.words, romanWords: a.romanWords, ball: a.ball,
 		rig: &s.stage.ball, line: a.index, motion: s.set.LyricsBallMotion, motionFn: a.motionFn, next: a.next, shift: a.shift,
 		live: a.live,
 	})
@@ -147,9 +116,6 @@ type stageLineView struct {
 	// words are the words of the line sung, with their times.
 	words, romanWords []lyrics.Word
 	active            bool
-	// opacity and blur are where the line's distance from the line sung puts
-	// it, which it moves to, rather than jumps.
-	opacity, blur, focus float32
 	// state is the state of a player to follow in place of the real one.
 	state *player.State
 	// stateFn gives the state of a player to follow reactively, as the
@@ -193,36 +159,33 @@ func (s *shell) stageLineView(v stageLineView) ui.Element {
 	if v.key != nil {
 		col = col.Key(v.key)
 	}
-	opacityTarget := func() float32 {
-		if v.live != nil {
-			return v.live.opacity()
+	initial := ui.Untrack(v.depth)
+	focus := ui.NewAnimated(initial.scale, ui.Animation{})
+	opacity := ui.NewAnimated(initial.opacity, ui.Animation{})
+	blur := ui.NewAnimated(initial.blur, ui.Animation{})
+	ui.Watch(v.depth, func(d, prev lyricDepth) {
+		glide := v.live.glide.Get()
+		fade := glide * 9 / 13
+		if d.opacity > prev.opacity {
+			fade = glide * 5 / 13
 		}
-		return v.opacity
+		opacity.Animate(d.opacity, ui.Animation{Duration: fade})
+		blur.Animate(d.blur, ui.Animation{Duration: glide * 10 / 13})
+		if v.ball && d.scale == 1 {
+			focus.Jump(1)
+		} else {
+			focus.Animate(d.scale, ui.Animation{Duration: glide * 8 / 13, Ease: ui.EaseInOut})
+		}
+	})
+	origin := float32(0)
+	if ui.Untrack(ui.Current().Direction) == ui.RightToLeft {
+		origin = 1
 	}
-	blurTarget := func() float32 {
-		if v.live != nil {
-			return v.live.blur()
-		}
-		return v.blur * v.scale
-	}
-	focusTarget := func() float32 {
-		// Keep the words aligned with the ball's flight path.
-		if v.ball {
-			return 1
-		}
-		if v.live == nil {
-			return v.focus
-		}
-		if !v.live.synced || v.live.read.Get() || v.live.active.Get() < 0 {
-			return 1
-		}
-		return lyricFocusScale(v.live.distance())
-	}
-	focus := ui.AnimateTo(focusTarget, ui.Animation{Duration: stageFade, Ease: ui.EaseInOut})
-	opacity := ui.AnimateTo(opacityTarget, ui.Animation{Duration: stageFade})
-	blur := ui.AnimateTo(blurTarget, ui.Animation{Duration: stageFade})
 	col.Children(func() {
-		line := ui.Column().Style(mygostyle.AlignSelf(mygostyle.Start), mygostyle.Scale(focus.Get), ui.LiveOpacity(opacity))
+		line := ui.Column().Style(mygostyle.AlignSelf(mygostyle.Start), ui.LiveOpacity(opacity),
+			ui.LivePose(func() mygostyle.Transform {
+				return mygostyle.Transform{Scale: focus.Get(), OriginX: mygostyle.Frac(origin), OriginY: mygostyle.Frac(0.5)}
+			}))
 		line.Blur(func() float64 { return float64(blur.Get()) })
 		content := func(active bool) {
 			vv := v
@@ -249,13 +212,9 @@ func (s *shell) stageLineView(v stageLineView) ui.Element {
 				}
 			})
 		}
-		if v.live != nil {
-			line.Children(func() {
-				ui.Dynamic(func() { content(v.live.isActive()) })
-			})
-		} else {
-			line.Children(func() { content(v.active) })
-		}
+		line.Children(func() {
+			ui.Dynamic(func() { content(v.live.isActive()) })
+		})
 	})
 	return col
 }

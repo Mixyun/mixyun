@@ -34,16 +34,16 @@ var (
 	stageDim = stageInk.Alpha(0.8)
 )
 
-var (
-	// stageGlide is how the lyrics glide to the line sung, slowly, as the
-	// song goes on to the next, instead of jumping there. While the computer
-	// asks for less motion they do jump.
-	stageGlide = ui.Animation{Duration: 650 * time.Millisecond, Ease: ui.EaseInOut}
-)
-
-// stageFade is how long a line takes to fade and blur to where its distance
-// from the line sung puts it, as the lyrics glide.
-const stageFade = 600 * time.Millisecond
+// Aim to finish scrolling in the first third of a line, even at higher
+// playback speeds. Bound the duration for rapid cues and long pauses.
+func stageGlide(lines []lyrics.Line, active int, speed float64) time.Duration {
+	if active < 0 || active+1 >= len(lines) {
+		return 650 * time.Millisecond
+	}
+	gap := ms(lines[active+1].TimeMs - lines[active].TimeMs)
+	interval := time.Duration(float64(gap) / speed)
+	return min(750*time.Millisecond, max(160*time.Millisecond, interval/3))
+}
 
 // stageState is the stage's own.
 type stageState struct {

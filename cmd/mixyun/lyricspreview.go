@@ -107,15 +107,12 @@ func (s *shell) lyricPreview() {
 							// Before the first, the last: the preview goes round.
 							line += n * (1 + (-line)/n)
 						}
-						dist := d
-						if dist < 0 {
-							dist = -dist
-						}
+						depth := style.depth(d)
 						text := lines[line%n]
 						ui.Column().Style(
-							mygostyle.AlignSelf(mygostyle.Start), mygostyle.Opacity(style.opacity(dist)),
-							mygostyle.Scale(lyricFocusScale(dist)),
-						).Blur(func() float64 { return float64(style.blurAt(dist) * previewScale) }).Children(func() {
+							mygostyle.AlignSelf(mygostyle.Start), mygostyle.Opacity(depth.opacity),
+							mygostyle.Origin(0, 0.5), mygostyle.Scale(depth.scale),
+						).Blur(func() float64 { return float64(depth.blur * previewScale) }).Children(func() {
 							draw := func() ui.Element {
 								e := ui.Text(text).Style(
 									mygostyle.Font(style.family), mygostyle.FontSize(size),

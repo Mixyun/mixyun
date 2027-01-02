@@ -195,7 +195,36 @@ func (st lyricStyle) blurAt(dist int) float32 {
 	return float32(math.Round(float64(min(st.blur*float32(dist), st.maxBlur))))
 }
 
-// lyricFocusScale shrinks surrounding lines without changing layout.
-func lyricFocusScale(dist int) float32 {
-	return max(0.92, 1-0.04*float32(dist))
+type lyricDepth struct {
+	opacity, blur, scale float32
+}
+
+// A positive offset is ahead of the singer. Leave custom fade and blur
+// under the user's control.
+func (st lyricStyle) depth(offset int) lyricDepth {
+	dist := max(offset, -offset)
+	d := lyricDepth{opacity: st.opacity(dist), blur: st.blurAt(dist), scale: max(0.92, 1-0.03*float32(dist))}
+	if dist == 0 || st.id == settings.LyricStyleCustom {
+		return d
+	}
+	if st.id == settings.LyricStyleSpotlight {
+		switch offset {
+		case 1:
+			d.opacity, d.blur = 0.65, 0
+		case -1:
+			d.opacity, d.blur = 0.5, 0.5
+		case -2, 2:
+			d.opacity, d.blur = 0.35, 1.5
+		default:
+			d.opacity, d.blur = 0.2, 3
+		}
+		return d
+	}
+	d.blur = min(3, d.blur/2)
+	if offset == 1 {
+		d.opacity, d.blur = min(0.7, st.dim+0.2), 0
+	} else if offset == -1 {
+		d.blur = min(d.blur, 0.5)
+	}
+	return d
 }
