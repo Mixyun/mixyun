@@ -27,9 +27,9 @@ func (s *shell) phoneTrackKey() phoneTrackKey {
 
 func (s *shell) phoneBottom() float32 {
 	if s.playback.Current.Get().Present || len(s.playback.Queue.Get().Items) > 0 {
-		return phoneFoot
+		return phoneBar + phoneGap + phoneTabHeight() + phoneFloat
 	}
-	return phoneTabH + phoneFloat
+	return phoneTabHeight() + phoneFloat
 }
 
 type phoneToggleKey struct{ playing, loading, waiting, buffering, willPlay bool }

@@ -19,6 +19,7 @@ import (
 // for the last row even on short screens.
 func TestPhoneDockScrollRoom(t *testing.T) {
 	const w, h = 360, 360
+	const dockHeight = phoneBar + phoneGap + phoneShortTabH + phoneFloat
 	asDevice(t, "android", w, h)
 	for _, glass := range []bool{false, true} {
 		s := newTestShellWith(t, nil, func(a *app.App) player.Services { return testPlayer{a: a} }, player.Saved{Tracks: testTracks[:2]})
@@ -33,13 +34,13 @@ func TestPhoneDockScrollRoom(t *testing.T) {
 		tapTab(s, tt, w, h, 0, 2)
 		tt.Scroll(ui.Point{X: w / 2, Y: 160}, 0, 10000)
 		settle(tt)
-		if s.pageY() <= 0 || s.phone.foot != phoneFoot {
+		if s.pageY() <= 0 || s.phone.foot != dockHeight {
 			t.Fatalf("scroll %v, dock %v", s.pageY(), s.phone.foot)
 		}
-		if r, ok := tt.Find(s.svc.Collection.Liked()[len(tracks)-1].Title); !ok || r.Y+r.H > h-phoneFoot || r.Y < 0 {
+		if r, ok := tt.Find(s.svc.Collection.Liked()[len(tracks)-1].Title); !ok || r.Y+r.H > h-dockHeight || r.Y < 0 {
 			t.Fatalf("last song covered: %v", r)
 		}
-		if r, ok := tt.Find(locales.PlayerOpenNowPlaying()); !ok || r.Y < h-phoneFoot || r.Y+r.H > h-phoneTabH-phoneFloat {
+		if r, ok := tt.Find(locales.PlayerOpenNowPlaying()); !ok || r.Y < h-dockHeight || r.Y+r.H > h-phoneShortTabH-phoneFloat-phoneGap {
 			t.Fatalf("player outside dock: %v", r)
 		}
 	}
@@ -171,9 +172,13 @@ func TestPhoneLayoutFollowsWidth(t *testing.T) {
 		case s.router.Path() != "/library":
 			t.Errorf("%dx%d: the window went to %q", c.w, c.h, s.router.Path())
 		}
-		// A tab, an icon alone, is labeled.
+		// Each visible tab has a matching accessible name.
 		for _, tab := range phoneTabs {
-			_, has := tt.AccessByRole(ui.RoleTab, s.lk.words(tab.label()))
+			label := s.lk.words(tab.label())
+			if c.phone && !tt.HasText(label) {
+				t.Errorf("missing tab label %q", label)
+			}
+			_, has := tt.AccessByRole(ui.RoleTab, label)
 			if has != c.phone {
 				t.Errorf("%dx%d: tab %q present %v", c.w, c.h, tab.path, has)
 			}

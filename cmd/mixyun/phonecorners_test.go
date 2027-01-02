@@ -18,7 +18,7 @@ func TestPhoneCorners(t *testing.T) {
 	if got := r.dockCorner(c.BottomRight, 0, 24, phoneBar+phoneTabH); got != 24 {
 		t.Fatalf("bottom corner with system inset: %v", got)
 	}
-	if got := r.dockCorner(c.BottomLeft, 0, 0, phoneTabH); got != float32(phoneTabH)/2 {
+	if got := r.dockCorner(c.BottomLeft, 0, 0, phoneShortTabH); got != float32(phoneShortTabH)/2 {
 		t.Fatalf("tab-only dock corner: %v", got)
 	}
 	fallback := phoneRadiiFor(screen.Corners{})

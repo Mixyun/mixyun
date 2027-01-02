@@ -865,20 +865,24 @@ func (s *shell) sheetTransportButton(key, name, label string, main, disabled boo
 	if main {
 		size, glyph = 68, 36
 	}
+	if name == "pause" {
+		name = "sheetPause"
+	}
+	return s.transportButton(key, solidIcons[name], label, size, glyph, main, disabled)
+}
+
+func (s *shell) transportButton(key string, icon *ui.SVG, label string, size, glyph float32, main, disabled bool) ui.Element {
 	b := s.buttonBase().Key(key).Label(label).Style(style.Width(size), style.Height(size), style.Radius(size/2), style.NoShrink(true), style.Pressed(style.Background(s.lk.press))).Disabled(disabled)
 	if disabled {
 		b.Style(style.Opacity(0.45))
 	}
 	s.pressMotion(b, 0.88)
-	if name == "pause" {
-		name = "sheetPause"
-	}
 	ink := s.lk.text
 	if main {
 		b.Style(style.Background(ink), style.Pressed(style.Background(ink.Alpha(0.8))))
 		ink = s.lk.bg
 	}
-	b.Children(func() { ui.Icon(solidIcons[name]).Style(style.FontSize(glyph), style.TextColor(ink)) })
+	b.Children(func() { ui.Icon(icon).Style(style.FontSize(glyph), style.TextColor(ink)) })
 	return b
 }
 
