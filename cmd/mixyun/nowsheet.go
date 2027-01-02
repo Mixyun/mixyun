@@ -414,25 +414,55 @@ func (s *shell) sheetBackground(full style.Attr) ui.Element {
 	return ground
 }
 
-const sheetLyricsIdle = 5 * time.Second
+const (
+	sheetLyricsIdle    = 5 * time.Second
+	sheetImmersionTime = 400 * time.Millisecond
+	sheetFadeEnd       = 0.45
+)
 
 type sheetControls struct {
 	expand      *ui.Animated
 	lyricsStill *ui.Memo[bool]
 	hidden      *ui.Signal[bool]
+	immersion   *ui.Animated
 	ready       *ui.Signal[bool]
 	reading     *ui.Signal[bool]
 	paging      *ui.Signal[bool]
 	activity    func()
 }
 
-func (ch *sheetControls) hiddenOnSheet() bool {
-	return ch != nil && ch.hidden.Get()
+// Fade before the controls move past the screen edge. The lyrics take
+// over their space continuously, including when a tap reverses the fade.
+func (ch *sheetControls) fadingControl(el ui.Element, top bool) ui.Element {
+	if ch == nil {
+		return el
+	}
+	size := el.Size()
+	margin := func() float32 {
+		return -size.Get().Height * sheetPhase(ch.immersion.Get(), 0.25, 1)
+	}
+	if top {
+		el.Style(style.MarginTop(margin))
+	} else {
+		el.Style(style.MarginBottom(margin))
+	}
+	inactive := func() bool { return ch.hidden.Get() || ch.immersion.Get() >= sheetFadeEnd }
+	return el.IgnoreInput(inactive).AccessHidden(inactive).Hidden(func() bool {
+		return ch.hidden.Get() && ch.immersion.Get() == 1
+	}).Style(ui.LiveOpacity(func() float32 {
+		return 1 - sheetPhase(ch.immersion.Get(), 0, sheetFadeEnd)
+	}))
 }
 
 func newSheetControls(s *shell, panel ui.Element) *sheetControls {
 	c := ui.Current()
 	ch := &sheetControls{hidden: ui.NewSignal(false), ready: ui.NewSignal(false), reading: ui.NewSignal(false), paging: ui.NewSignal(false)}
+	ch.immersion = ui.AnimateTo(func() float32 {
+		if ch.hidden.Get() {
+			return 1
+		}
+		return 0
+	}, ui.Animation{Duration: sheetImmersionTime, Ease: ui.Linear})
 	idle := ui.NewMemo(func() bool {
 		return ch.ready.Get() && s.sheetOpenSignal().Get() && s.phone.pages.pageSignal().Get() == sheetLyrics &&
 			!ch.reading.Get() && !s.lyricPick.on() && !c.PopoverMenuOpen() && !s.queueOpenSignal().Get() && s.actionSheetSignal().Get() == nil
@@ -511,7 +541,7 @@ func (s *shell) nowSheetContent(controls *sheetControls) {
 		s.lk = playerLook
 		defer func() { s.lk = prev }()
 		if i == sheetLyrics {
-			ui.Row().Key("lyrics-header").Hidden(controls.hidden).Style(style.Height(60), style.NoShrink(true), style.Align(style.Center), style.Padding(0, 8)).Children(func() {
+			controls.fadingControl(ui.Row().Key("lyrics-header"), true).Style(style.Height(60), style.NoShrink(true), style.Align(style.Center), style.Padding(0, 8)).Children(func() {
 				s.iconButton("lyrics-back", "back", locales.TopbarBack(), false, 22).Style(details, style.Width(44), style.Height(44), style.NoShrink(true)).OnClick(func() { pg.pageSignal().Set(sheetPlaying) })
 				thumb = s.cover("lyrics-thumb", t.Artwork, phoneArt, false)
 				thumb.Style(ui.LivePose(func() style.Transform {
@@ -631,16 +661,21 @@ func (s *shell) nowSheetContent(controls *sheetControls) {
 		}
 	}).Style(style.Grow(1), style.MinHeight(0))
 	// Keep the indicator stationary while the two pages slide behind it.
-	indicator := ui.Box().Key("sheet-indicator").Hidden(controls.hidden).Style(pg.reveal(0.9, 1), style.Height(10), style.NoShrink(true), style.Width(38), style.AlignSelf(style.Center)).PassThrough(true)
+	indicator := controls.fadingControl(ui.Box().Key("sheet-indicator"), false).Style(style.Height(10), style.NoShrink(true), style.Width(38), style.AlignSelf(style.Center)).PassThrough(true)
 
-	ui.Effect(func() { shown.Get(); indicator.Repaint() })
+	ui.Effect(func() {
+		shown.Get()
+		pg.expand.Get()
+		indicator.Repaint()
+	})
 	indicator.Draw(func(p *ui.Painter, r ui.Rect) {
+		ink := white.Alpha(sheetPhase(pg.expand.Peek(), 0.9, 1))
 		progress := clamp01f(-shown.Peek().X / max(1, pg.width))
 		x, y := r.X+(r.W-30)/2, r.Y+(r.H-5)/2
-		p.Fill(ui.Rect{X: x, Y: y, W: 30, H: 5}, white.Alpha(0.22), 2.5)
-		p.Fill(ui.Rect{X: x + 15*progress, Y: y, W: 15, H: 5}, white.Alpha(0.94), 2.5)
+		p.Fill(ui.Rect{X: x, Y: y, W: 30, H: 5}, ink.Alpha(0.22), 2.5)
+		p.Fill(ui.Rect{X: x + 15*progress, Y: y, W: 15, H: 5}, ink.Alpha(0.94), 2.5)
 	})
-	ui.Column().Key("sheet-controls").Hidden(controls.hidden).Style(style.NoShrink(true), style.Gap(min(space, 12)), style.Padding(min(space, 5), inset, min(space, 20))).Children(func() {
+	controls.fadingControl(ui.Column().Key("sheet-controls"), false).Style(style.NoShrink(true), style.Gap(min(space, 12)), style.Padding(min(space, 5), inset, min(space, 20))).Children(func() {
 		withLook := func(build func()) { old := s.lk; s.lk = playerLook; defer func() { s.lk = old }(); build() }
 		ui.DynamicOn(s.playback.Loading.Get, func(bool) {
 			withLook(func() {

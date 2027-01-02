@@ -214,7 +214,7 @@ func (s *shell) lyricsChoicesWith(t media.Track, ly lyrics.Lyrics, where string,
 	case tr.err != nil && (x.translate || x.local == ""):
 		// One quiet line; the lyrics show all the same.
 		k := &s.lk
-		ui.Row().Hidden(o.controls.hiddenOnSheet).Style(style.Gap(12), style.Align(style.Center), style.NoShrink(true), o.notePadding()).Children(func() {
+		o.controls.fadingControl(ui.Row(), true).Style(style.Gap(12), style.Align(style.Center), style.NoShrink(true), o.notePadding()).Children(func() {
 			ui.Text(failed).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted))
 			s.linkButton("lyrics-translate-again-"+where, locales.WidgetsTryAgain(), func() {
 				s.svc.Catalog.TranslateAgain()
@@ -233,7 +233,7 @@ func (s *shell) sheetLyricsTools(track media.Track, lines lyrics.Lyrics, transla
 		s.phone.timingTrack = ""
 	}
 	timing := ui.NewSignal(s.phone.timingTrack != "")
-	ui.Row().Hidden(controls.hidden).Style(style.NoShrink(true), style.Order(1), style.AlignSelf(style.End), style.Margin(0, 18, 0, 0), style.Radius(22), style.Background(style.RGBA(255, 255, 255, 0.12))).Children(func() {
+	controls.fadingControl(ui.Row(), false).Style(style.NoShrink(true), style.Order(1), style.AlignSelf(style.End), style.MarginRight(18), style.Radius(22), style.Background(style.RGBA(255, 255, 255, 0.12))).Children(func() {
 		if translate {
 			btn := s.iconButton("lyrics-translate-sheet", "translate", locales.LyricsTranslateLyrics(), extra.translate, 18).Style(style.Width(44), style.Height(44))
 			btn.OnClick(func() {
@@ -456,7 +456,7 @@ func (s *shell) setRomanize(lang, how string) {
 }
 
 func (s *shell) lyricsNote(text string, o *lyricsChoiceOptions) {
-	ui.Text(text).Hidden(o.controls.hiddenOnSheet).Style(style.FontSize(s.lk.smallSize()), style.TextColor(s.lk.muted), style.NoShrink(true), o.notePadding())
+	o.controls.fadingControl(ui.Text(text), true).Style(style.FontSize(s.lk.smallSize()), style.TextColor(s.lk.muted), style.NoShrink(true), o.notePadding())
 }
 
 // translateOptions are the choices of "Translate lyrics to", the system's

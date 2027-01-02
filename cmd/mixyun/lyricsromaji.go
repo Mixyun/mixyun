@@ -85,7 +85,7 @@ func (s *shell) lyricsRomaji(t media.Track, ly lyrics.Lyrics, where string, o *l
 			break
 		}
 		k := &s.lk
-		ui.Row().Hidden(o.controls.hiddenOnSheet).Style(style.Gap(12), style.Align(style.Center), style.NoShrink(true), o.notePadding()).Children(func() {
+		o.controls.fadingControl(ui.Row(), true).Style(style.Gap(12), style.Align(style.Center), style.NoShrink(true), o.notePadding()).Children(func() {
 			ui.Text(locales.LyricsKanjiUnavailable()).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted))
 			s.linkButton("lyrics-romaji-again-"+where, locales.WidgetsTryAgain(), func() {
 				s.svc.Catalog.RomajiAgain()
