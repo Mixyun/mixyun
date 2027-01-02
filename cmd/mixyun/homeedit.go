@@ -120,17 +120,21 @@ func (s *shell) homeEditor() {
 			shown = append(shown, e)
 		}
 	}
-	ui.Row().Style(style.Gap(8), style.Wrap(true), style.Margin(0, 0, 16)).Children(func() {
-		s.button("home-done", locales.HomeEditDone(), true).OnClick(func() {
-			s.home.editing.Set(false)
+	if s.phone.on {
+		s.phoneHomeEditHeader(full, len(shown))
+	} else {
+		ui.Row().Style(style.Gap(8), style.Wrap(true), style.Margin(0, 0, 16)).Children(func() {
+			s.button("home-done", locales.HomeEditDone(), true).OnClick(func() {
+				s.home.editing.Set(false)
+			})
+			s.button("home-add", locales.HomeEditAddShelf(), false).Menu(func(m *ui.Menu) { s.addShelfMenu(m, full) })
+			s.button("home-reset", locales.HomeEditReset(), false).Disabled(len(layout) == 0).OnClick(func() {
+				s.home.resetting.Set(true)
+			})
 		})
-		s.button("home-add", locales.HomeEditAddShelf(), false).Menu(func(m *ui.Menu) { s.addShelfMenu(m, full) })
-		s.button("home-reset", locales.HomeEditReset(), false).Disabled(len(layout) == 0).OnClick(func() {
-			s.home.resetting.Set(true)
-		})
-	})
-	ui.Text(locales.HomeEditHint()).
-		Style(style.FontSize(k.bodySize()), style.TextColor(k.muted), style.MaxWidth(640), style.Margin(0, 0, 24))
+		ui.Text(locales.HomeEditHint()).
+			Style(style.FontSize(k.bodySize()), style.TextColor(k.muted), style.MaxWidth(640), style.Margin(0, 0, 24))
+	}
 	ui.Column().Key("home-shelves").Style(style.Gap(4), style.Margin(0, 0, k.sections())).Children(func() {
 		for i, e := range shown {
 			s.homeEditRow(i, e, shown, full)
@@ -143,12 +147,19 @@ func (s *shell) homeEditor() {
 		}
 	}
 	if len(hidden) > 0 {
-		s.sectionTitle(locales.HomeEditHidden())
+		if s.phone.on {
+			ui.Text(locales.HomeEditHidden()).Style(style.FontSize(k.size(1.15)), style.FontWeight(700))
+		} else {
+			s.sectionTitle(locales.HomeEditHidden())
+		}
 		ui.Column().Key("home-hidden").Style(style.Gap(4)).Children(func() {
 			for _, e := range hidden {
 				s.homeHiddenRow(e, full)
 			}
 		})
+	}
+	if s.phone.on && len(layout) > 0 {
+		s.button("home-reset", locales.HomeEditReset(), false).Style(style.AlignSelf(style.Stretch), style.Height(46), style.Radius(23), style.MarginTop(12)).OnClick(func() { s.home.resetting.Set(true) })
 	}
 	s.confirm("home-reset", &s.home.resetting, locales.HomeEditReset(),
 		locales.HomeEditResetBody(), locales.HomeEditResetButton(), func() {
@@ -182,6 +193,9 @@ func (s *shell) homeEditRow(i int, e settings.HomeShelf, shown, full []settings.
 			return style.Attr{}
 		}),
 	).Label(locales.HomeEditRowLabel(e.Title, from)).Focusable()
+	if s.phone.on {
+		row.Style(style.Height(max(60, k.size(4))), style.Padding(0), style.Radius(0), style.Background(style.Transparent))
+	}
 	row.OnDragOver(func(d homeShelfDrag, in bool) {
 		if in && d.key != e.Key {
 			over.Set(d)
@@ -210,9 +224,15 @@ func (s *shell) homeEditRow(i int, e settings.HomeShelf, shown, full []settings.
 		row.Focus()
 		row.ScrollIntoView(ui.ScrollIntoViewOptions{})
 	}
-	var grip ui.Element
 	row.Children(func() {
-		grip = s.gripDrag("home-grip-"+e.Key, homeShelfDrag{e.Key})
+		if s.phone.on {
+			s.phoneHomeShelf(e, full)
+			ui.Box().Key("home-grip-"+e.Key).Style(style.Width(44), style.AlignSelf(style.Stretch), style.NoShrink(true), style.Align(style.Center), style.Justify(style.Center)).Drag(homeShelfDrag{e.Key}).OnDragging(dragging.Set).Children(func() {
+				ui.Icon(phoneIcons["drag"]).PassThrough(true).Style(style.FontSize(22), style.TextColor(k.muted))
+			})
+			return
+		}
+		grip := s.gripDrag("home-grip-"+e.Key, homeShelfDrag{e.Key})
 		grip.OnDragging(dragging.Set)
 		ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Padding(0, 12, 0, 2), style.Gap(2)).IgnoreInput(true).Children(func() {
 			ui.Text(e.Title).Style(style.FontSize(k.bodySize()), style.SingleLine(true), style.MinWidth(0))
@@ -228,13 +248,16 @@ func (s *shell) homeEditRow(i int, e settings.HomeShelf, shown, full []settings.
 			})
 		}
 	})
-	_ = grip
 }
 
 // homeHiddenRow is the row of the shelf e the user hid, which Show brings
 // back where it was.
 func (s *shell) homeHiddenRow(e settings.HomeShelf, full []settings.HomeShelf) {
 	k := &s.lk
+	if s.phone.on {
+		ui.Row().Key("home-hidden-"+e.Key).Style(style.Height(max(60, k.size(4))), style.Align(style.Center)).Children(func() { s.phoneHomeShelf(e, full) })
+		return
+	}
 	ui.Row().Key("home-hidden-"+e.Key).Style(style.Height(56), style.Padding(0, 8, 0, 16), style.Gap(12)).Children(func() {
 		ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(2)).Children(func() {
 			ui.Text(e.Title).Style(style.FontSize(k.bodySize()), style.TextColor(k.muted), style.SingleLine(true), style.MinWidth(0))

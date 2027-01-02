@@ -96,7 +96,9 @@ func (s *shell) homePage() {
 	s.pageScroll(func() {
 		ui.Dynamic(func() {
 			if s.home.editing.Get() {
-				s.pageHeader(locales.HomeTitle(), nil, nil)
+				if !s.phone.on {
+					s.pageHeader(locales.HomeTitle(), nil, nil)
+				}
 				s.homeEditor()
 				return
 			}

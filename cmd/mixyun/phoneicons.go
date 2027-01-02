@@ -54,6 +54,14 @@ var phoneIcons = map[string]*ui.SVG{
         <path d="M5.5 5.5 18.5 18.5M5.5 18.5 18.5 5.5" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"/>`),
 	"right": phoneIcon(`
         <path d="M9 5L15 11Q16 12 15 13L9 19" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"/>`),
+	"back": phoneIcon(`
+        <path d="M11 4 4 11Q3 12 4 13L11 20M4 12H21" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"/>`),
+	"drag": phoneIcon(`
+        <circle cx="8" cy="5" r="1.5" fill="currentColor" opacity="1"/><circle cx="8" cy="12" r="1.5" fill="currentColor" opacity="1"/><circle cx="8" cy="19" r="1.5" fill="currentColor" opacity="1"/><circle cx="16" cy="5" r="1.5" fill="currentColor" opacity="1"/><circle cx="16" cy="12" r="1.5" fill="currentColor" opacity="1"/><circle cx="16" cy="19" r="1.5" fill="currentColor" opacity="1"/>`),
+	"plus": phoneIcon(`
+        <path d="M4 12H20M12 4V20" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"/>`),
+	"disc": phoneIcon(`
+        <path d="M21.5 12A9.5 9.5 0 1 1 2.5 12 9.5 9.5 0 0 1 21.5 12M6.4 12A5.6 5.6 0 0 1 12 6.4M17.6 12A5.6 5.6 0 0 1 12 17.6" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"/><circle cx="12" cy="12" r="2" fill="currentColor" opacity="1"/>`),
 	"menu": phoneIcon(`
         <path d="M3 6H21M3 12H16M3 18H21" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"/>`),
 	"liked": phoneIcon(`

@@ -2914,6 +2914,8 @@
   "homeNothingYet": "Nothing here yet.",
   "homeOpenDownloads": "open downloads",
   "homePhoneAllSources": "All sources",
+  "homePhoneContent": "Home content",
+  "homePhoneDrag": "Hold the dots and drag to reorder.",
   "homePhoneForYou": "For you",
   "homePlayAgain": "Play {title} again",
   "@homePlayAgain": {
