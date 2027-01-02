@@ -528,12 +528,10 @@ func readingLyrics(view *lyricsScroll) bool {
 }
 
 // The lines of synced lyrics other than the line sung are drawn at
-// restScale of their size, and those still to come at restOpacity too,
-// each moving there over rankMotion as the song goes from line to line.
+// restScale of their size, and those still to come at restOpacity too.
 const (
 	restScale   = 0.9
 	restOpacity = 0.75
-	rankMotion  = 300 * time.Millisecond
 )
 
 // lineRank sets line i of synced lyrics apart from the line sung, active,
@@ -797,12 +795,9 @@ func (s *shell) lyricsWith(o lyricsOptions) {
 	for i := range items {
 		items[i] = i
 	}
-	var glideTime *ui.Memo[time.Duration]
-	if o.sheet == nil {
-		glideTime = ui.NewMemo(func() time.Duration {
-			return lyricGlideDuration(ly.Lines, active.Get(), s.playbackSpeed())
-		})
-	}
+	glideTime := ui.NewMemo(func() time.Duration {
+		return lyricGlideDuration(ly.Lines, active.Get(), s.playbackSpeed())
+	})
 	buildLine := func(i int, _ ui.ListRow) {
 		if i == len(ly.Lines) {
 			if o.stage != nil {
@@ -852,44 +847,18 @@ func (s *shell) lyricsWith(o lyricsOptions) {
 		p := ui.Column()
 		// The visual focus can preview the opening line, or reveal the row
 		// being read. Keep the actual cue for word timing and seeking.
-		var scaleAnim, opacityAnim, blurAnim *ui.Animated
-		if largePage {
-			hover := ui.NewSignal(false)
-			if synced {
-				p.OnHover(hover.Set)
-			}
-			depth := func() lyricDepth {
-				if !synced || reading.Get() || s.lyricPick.picking(t.ID) || (hover.Get() && s.nowControls.vis.Get()) {
-					return pageStyle.depth(0)
-				}
-				return pageStyle.depth(i - max(active.Get(), 0))
-			}
-			scaleAnim, opacityAnim, blurAnim = animateLyricDepth(depth, glideTime, false)
-		} else {
-			scaleAnim = ui.AnimateTo(func() float32 {
-				if !synced || active.Get() < 0 || s.lyricPick.picking(t.ID) || i == active.Get() {
-					return 1
-				}
-				return restScale
-			}, ui.Animation{Duration: rankMotion})
-			opacityAnim = ui.AnimateTo(func() float32 {
-				if !synced || active.Get() < 0 || s.lyricPick.picking(t.ID) || reading.Get() {
-					return 1
-				}
-				distance := min(max(i-active.Get(), active.Get()-i), 5)
-				return pageStyle.opacity(distance)
-			}, lyricsFade)
-			blurAnim = ui.AnimateTo(func() float32 {
-				if !synced || reading.Get() || s.lyricPick.picking(t.ID) {
-					return 0
-				}
-				dist := i + 1
-				if a := active.Get(); a >= 0 {
-					dist = max(i-a, a-i)
-				}
-				return pageStyle.blurAt(dist)
-			}, lyricsFade)
+		var hover *ui.Signal[bool]
+		if largePage && synced {
+			hover = ui.NewSignal(false)
+			p.OnHover(hover.Set)
 		}
+		depth := func() lyricDepth {
+			if !synced || reading.Get() || s.lyricPick.picking(t.ID) || (hover != nil && hover.Get() && s.nowControls.vis.Get()) {
+				return pageStyle.depth(0)
+			}
+			return pageStyle.depth(i - max(active.Get(), 0))
+		}
+		scaleAnim, opacityAnim, blurAnim := animateLyricDepth(depth, glideTime, false)
 		pAttrs := []mygostyle.Attr{}
 		if largePage {
 			vertical := size * 0.34 * spacing
@@ -1096,7 +1065,7 @@ func (s *shell) lyricsWith(o lyricsOptions) {
 		})
 	}
 	// The sheet receives every finger and fling delta in OnScroll. Its own
-	// centering spring can still move by a fraction of a DIP after autoFrames.
+	// centering animation can still move by a fraction of a DIP after autoFrames.
 	if o.sheet == nil {
 		seenScroll := false
 		ui.Watch(func() float32 { return view.scroll.Y() }, func(y, prev float32) {
@@ -1232,7 +1201,7 @@ func (s *shell) lyricsWith(o lyricsOptions) {
 	}, func(kf, prev lyricFollow) {
 		// Keep the selected lines in place even if playback seeks. Handle
 		// the new seek revision when the selection ends.
-		if largePage && kf.picking {
+		if kf.picking {
 			return
 		}
 		if firstFollow {
@@ -1271,18 +1240,16 @@ func (s *shell) lyricsWith(o lyricsOptions) {
 		}
 		// A long line can outlast the reading timeout. Return to it even
 		// when its index has not changed since the user scrolled away.
-		resume := largePage && (prev.reading || prev.picking)
+		resume := prev.reading || prev.picking
 		if kf.active == view.scrolled && !resume {
 			return
 		}
 		// On the page and stage, Visible excludes the padding where the
 		// neighbouring lines are drawn. Follow nearby lines by index instead.
 		delta := kf.active - view.scrolled
-		glide := lyricsSpring
+		glide := ui.Animation{Duration: glideTime.Get(), Ease: ui.EaseInOut}
 		near := delta >= -4 && delta <= 4
-		if o.sheet == nil {
-			glide = ui.Animation{Duration: glideTime.Get(), Ease: ui.EaseInOut}
-		} else {
+		if o.sheet != nil {
 			first, last := view.visible()
 			near = kf.active >= first && kf.active < last
 		}
@@ -1338,8 +1305,7 @@ func animateLyricDepth(depth func() lyricDepth, glideTime *ui.Memo[time.Duration
 	return focus, opacity, blur
 }
 
-// The page glides and scales its lines together. The sheet scrolls on a
-// spring. Colours and blur fade.
+// The floating lyrics and notch keep their spring as the song advances.
 var (
 	lyricEdges   = []ui.GradientStop{{Color: mygostyle.Transparent, At: 0}, {Color: mygostyle.RGB(0, 0, 0), At: 0.15}, {Color: mygostyle.RGB(0, 0, 0), At: 0.85}, {Color: mygostyle.Transparent, At: 1}}
 	lyricsSpring = ui.Animation{Spring: ui.SpringOptions{Duration: 700 * time.Millisecond}}

@@ -505,10 +505,11 @@ func TestPhoneLyricsSeekKeepsSheetOpen(t *testing.T) {
 }
 
 // TestPhoneLyricsRank sets the line sung apart in the sheet's synced
-// lyrics by its size too (#1057): the others are drawn at restScale, their
+// lyrics by its size too (#1057): the adjacent lines are slightly smaller, their
 // words starting where the line sung's do, and the next line sung grows
 // to its size as the song reaches it, rather than jumps.
 func TestPhoneLyricsRank(t *testing.T) {
+	const adjacentScale = 0.97
 	_, tt, at := sheetLyricsAt(t, 20)
 	box := func(n int) ui.Rect {
 		t.Helper()
@@ -524,21 +525,41 @@ func TestPhoneLyricsRank(t *testing.T) {
 	start := func(r ui.Rect) float32 { return r.X + 24*r.W/393 }
 	near := func(a, b float32) bool { return a-b < 0.01 && b-a < 0.01 }
 	sung, before, after := box(10), box(9), box(11)
-	if !near(width(sung), 1) || !near(width(before), restScale) || !near(width(after), restScale) {
+	if !near(width(sung), 1) || !near(width(before), adjacentScale) || !near(width(after), adjacentScale) {
 		t.Errorf("at line 10, lines 9, 10 and 11 are drawn at %v, %v and %v of their size, want %v, 1 and %v",
-			width(before), width(sung), width(after), restScale, restScale)
+			width(before), width(sung), width(after), adjacentScale, adjacentScale)
+	}
+	if !near(width(box(12)), 0.94) || !near(width(box(13)), 0.92) {
+		t.Error("distant lines should shrink progressively")
 	}
 	if !near(start(before), start(sung)) || !near(start(after), start(sung)) {
 		t.Errorf("the words of lines 9, 10 and 11 start at %v, %v and %v", start(before), start(sung), start(after))
 	}
 	at(22)
-	tt.Advance(rankMotion / 3)
-	if w := width(box(11)); w <= restScale+0.01 || w >= 0.99 {
-		t.Errorf("a third of the way, line 11 is drawn at %v of its size, want between %v and 1", w, restScale)
+	tt.Advance(200 * time.Millisecond)
+	if w := width(box(11)); w <= adjacentScale || w >= 1 {
+		t.Errorf("mid-transition, line 11 is drawn at %v of its size, want between %v and 1", w, adjacentScale)
 	}
 	tt.Advance(time.Second)
-	if w, was := width(box(11)), width(box(10)); !near(w, 1) || !near(was, restScale) {
-		t.Errorf("at line 11, lines 10 and 11 are drawn at %v and %v of their size, want %v and 1", was, w, restScale)
+	if w, was := width(box(11)), width(box(10)); !near(w, 1) || !near(was, adjacentScale) {
+		t.Errorf("at line 11, lines 10 and 11 are drawn at %v and %v of their size, want %v and 1", was, w, adjacentScale)
+	}
+}
+
+// Reading can time out before the next cue, especially in an instrumental break.
+func TestPhoneLyricsResumeSameLine(t *testing.T) {
+	_, tt, _ := sheetLyricsAt(t, 20)
+	center := stageMid(t, tt, "Line number 10")
+	tt.Scroll(ui.Point{X: 196, Y: 440}, 0, 100)
+	tt.Advance(time.Second)
+	row, ok := tt.Find("Line number 11")
+	if !ok || stageAbs(row.W-393) > 1 || stageAbs(stageMid(t, tt, "Line number 10")-center) < 30 {
+		t.Fatalf("scroll should reveal full-size lyrics, got %v", row)
+	}
+	tt.Advance(10 * time.Second)
+	tt.Advance(time.Second)
+	if delta := stageMid(t, tt, "Line number 10") - center; stageAbs(delta) > 3 {
+		t.Fatalf("current line still displaced by %v after reading", delta)
 	}
 }
 
