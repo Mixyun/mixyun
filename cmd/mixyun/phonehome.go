@@ -7,68 +7,164 @@ import (
 	"github.com/mixyun/mixyun/locales"
 )
 
-// Keep the two personal shortcuts together even on a narrow display.
-func (s *shell) phoneHomeMusic(last *media.Track, liked, mixes string) {
-	tok := s.lk.tokens()
-	ui.DynamicOn(s.phoneTrackKey, func(phoneTrackKey) {
-		t := last
-		if cur, ok := s.st.Current(); ok && !s.hides(cur.Track) {
-			t = &cur.Track
+// Only merge the leading recommendation shelf into the heading. An
+// explicit arrangement may put another shelf first or hide it entirely.
+func (s *shell) phoneHomeLead(places []homePlace) []media.Track {
+	if len(places) == 0 {
+		return nil
+	}
+	sh := places[0].shelf
+	if sh == nil || sh.pending || sh.key != homeFeatured {
+		return nil
+	}
+	visible, _ := s.shownShelf(sh.shelf)
+	return shelfTracks(visible)
+}
+
+func (s *shell) phoneHomeHeader(pivots []homeFilter, selected int, pick *ui.Signal[int], tracks []media.Track) {
+	k := &s.lk
+	ui.Row().Key("home-toolbar").Style(style.Gap(4), style.Align(style.Center), style.Padding(8, 0, 12)).Children(func() {
+		s.phoneMenuTrigger()
+		ui.Text(locales.HomePhoneForYou()).Style(style.FontSize(k.size(1.25)), style.FontWeight(700), style.Grow(1), style.MinWidth(0), style.MaxLines(2))
+		if len(tracks) > 0 {
+			b := s.buttonBase().Key("home-play-options").Label(locales.TracksMoreFor(locales.HomePhoneForYou())).Style(style.Width(44), style.Height(44), style.NoShrink(true), style.Radius(22), style.Pressed(style.Background(k.press)))
+			b.Children(func() { ui.Icon(phoneIcons["more"]).Style(style.FontSize(20), style.TextColor(k.muted)) })
+			b.PopoverMenuButton(func(m *ui.Menu) {
+				m.Item(locales.TilesPlay(locales.HomePhoneForYou())).OnClick(func() { s.playAll(tracks, false) })
+				m.Item(locales.TilesShuffle(locales.HomePhoneForYou())).OnClick(func() { s.shuffled(tracks) })
+			}, s.phoneMenuOptions(b))
 		}
-		if t != nil {
-			s.phoneResumeCard(*t)
+		if len(pivots) < 2 {
+			return
 		}
-	})
-	ui.Box().Style(style.Columns(style.Repeat(2, style.Fr(1))), style.Gap(tok.Space2), style.Margin(0, 0, tok.Space4)).Children(func() {
-		s.phoneMusicLink("tile-liked", locales.RailLikedSongs(), liked, solidIcons["heart"], "/library/liked")
-		s.phoneMusicLink("tile-mixes", locales.RailYourMixes(), mixes, icon("queue"), "/library/mixes")
+		label := func(f homeFilter) string {
+			if f.source == "" {
+				return locales.HomePhoneAllSources()
+			}
+			return f.label()
+		}
+		current := label(pivots[selected])
+		s.phoneMenuButton("home-source", current, current, func(m *ui.Menu) {
+			for i, f := range pivots {
+				m.Item(label(f)).Checked(i == pick.Peek()).OnClick(func() { pick.Set(i) })
+			}
+		}).Style(style.MaxWidth(s.catalogWidth() * 0.42))
 	})
 }
 
-func (s *shell) phoneResumeCard(t media.Track) {
+func (s *shell) phonePlaylistRow(key, path string, size float32) int {
+	tracks := s.localPlaylistTracks(key)
+	if len(tracks) == 0 {
+		return 0
+	}
 	k := &s.lk
-	tok := k.tokens()
-	card := s.buttonBase().Key("tile-last").Label(locales.HomePlayAgain(t.Title)).Style(style.Radius(k.radius), style.Padding(tok.Space2), style.Gap(tok.Space3), style.Align(style.Center), style.Justify(style.Start), style.Margin(0, 0, tok.Space2), ui.GradientFill(ui.LinearGradient{From: k.surface.Mix(k.text, 0.045), To: k.surface, Angle: 112}))
-	s.phone.pages.home = card
-	s.pressMotion(card, 0.98)
-	card.OnClick(func() {
+	title := localShelfTitle(key, "")
+	titleSize := k.size(1.0625)
+	if s.catalogWidth() < k.size(21) {
+		size = min(size, 64)
+		titleSize = k.bodySize()
+	}
+	info := locales.LibraryTrackCount(len(tracks))
+	if d := total(tracks); d > 0 {
+		info += " · " + longDuration(d)
+	}
+	ui.Row().Key(key).Style(style.Align(style.Center), style.Gap(8), style.MarginBottom(16)).Children(func() {
+		open := s.buttonBase().Label(title).Style(style.Grow(1), style.MinWidth(0), style.Gap(14), style.Align(style.Center), style.Radius(k.radii.item), style.Pressed(style.Background(k.press)))
+		open.OnClick(func() { s.navigate(path) })
+		open.ContextMenu(s.collectionMenu(title, tracks, "", media.SourceLocal, ""))
+		open.Children(func() {
+			s.homePlaylistArt(tracks, size)
+			ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(6)).Children(func() {
+				ui.Text(title).Style(style.FontSize(titleSize), style.FontWeight(700), style.MaxLines(2))
+				ui.Text(info).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted), style.SingleLine(true))
+			})
+		})
+		s.buttonBase().Label(locales.TilesPlay(title)).Style(style.Width(44), style.Height(44), style.NoShrink(true), style.Radius(22), style.Background(k.surface), style.Pressed(style.Background(k.press))).OnClick(func() { s.playAll(tracks, false) }).Children(func() {
+			ui.Icon(phoneIcons["play"]).Style(style.FontSize(20), style.TextColor(k.accent))
+		})
+	})
+	return len(tracks)
+}
+
+func (s *shell) homePlaylistArt(tracks []media.Track, size float32) {
+	covers := songCovers(tracks)
+	switch {
+	case len(covers) == 0:
+		s.phonePlaylistPlaceholder(size)
+	case len(covers) < 4:
+		s.cover("home-cover", covers[0].Artwork, size, false)
+	default:
+		ui.Box().Style(style.Width(size), style.Height(size), style.NoShrink(true), style.Radius(s.lk.radii.item), style.Overflow(style.Clip), style.Columns(style.Repeat(2, style.Fr(1)))).Children(func() {
+			for i, t := range covers[:4] {
+				s.coverWithRadius("home-cover-"+count(i), t.Artwork, size/2, style.Radius(0))
+			}
+		})
+	}
+}
+
+// Each horizontal page keeps the queue's reading order across rows.
+func (s *shell) phoneHomeTracks(key, title string, tracks []media.Track, links func()) {
+	k := &s.lk
+	width := s.catalogWidth()
+	columns := 2
+	if width < k.size(17) || len(tracks) == 1 {
+		columns = 1
+	}
+	rows := min(3, (len(tracks)+columns-1)/columns)
+	perPage := columns * rows
+	s.shelfWith(key, title, links, func() {
+		for start := 0; start < len(tracks); start += perPage {
+			ui.Box().Key(key+"-page-"+count(start)).Style(style.Width(width), style.NoShrink(true), style.Columns(style.Repeat(columns, style.Fr(1))), style.Gap(10)).Children(func() {
+				for i := start; i < min(start+perPage, len(tracks)); i++ {
+					s.phoneHomeTrack(key+"-"+count(i), tracks[i], tracks)
+				}
+			})
+		}
+	})
+}
+
+func (s *shell) phoneHomeTrack(key string, t media.Track, queue []media.Track) {
+	k := &s.lk
+	row := s.buttonBase().Key(key).Label(t.Title).Style(style.MinWidth(0), style.MinHeight(46), style.Gap(8), style.Radius(k.radiusSm), style.Pressed(style.Background(k.press)))
+	row.ContextMenu(func(m *ui.Menu) { s.trackMenu(m, t) })
+	var cover ui.Element
+	row.OnClick(func() {
 		if cur, ok := s.st.Current(); ok && cur.Track.ID == t.ID {
 			if !s.st.Playing && !s.st.Loading {
 				s.p.Toggle()
 			}
-			s.phone.pages.fromHome = true
+			pg := &s.phone.pages
+			pg.home = row
+			pg.homeCover = cover
+			pg.homeToggle = cover
+			pg.fromHome = true
 			s.openNowSheet()
 			return
 		}
-		s.playTracks([]media.Track{t}, 0)
+		s.playFrom(queue, t)
 	})
-	card.Children(func() {
-		if len(t.Artwork) > 0 {
-			s.phone.pages.homeCover = s.cover("last-art", t.Artwork, 56, false)
-		} else {
-			s.phone.pages.homeCover = ui.Icon(icon("disc")).Style(style.FontSize(44), style.TextColor(k.accent))
-		}
-		ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(3)).Children(func() {
-			ui.Text(k.words(locales.HomeJumpBack())).Style(style.FontSize(k.smallSize()), style.TextColor(k.accent), style.SingleLine(true))
-			k.labelWeight(ui.Text(t.Title).Style(style.FontSize(k.size(1.12)), style.SingleLine(true)))
-			ui.Text(names(t.Artists)).Style(style.TextColor(k.muted), style.FontSize(k.smallSize()), style.SingleLine(true))
+	row.Children(func() {
+		ui.Box().Style(style.Width(46), style.Height(46), style.NoShrink(true)).Children(func() {
+			cover = s.cover(key+"-cover", t.Artwork, 46, false)
+			ui.Show(func() bool {
+				cur, ok := s.currentTrack()
+				return ok && cur.ID == t.ID
+			}, func() {
+				ui.Box().Style(
+					style.Position(style.Absolute), style.Width(46), style.Height(46), style.Radius(k.radiusSm),
+					style.Background(style.RGBA(0, 0, 0, 0.42)), style.Align(style.Center), style.Justify(style.Center),
+				).PassThrough(true).Children(func() {
+					ui.Icon(phoneIcons["playing"]).Style(style.FontSize(20), style.TextColor(style.RGB(255, 255, 255)))
+				})
+			})
 		})
-		s.phone.pages.homeToggle = ui.Box().Style(style.Width(38), style.Height(38), style.Radius(19), style.Background(k.accent), style.NoShrink(true), style.Align(style.Center), style.Justify(style.Center)).Children(func() { ui.Icon(solidIcons["play"]).Style(style.TextColor(k.accentText), style.FontSize(22)) })
-	})
-}
-
-func (s *shell) phoneMusicLink(key, title, caption string, glyph *ui.SVG, path string) {
-	k := &s.lk
-	b := s.buttonBase().Key(key).Label(title).Style(style.MinWidth(0), style.MinHeight(52), style.Padding(k.tokens().Space2), style.Radius(k.radii.item), style.Gap(8), style.Background(k.surface), style.Pressed(style.Background(k.press)), style.Align(style.Center), style.Justify(style.Start))
-	s.pressMotion(b, 0.96)
-	b.OnClick(func() { s.tick(feelSelection); s.navigate(path) })
-	b.Children(func() {
-		ui.Icon(glyph).Style(style.TextColor(k.text), style.FontSize(21), style.NoShrink(true))
-		ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(3)).Children(func() {
-			k.labelWeight(ui.Text(k.words(title)).Style(style.FontSize(k.bodySize()), style.MaxLines(2)))
-			if caption != "" {
-				ui.Text(caption).Style(style.FontSize(k.smallSize()), style.TextColor(k.muted), style.SingleLine(true))
+		ui.Column().Style(style.Grow(1), style.Basis(0), style.MinWidth(0), style.Gap(3)).Children(func() {
+			ui.Text(t.Title).Style(style.FontSize(k.bodySize()), style.FontWeight(600), style.SingleLine(true))
+			line := sourceName(t.Source)
+			if artists := names(t.Artists); artists != "" {
+				line = artists + " · " + line
 			}
+			ui.Text(line).Style(style.FontSize(k.captionSize()), style.TextColor(k.muted), style.SingleLine(true))
 		})
 	})
 }
@@ -79,9 +175,6 @@ func (s *shell) phoneStartMusic(showPlugins bool) {
 		s.listRow("home-accounts", locales.SettingsTabAccounts(), icon("user"), "/settings/accounts")
 		if showPlugins {
 			s.listRow("home-plugins", locales.PluginSettingsGetPlugins(), icon("disc"), "/marketplace/plugins")
-		}
-		if s.sourceOn(media.SourceFile) {
-			s.listRow("home-local", locales.SourcesFiles(), icon("folder"), "/library/computer")
 		}
 	})
 }

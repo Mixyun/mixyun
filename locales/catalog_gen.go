@@ -11866,6 +11866,54 @@ func (msgs Messages) HomeOpenDownloads() string {
 	return Catalog.Format(msgs.locale, "homeOpenDownloads", nil)
 }
 
+// HomePhoneAllSources says "All sources"
+// in the language the app shows.
+func HomePhoneAllSources() string {
+	return Catalog.Say("homePhoneAllSources", nil)
+}
+
+// HomePhoneAllSources says "All sources"
+// in the language of msgs.
+func (msgs Messages) HomePhoneAllSources() string {
+	return Catalog.Format(msgs.locale, "homePhoneAllSources", nil)
+}
+
+// HomePhoneContent says "Home content"
+// in the language the app shows.
+func HomePhoneContent() string {
+	return Catalog.Say("homePhoneContent", nil)
+}
+
+// HomePhoneContent says "Home content"
+// in the language of msgs.
+func (msgs Messages) HomePhoneContent() string {
+	return Catalog.Format(msgs.locale, "homePhoneContent", nil)
+}
+
+// HomePhoneDrag says "Hold the dots and drag to reorder."
+// in the language the app shows.
+func HomePhoneDrag() string {
+	return Catalog.Say("homePhoneDrag", nil)
+}
+
+// HomePhoneDrag says "Hold the dots and drag to reorder."
+// in the language of msgs.
+func (msgs Messages) HomePhoneDrag() string {
+	return Catalog.Format(msgs.locale, "homePhoneDrag", nil)
+}
+
+// HomePhoneForYou says "For you"
+// in the language the app shows.
+func HomePhoneForYou() string {
+	return Catalog.Say("homePhoneForYou", nil)
+}
+
+// HomePhoneForYou says "For you"
+// in the language of msgs.
+func (msgs Messages) HomePhoneForYou() string {
+	return Catalog.Format(msgs.locale, "homePhoneForYou", nil)
+}
+
 // HomePlayAgain says "Play {title} again"
 // in the language the app shows.
 func HomePlayAgain(title string) string {
@@ -19778,6 +19826,18 @@ func PhoneDrawerPlugins() string {
 // in the language of msgs.
 func (msgs Messages) PhoneDrawerPlugins() string {
 	return Catalog.Format(msgs.locale, "phoneDrawerPlugins", nil)
+}
+
+// PhoneDrawerTitle says "Quick access"
+// in the language the app shows.
+func PhoneDrawerTitle() string {
+	return Catalog.Say("phoneDrawerTitle", nil)
+}
+
+// PhoneDrawerTitle says "Quick access"
+// in the language of msgs.
+func (msgs Messages) PhoneDrawerTitle() string {
+	return Catalog.Format(msgs.locale, "phoneDrawerTitle", nil)
 }
 
 // PhoneMusicAddSongs says "add songs"

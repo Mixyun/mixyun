@@ -434,6 +434,12 @@ func (s *shell) page(r *ui.Route) {
 	case r.Match("/"):
 		r.Title(locales.ShellTitleHome())
 		s.homePage()
+	case r.Match("/home/recommendations"):
+		s.homePlaylistPage(homeRecommendations)
+		s.titleByHead(r)
+	case r.Match("/library/history/recent"):
+		s.homePlaylistPage(homeRecent)
+		s.titleByHead(r)
 	case r.Match("/search"):
 		r.Title(locales.ShellTitleSearch())
 		if s.collecting && s.phone.searchSubmitted {

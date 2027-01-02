@@ -52,7 +52,7 @@ func (s *phoneSearchScroll) follow(y float32, focused bool, height float32) {
 // scrolls through results, and comes back as it scrolls up, unless the
 // user edits the query.
 func (s *shell) phoneSearchBar(newSearch bool) {
-	height := s.phoneSearchBarHeight()
+	height := float32(phoneSearchHeight + phoneSearchHeading)
 	state := &s.phone.search
 	focus := s.searchFocused
 	if focus == nil {
@@ -94,71 +94,47 @@ func (s *shell) phoneSearchBar(newSearch bool) {
 	}).Children(s.phoneSearchContent)
 }
 
-// On the search tab the title and service selector travel with the field.
-// Home keeps its single row. Returning to a query restores the same scroll.
-func (s *shell) phoneSearchBarHeight() float32 {
-	if ui.Untrack(s.router.Path) == "/search" {
-		return phoneSearchHeight + phoneSearchHeading
-	}
-	return phoneSearchHeight
-}
-
 func (s *shell) phoneSearchContent() {
-	if ui.Untrack(s.router.Path) == "/search" {
-		ui.Box().Style(style.Position(style.Absolute), style.Top(0), style.Left(0), style.Right(0), style.Height(phoneSearchHeading+phoneSearchPadding), style.Background(s.lk.bg)).PassThrough(true)
-		ui.Row().Style(style.Align(style.Center), style.Height(phoneSearchHeading), style.Padding(0, 0, 8), style.Gap(10)).Children(func() {
-			if ui.Untrack(s.router.CanGoBack) && phoneTabs[s.phone.tab].path != "/search" {
-				s.phoneHeaderButton("search-back", "back", locales.TopbarBack()).OnClick(s.router.Back)
-			} else {
-				s.phoneMenuTrigger()
+	ui.Box().Style(style.Position(style.Absolute), style.Top(0), style.Left(0), style.Right(0), style.Height(phoneSearchHeading+phoneSearchPadding), style.Background(s.lk.bg)).PassThrough(true)
+	ui.Row().Style(style.Align(style.Center), style.Height(phoneSearchHeading), style.Padding(0, 0, 8), style.Gap(10)).Children(func() {
+		if ui.Untrack(s.router.CanGoBack) && phoneTabs[s.phone.tab].path != "/search" {
+			s.phoneHeaderButton("search-back", "back", locales.TopbarBack()).OnClick(s.router.Back)
+		} else {
+			s.phoneMenuTrigger()
+		}
+		ui.Text(locales.SearchTitle()).Style(style.FontSize(s.lk.size(1.5)), style.FontWeight(650), style.Grow(1), style.MinWidth(0), style.SingleLine(true))
+		rev := ui.NewSignal(0)
+		ui.DynamicOn(func() uint64 {
+			n := uint64(rev.Get())
+			if s.pluginsRev != nil {
+				n += s.pluginsRev.Get()
 			}
-			ui.Text(locales.SearchTitle()).Style(style.FontSize(s.lk.size(1.5)), style.FontWeight(650), style.Grow(1), style.MinWidth(0), style.SingleLine(true))
-			rev := ui.NewSignal(0)
-			ui.DynamicOn(func() uint64 {
-				n := uint64(rev.Get())
-				if s.pluginsRev != nil {
-					n += s.pluginsRev.Get()
+			return n
+		}, func(uint64) {
+			s.captureSearchSources()
+			scopes := s.searchScopes()
+			if len(scopes) < 2 {
+				return
+			}
+			all := s.searchScopeLabels()
+			all[allScope] = locales.SearchAllServices()
+			selected := s.searchScope
+			if !slices.Contains(scopes, selected) {
+				selected = scopes[0]
+			}
+			label := all[selected]
+			s.phoneMenuButton("search-source", label, locales.SearchServices()+" · "+label, func(m *ui.Menu) {
+				for _, scope := range scopes {
+					m.Item(all[scope]).Checked(scope == selected).OnClick(func() {
+						if s.searchScope != scope {
+							s.searchScope = scope
+							rev.Set(rev.Peek() + 1)
+							s.refreshPageView()
+						}
+					})
 				}
-				return n
-			}, func(uint64) {
-				s.captureSearchSources()
-				scopes := s.searchScopes()
-				if len(scopes) < 2 {
-					return
-				}
-				all := s.searchScopeLabels()
-				all[allScope] = locales.SearchAllServices()
-				selected := s.searchScope
-				if !slices.Contains(scopes, selected) {
-					selected = scopes[0]
-				}
-				label := all[selected]
-				s.phoneMenuButton("search-source", label, locales.SearchServices()+" · "+label, func(m *ui.Menu) {
-					for _, scope := range scopes {
-						m.Item(all[scope]).Checked(scope == selected).OnClick(func() {
-							if s.searchScope != scope {
-								s.searchScope = scope
-								rev.Set(rev.Peek() + 1)
-								s.refreshPageView()
-							}
-						})
-					}
-				}).Style(style.MaxWidth(148))
-			})
+			}).Style(style.MaxWidth(148))
 		})
-	}
-	ui.Row().Style(style.Height(phoneSearchFieldHeight), style.Gap(10)).Children(s.phoneSearchField)
-}
-
-func (s *shell) phoneSearchField() {
-	if ui.Untrack(s.router.Path) == "/" {
-		s.phoneMenuTrigger()
-		b := s.buttonBase().Key("home-search").Style(style.Grow(1), style.Justify(style.Start), style.Padding(0, 16)).Label(locales.TopbarSearch()).OnClick(s.focusSearch)
-		s.floatingPill(b, phoneSearchFieldHeight).Children(func() {
-			ui.Icon(icon("search")).Style(style.FontSize(18), style.TextColor(s.lk.muted))
-			ui.Text(s.lk.words(locales.TopbarSearch())).Style(style.TextColor(s.lk.muted), style.FontSize(s.lk.smallSize()), style.PaddingLeft(8), style.SingleLine(true))
-		})
-		return
-	}
-	s.searchField()
+	})
+	ui.Row().Style(style.Height(phoneSearchFieldHeight), style.Gap(10)).Children(s.searchField)
 }

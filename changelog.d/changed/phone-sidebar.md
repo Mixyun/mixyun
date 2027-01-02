@@ -1,2 +1,1 @@
-- Swipe right on Home to reveal a half-width menu beside the page. Swipe
-  left or tap the page to return. The player and tabs stay in place.
+- Open Quick access from the menu button or swipe right on Home. The page slides halfway across beside the menu while the player and tabs stay in place.

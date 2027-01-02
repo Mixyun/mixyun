@@ -272,9 +272,15 @@ bar or side panel:
 
 - The pages take the whole width, with margins of 16 DIPs (`look.phone`
   in `layoutOf`).
-- Under them, a player bar of one row: the artwork, the title and the
-  artists, which open the now playing sheet, then like, play or pause and
-  next, over a line that fills as the track plays.
+- Home shows the recommendations playlist. Library > History opens with
+  the Recently played playlist above the full listening history.
+  The menu button and a right swipe on Home slide the page and menu
+  together by half the window width. The dock stays fixed. Saved shelf order and
+  visibility take precedence. The source picker filters Home independently
+  of Search. Swipe the track grids horizontally to browse more songs.
+- A floating mini player shows progress around the artwork. Tap the
+  artwork or title to open the player, or use play/pause, next and queue.
+  An empty queue with no current track leaves only the tabs.
 - The now playing sheet (#890, `nowsheet.go`) fills the screen. The
   cover colours extend under both system bars. A horizontal pager switches
   between the cover and lyrics while the controls stay above the navigation
@@ -289,11 +295,10 @@ bar or side panel:
   page starts by itself otherwise. Android's WebView serves the app's
   schemes at `https://<scheme>.localhost`, where the streams' addresses go
   there (`schemeURLOn`): the engine reads an address by its path alone.
-- Along the foot, MyGo's `mobile.BottomBar` with Home, Search, Library and
-  More. More lists the rail's other pages, with Podcasts. A tab starts the
-  history afresh at its page, as phones' tabs do. A page any tab reaches,
-  as an album's, keeps lit the tab it was reached from.
-- Search shows the search box over its page.
+- MyGo's `ui.TabsBase` holds Home, Roam, Library and Search. Each tab
+  keeps its own history. Tapping the active tab again returns to its root.
+  The tabs and mini player use separate `glass.Glass` surfaces when
+  frosted glass is enabled. Search floats the search field over results.
 - A finger swipes a track's row aside (#912, `trackSwipes`, MyGo's
   `mobile.SwipeRow`): to the right, Like, or Unlike for a song liked; to
   the left, Play next and Add to queue. The row closes after its action.

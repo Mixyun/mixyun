@@ -96,54 +96,65 @@ func (s *shell) homePage() {
 	s.pageScroll(func() {
 		ui.Dynamic(func() {
 			if s.home.editing.Get() {
-				s.pageHeader(locales.HomeTitle(), nil, nil)
+				if !s.phone.on {
+					s.pageHeader(locales.HomeTitle(), nil, nil)
+				}
 				s.homeEditor()
 				return
 			}
 			showPluginButton := !slices.ContainsFunc(settings.MusicSources, s.set.SourceOn) && len(s.a.PluginSources().List()) == 0
-			if showPluginButton {
-				s.button("home-plugins", locales.PluginSettingsGetPlugins(), true).OnClick(func() { s.navigate("/marketplace/plugins") })
-			}
 			pickIdx := pick.Get()
 			if pickIdx < 0 || pickIdx >= len(pivots) {
 				pickIdx = 0
 			}
+			source := pivots[pickIdx].source
+			layout := s.set.HomeShelves
+			likedSources, playlistSources := s.pluginLibrarySources()
+			places := homePlaces(layout, s.homeGroups(layout, playlistSources), source)
+			shown, pending, failed := 0, false, false
 			if s.phone.on {
-				s.phoneHomeHeader(pivots, pickIdx, pick)
+				first := s.phoneHomeLead(places)
+				s.phoneHomeHeader(pivots, pickIdx, pick, first)
+				if len(first) > 0 {
+					s.phoneHomeTracks(places[0].shelf.ui, "", first, nil)
+					shown = len(first)
+					places = places[1:]
+				}
 			} else {
 				s.desktopHomeHeader(pivots, pick)
+			}
+			if showPluginButton {
+				s.button("home-plugins", locales.PluginSettingsGetPlugins(), true).OnClick(func() { s.navigate("/marketplace/plugins") })
 			}
 			s.toolProblems()
 			accounts := fetch(s, "accounts", func(ctx context.Context) (app.AccountsStatus, error) { return s.svc.Accounts.Status(ctx), nil })
 
-			// shortcut: the top tiles are fixed; hide and move them as Edit home does shelves once users ask (#6).
-			likedSources, playlistSources := s.pluginLibrarySources()
-			likedCaption := locales.HomeTrackCount(len(s.svc.Collection.Liked()))
-			if len(likedSources) > 0 {
-				likedCaption = ""
-			}
-			mixesCaption := locales.HomeMixCount(len(s.svc.Collection.Playlists()))
-			if len(playlistSources) > 0 {
-				mixesCaption = ""
-			}
 			if s.phone.on {
-				s.phoneHomeMusic(s.lastHomeTrack(), likedCaption, mixesCaption)
-				if pivots[pickIdx].source == media.SourceSpotify && accounts.done && !accounts.value.Spotify.SignedIn {
+				if source == media.SourceSpotify && accounts.done && !accounts.value.Spotify.SignedIn {
 					s.listGroup(func() {
 						s.phoneHomeShortcut("tile-spotify", locales.HomeAddSpotify(), k.words(locales.HomeAddSpotifyCaption()), locales.HomeAddSpotify(), icon("plus"), nil, func() { s.navigate("/settings/accounts") })
 					})
 				}
 			} else {
+				likedCaption := locales.HomeTrackCount(len(s.svc.Collection.Liked()))
+				if len(likedSources) > 0 {
+					likedCaption = ""
+				}
+				mixesCaption := locales.HomeMixCount(len(s.svc.Collection.Playlists()))
+				if len(playlistSources) > 0 {
+					mixesCaption = ""
+				}
 				offerSpotify := s.sourceOn(media.SourceSpotify) && accounts.done && !accounts.value.Spotify.SignedIn
 				s.desktopHomeShortcuts(likedCaption, mixesCaption, offerSpotify)
 			}
 			// The user's own shelves show at once, then those of each service
 			// once they came: one that still loads holds back those after it,
 			// which would move once it came (homePlaces).
-			source := pivots[pickIdx].source
-			layout := s.set.HomeShelves
-			shown, pending, failed := 0, false, false
-			for _, p := range homePlaces(layout, s.homeGroups(layout, playlistSources), source) {
+			for _, p := range places {
+				if s.phone.on && p.shelf != nil && p.shelf.key == homeRecommendations {
+					shown += s.phonePlaylistRow(homeRecommendations, "/home/recommendations", 80)
+					continue
+				}
 				g := p.group
 				switch {
 				case p.shelf != nil && !p.shelf.pending:
@@ -194,26 +205,6 @@ func (s *shell) homePage() {
 					}
 				}
 			}
-		})
-	})
-}
-
-func (s *shell) phoneHomeHeader(pivots []homeFilter, selected int, pick *ui.Signal[int]) {
-	ui.Row().Key("home-toolbar").Style(style.Gap(8), style.Align(style.Center), style.Padding(0, 0, s.lk.tokens().Space2, 0)).Children(func() {
-		if len(pivots) > 1 {
-			label := pivots[selected].label()
-			s.phoneMenuButton("home-source", label, label, func(m *ui.Menu) {
-				for i, f := range pivots {
-					i := i
-					m.Item(f.label()).Checked(i == pick.Peek()).OnClick(func() {
-						pick.Set(i)
-					})
-				}
-			})
-		}
-		ui.Box().Style(style.Grow(1))
-		s.iconButton("home-edit", "edit", locales.HomeEditButton(), false, 20).Style(style.Width(44), style.Height(44), style.NoShrink(true)).OnClick(func() {
-			s.home.editing.Set(true)
 		})
 	})
 }

@@ -56,9 +56,9 @@ func (s *shell) shelfTileSize() (width, pad float32) {
 	if s.phone.on && s.pagePath == "/" {
 		// Fit whole cards and reserve more title space at larger text sizes.
 		available := s.catalogWidth() + k.gap
-		columns := max(2, int(available/(max(88, k.size(6))+k.gap)))
+		columns := max(2, int(available/(max(72, k.size(4.5))+k.gap)))
 		width = max(1, available/float32(columns)-k.gap)
-		return width, min(k.cardPad(), k.tokens().Space1, width/4)
+		return width, 0
 	}
 	if !s.desktopHome() {
 		return k.tileWidth(), k.cardPad()
@@ -161,13 +161,26 @@ func (s *shell) artTileWith(key string, art []media.Image, title, subtitle strin
 					if home {
 						p.Style(style.Shadow(style.BoxShadow{Y: 3, Blur: 10, Spread: -2, Color: style.RGBA(0, 0, 0, 0.32)}))
 					}
+					compactPlay := s.phone.on && s.pagePath == "/" && circle == "play"
+					if compactPlay {
+						p.Style(style.Background(style.Transparent), style.Width(44), style.Height(44), style.Right(0), style.Bottom(0))
+					}
 					p.OnClick(func() {
 						if onPlay != nil {
 							onPlay()
 						}
 					})
 					p.Children(func() {
-						ui.Icon(icon(circle)).Style(style.FontSize(18))
+						if compactPlay {
+							ui.Box().Style(
+								style.Position(style.Absolute), style.Bottom(4), style.Right(4), style.Width(24), style.Height(24), style.Radius(12),
+								style.Background(style.RGBA(0, 0, 0, 0.54)), style.Align(style.Center), style.Justify(style.Center),
+							).Children(func() {
+								ui.Icon(phoneIcons["play"]).Style(style.FontSize(13), style.TextColor(style.RGB(255, 255, 255)))
+							})
+						} else {
+							ui.Icon(icon(circle)).Style(style.FontSize(18))
+						}
 					})
 				})
 			}
@@ -216,25 +229,27 @@ func (s *shell) shelfWith(key, title string, links, tiles func()) {
 	near := col.InView(ui.InViewOptions{Margin: style.Pad(ui.Current().Size().Peek().Height, 0)})
 	col.Children(func() {
 		ui.Show(func() bool { return size.Get().Height == 0 || near.Get() }, func() {
-			s.sectionHead(title, func() {
-				if links != nil {
-					links()
-				}
-				if s.phone.on {
-					return
-				}
-				back := s.iconButton(key+"-back", "back", locales.TilesScrollBack(title), false, 18).OnClick(func() {
-					st.ScrollTo(max(st.X()-step, 0), 0, ui.Smooth)
+			if title != "" || links != nil || !s.phone.on {
+				s.sectionHead(title, func() {
+					if links != nil {
+						links()
+					}
+					if s.phone.on {
+						return
+					}
+					back := s.iconButton(key+"-back", "back", locales.TilesScrollBack(title), false, 18).OnClick(func() {
+						st.ScrollTo(max(st.X()-step, 0), 0, ui.Smooth)
+					})
+					next := s.iconButton(key+"-on", "forward", locales.TilesScrollOn(title), false, 18).OnClick(func() {
+						st.ScrollTo(min(st.X()+step, st.MaxX()), 0, ui.Smooth)
+					})
+					if home {
+						dim := style.Disabled(style.Opacity(0.35))
+						back.Style(dim).Disabled(func() bool { return st.X() < 0.5 })
+						next.Style(dim).Disabled(func() bool { return st.MaxX()-st.X() < 0.5 })
+					}
 				})
-				next := s.iconButton(key+"-on", "forward", locales.TilesScrollOn(title), false, 18).OnClick(func() {
-					st.ScrollTo(min(st.X()+step, st.MaxX()), 0, ui.Smooth)
-				})
-				if home {
-					dim := style.Disabled(style.Opacity(0.35))
-					back.Style(dim).Disabled(func() bool { return st.X() < 0.5 })
-					next.Style(dim).Disabled(func() bool { return st.MaxX()-st.X() < 0.5 })
-				}
-			})
+			}
 			ui.Row().Style(style.Direction(style.Horizontal), style.Overflow(style.ScrollX), style.Align(style.Start), style.Width(style.Fill), style.Gap(k.gap), style.Padding(top, 0, padding)).TrackScroll(st).Children(tiles)
 		}, func() { ui.Box().Style(style.Height(size.Peek().Height)) })
 	})
@@ -271,7 +286,11 @@ func (s *shell) albumTile(key string, a media.Album) {
 	if n := names(a.Artists); n != "" {
 		parts = append(parts, n)
 	}
-	s.artTile(key, a.Artwork, a.Title, strings.Join(parts, " · "), a.Source, false, nil, true, func(m *ui.Menu) {
+	subtitle := strings.Join(parts, " · ")
+	if s.phone.on && s.pagePath == "/" && len(a.Artists) > 0 {
+		subtitle = names(a.Artists)
+	}
+	s.artTile(key, a.Artwork, a.Title, subtitle, a.Source, false, nil, true, func(m *ui.Menu) {
 		m.Item(locales.TilesOpen()).OnClick(func() {
 			s.openAlbum(a.ID)
 		})
@@ -413,6 +432,16 @@ func (s *shell) playCollection(load func(ctx context.Context) ([]media.Track, er
 	}()
 }
 
+func shelfTracks(sh media.Shelf) []media.Track {
+	var tracks []media.Track
+	for _, it := range sh.Items {
+		if it.Track != nil {
+			tracks = append(tracks, *it.Track)
+		}
+	}
+	return tracks
+}
+
 // itemShelf shows the shelf sh, keyed key: a row of its tiles, whose
 // tracks play as one queue.
 func (s *shell) itemShelf(key string, sh media.Shelf) {
@@ -421,12 +450,7 @@ func (s *shell) itemShelf(key string, sh media.Shelf) {
 	if !shows {
 		return
 	}
-	var tracks []media.Track
-	for _, it := range sh.Items {
-		if it.Track != nil {
-			tracks = append(tracks, *it.Track)
-		}
-	}
+	tracks := shelfTracks(sh)
 	var links func()
 	if len(tracks) > 0 {
 		// The buttons play what the page's buttons do: PlayAll, in order.
@@ -440,6 +464,10 @@ func (s *shell) itemShelf(key string, sh media.Shelf) {
 				})
 			}
 		}
+	}
+	if s.phone.on && s.pagePath == "/" && len(tracks) > 0 && len(tracks) == len(sh.Items) {
+		s.phoneHomeTracks(key, sh.Title, tracks, links)
+		return
 	}
 	if s.desktopHome() && sh.Source == media.SourceLocal && sh.Key == "recent" && len(tracks) == len(sh.Items) && len(tracks) > 0 {
 		s.homeRecentTracks(key, sh.Title, tracks, links)

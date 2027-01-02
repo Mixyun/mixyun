@@ -14,7 +14,12 @@ func (s *shell) phoneHeaderButton(key, name, label string) ui.Element {
 }
 
 func (s *shell) phoneMenuTrigger() {
-	s.phoneHeaderButton("phone-menu", "menu", locales.RailExpand()).OnClick(func() { s.phone.drawer.Set(true) })
+	b := s.buttonBase().Key("phone-menu").Label(locales.RailExpand()).Style(
+		style.Width(44), style.Height(44), style.NoShrink(true), style.Radius(22),
+		style.Background(s.lk.text.Alpha(0.055)), style.Pressed(style.Background(s.lk.press)))
+	b.OnClick(func() { s.phone.drawer.Set(true) }).Children(func() {
+		ui.Icon(phoneIcons["menu"]).Style(style.FontSize(22), style.TextColor(s.lk.text))
+	})
 }
 
 // The menu and the current route share one translation. Keep the route
@@ -79,37 +84,22 @@ func (s *shell) phoneDrawer(routes func()) {
 			drawer := ui.Column().Key("phone-drawer").Style(
 				style.Position(style.Absolute), style.Top(0), style.Bottom(bottom),
 				style.Width(width), style.Left(func() float32 { return -width() }),
-				style.Padding(8, 0, 0, phoneGutter),
+				style.PaddingTop(8),
 			)
-			drawer.IgnoreInput(closed).AccessHidden(closed).OverlayShortcut(0, ui.KeyEscape, closeMenu).Children(func() { s.drawerContent(width()) })
+			drawer.IgnoreInput(closed).AccessHidden(closed).OverlayShortcut(0, ui.KeyEscape, closeMenu).Children(s.drawerContent)
 			ui.Box().Style(style.Position(style.Absolute), style.Top(0), style.Left(0), style.Right(0), style.Bottom(bottom)).IgnoreInput(closed).AccessHidden(closed).Label(locales.RailCollapse()).OnClick(closeMenu)
 		})
 	})
 }
 
-func (s *shell) drawerGroup(rows func()) {
-	ui.Column().Style(style.Background(s.lk.surface), style.Radius(s.lk.radius), style.Padding(4, 6), style.MarginBottom(14), style.NoShrink(true)).Children(rows)
-}
-
 func (s *shell) drawerButton(key, label string, svg *ui.SVG) ui.Element {
 	k := &s.lk
-	tint := k.accent
-	switch key {
-	case "drawer-accounts", "drawer-settings":
-		tint = k.success
-	case "drawer-plugins", "drawer-appearance":
-		tint = k.tile(2)
-	case "drawer-downloads", "drawer-edit":
-		tint = k.tile(3)
-	case "more-stats":
-		tint = k.danger
-	case "more-marketplace", "drawer-equalizer":
-		tint = k.tile(0)
-	}
-	b := s.buttonBase().Key(key).Label(k.words(label)).Style(style.MinHeight(48), style.Padding(6, 6), style.Gap(9), style.Radius(k.radii.item), style.Justify(style.Start), style.Pressed(style.Background(k.press)))
+	b := s.buttonBase().Key(key).Label(k.words(label)).Style(style.MinHeight(48), style.NoShrink(true), style.Padding(8, 4), style.Gap(9), style.Radius(k.radiusSm), style.Pressed(style.Background(k.press)))
 	b.Children(func() {
-		ui.Icon(svg).Style(style.FontSize(20), style.NoShrink(true), style.TextColor(col(readableOn(nrgba(tint), nrgba(k.surface)))))
-		ui.Text(k.words(label)).Style(style.FontSize(k.bodySize()), style.Grow(1), style.MinWidth(0), style.MaxLines(2))
+		ui.Icon(svg).Style(style.FontSize(19), style.NoShrink(true), style.TextColor(k.muted))
+		ui.Text(k.words(label)).Style(style.FontSize(k.size(0.875)), style.Grow(1), style.MinWidth(0), style.MaxLines(3))
+		ui.Icon(phoneIcons["right"]).Style(style.FontSize(15), style.NoShrink(true), style.TextColor(k.muted))
+		ui.Box().PassThrough(true).Style(style.Position(style.Absolute), style.Bottom(0), style.Left(32), style.Right(4), style.Height(1), style.Background(k.border))
 	})
 	return b
 }
@@ -121,28 +111,26 @@ func (s *shell) drawerLink(key, label string, svg *ui.SVG, path string) {
 	})
 }
 
-func (s *shell) drawerContent(width float32) {
+func (s *shell) drawerContent() {
 	open := s.phone.drawer
-	ui.Row().Style(style.Align(style.Center), style.Height(44), style.Gap(6), style.NoShrink(true), style.MarginBottom(12)).Children(func() {
-		s.logo(width - phoneGutter - 82)
-		s.phoneHeaderButton("drawer-close", "close", locales.RailCollapse()).OnClick(func() { open.Set(false) })
-	})
-	ui.ScrollView().Style(style.Grow(1), style.MinHeight(0)).Children(func() {
-		s.drawerGroup(func() {
-			s.drawerLink("drawer-accounts", locales.SettingsTabAccounts(), icon("user"), "/settings/accounts")
-			s.drawerLink("drawer-plugins", locales.PhoneDrawerPlugins(), icon("puzzle"), "/settings/plugins")
-			s.drawerLink("drawer-downloads", locales.RailDownloads(), icon("download"), libraryPath("downloads"))
+	k := &s.lk
+	ui.Column().Style(style.Grow(1), style.MinHeight(0), style.Padding(0, 4, 0, 12)).Children(func() {
+		ui.Row().Style(style.Align(style.Center), style.MinHeight(48), style.NoShrink(true), style.Padding(0, 0, 0, 4)).Children(func() {
+			ui.Text(locales.PhoneDrawerTitle()).Style(style.FontSize(k.size(1.125)), style.FontWeight(700), style.Grow(1), style.MinWidth(0))
+			s.buttonBase().Key("drawer-close").Label(locales.RailCollapse()).Style(style.Width(44), style.Height(44), style.Radius(22), style.Pressed(style.Background(k.press))).OnClick(func() { open.Set(false) }).Children(func() { ui.Icon(phoneIcons["close"]).Style(style.FontSize(19), style.TextColor(k.text)) })
 		})
-		s.phoneMoreGroup()
-		s.drawerGroup(func() {
-			s.drawerButton("drawer-equalizer", locales.EqualizerTitle(), icon("equalizer")).OnClick(func() {
+		ui.ScrollView().Style(style.Grow(1), style.MinHeight(0)).Children(func() {
+			s.drawerLink("drawer-accounts", locales.SettingsTabAccounts(), phoneIcons["user"], "/settings/accounts")
+			s.drawerLink("drawer-downloads", locales.RailDownloads(), phoneIcons["download"], libraryPath("downloads"))
+			s.drawerButton("drawer-equalizer", locales.EqualizerTitle(), phoneIcons["equalizer"]).OnClick(func() {
 				open.Set(false)
 				s.find.reveal = locales.EqualizerTitle()
 				s.find.revealSignal().Set(s.find.reveal)
 				s.navigate("/settings/audio")
 			})
-			s.phoneModeMenu(open)
-			s.drawerButton("drawer-edit", locales.HomeEditButton(), icon("edit")).OnClick(func() {
+			s.phoneMoreGroup()
+			s.drawerLink("drawer-plugins", locales.PhoneDrawerPlugins(), phoneIcons["puzzle"], "/settings/plugins")
+			s.drawerButton("drawer-edit", locales.HomeEditButton(), phoneIcons["edit"]).OnClick(func() {
 				open.Set(false)
 				s.toTab("/")
 				if s.router.Path() != "/" {
@@ -150,15 +138,16 @@ func (s *shell) drawerContent(width float32) {
 				}
 				s.home.editing.Set(true)
 			})
+			s.phoneModeMenu(open)
 		})
+		s.drawerLink("drawer-settings", locales.RailSettings(), phoneIcons["settings"], "/settings")
 	})
-	s.drawerLink("drawer-settings", locales.RailSettings(), icon("settings"), "/settings")
 }
 
 // Offer explicit manual modes and a way back to automatic switching. Keep
 // the user's light/dark theme choices and schedule intact.
 func (s *shell) phoneModeMenu(open *ui.Signal[bool]) {
-	b := s.drawerButton("drawer-appearance", locales.AppearanceInDarkMode(), icon("moon"))
+	b := s.drawerButton("drawer-appearance", locales.SettingsTabAppearance(), phoneIcons["moon"])
 	b.PopoverMenuButton(func(m *ui.Menu) {
 		manual := !s.set.FollowSystem && !s.set.ScheduleDarkMode
 		for _, mode := range []struct {

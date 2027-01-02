@@ -19,6 +19,7 @@ import (
 // for the last row even on short screens.
 func TestPhoneDockScrollRoom(t *testing.T) {
 	const w, h = 360, 360
+	const dockHeight = phoneBar + phoneGap + phoneShortTabH + phoneFloat
 	asDevice(t, "android", w, h)
 	for _, glass := range []bool{false, true} {
 		s := newTestShellWith(t, nil, func(a *app.App) player.Services { return testPlayer{a: a} }, player.Saved{Tracks: testTracks[:2]})
@@ -33,13 +34,13 @@ func TestPhoneDockScrollRoom(t *testing.T) {
 		tapTab(s, tt, w, h, 0, 2)
 		tt.Scroll(ui.Point{X: w / 2, Y: 160}, 0, 10000)
 		settle(tt)
-		if s.pageY() <= 0 || s.phone.foot != phoneFoot {
+		if s.pageY() <= 0 || s.phone.foot != dockHeight {
 			t.Fatalf("scroll %v, dock %v", s.pageY(), s.phone.foot)
 		}
-		if r, ok := tt.Find(s.svc.Collection.Liked()[len(tracks)-1].Title); !ok || r.Y+r.H > h-phoneFoot || r.Y < 0 {
+		if r, ok := tt.Find(s.svc.Collection.Liked()[len(tracks)-1].Title); !ok || r.Y+r.H > h-dockHeight || r.Y < 0 {
 			t.Fatalf("last song covered: %v", r)
 		}
-		if r, ok := tt.Find(locales.PlayerOpenNowPlaying()); !ok || r.Y < h-phoneFoot || r.Y+r.H > h-phoneTabH-phoneFloat {
+		if r, ok := tt.Find(locales.PlayerOpenNowPlaying()); !ok || r.Y < h-dockHeight || r.Y+r.H > h-phoneShortTabH-phoneFloat-phoneGap {
 			t.Fatalf("player outside dock: %v", r)
 		}
 	}
@@ -56,11 +57,7 @@ func openDrawerSettings(t *testing.T, s *shell, tt *ui.Tester) {
 	}
 }
 
-// TestPhoneSearchFloatsOverThePage shows the search box over Home floating
-// over the page, rather than in a strip of its own: the page keeps the room
-// for it at its top, and scrolls under it, showing in the room below it
-// (#88).
-func TestPhoneSearchFloatsOverThePage(t *testing.T) {
+func TestPhoneHomeHeaderScroll(t *testing.T) {
 	const w, h = 360, 800
 	asDevice(t, "android", w, h)
 	s := newTestShell(t)
@@ -72,7 +69,7 @@ func TestPhoneSearchFloatsOverThePage(t *testing.T) {
 	tt := testerOf(t, s, w, h)
 	// The service's shelves, which testerOf leaves empty: some, long enough
 	// for the page to scroll.
-	s.loads["home:youtube"] = &loaded[[]media.Shelf]{done: true, value: shelves(3, 4)}
+	s.loads["home:youtube"] = &loaded[[]media.Shelf]{done: true, value: shelves(6, 4)}
 	show(s, tt, "/")
 	find := func(label string) ui.Rect {
 		t.Helper()
@@ -82,31 +79,15 @@ func TestPhoneSearchFloatsOverThePage(t *testing.T) {
 		}
 		return r
 	}
-	box := find(locales.TopbarSearch())
-	if box.Y < 0 || box.Y+box.H > phoneSearchHeight {
-		t.Errorf("the search box at %v does not float in the room over the page, %v", box, phoneSearchHeight)
+	menu := find(locales.RailExpand())
+	source := find(locales.HomePhoneAllSources())
+	if menu.Y < 0 || menu.Y != source.Y || s.here.view < float32(h) {
+		t.Fatalf("header %v, source %v, view %v", menu, source, s.here.view)
 	}
-	if s.here.view < float32(h) {
-		t.Errorf("the page stops at %v, short of the window's %v", s.here.view, h)
-	}
-	// At the page's top, the first of it shows below the box.
-	if first := find(locales.HomeFilterEverything()); first.Y < box.Y+box.H {
-		t.Errorf("the page starts at %v, under the search box at %v", first, box)
-	}
-	// The page scrolls on under the box: the room below the box shows it.
-	before := tt.Image()
-	scrollBy(tt, 120)
-	after := tt.Image()
-	changed := 0
-	for y := int(box.Y+box.H) + 1; y < int(phoneSearchHeight); y++ {
-		for x := 40; x < w-40; x++ {
-			if before.RGBAAt(x, y) != after.RGBAAt(x, y) {
-				changed++
-			}
-		}
-	}
-	if changed == 0 {
-		t.Error("the room below the search box does not show the page scrolling under it")
+	scrollBy(tt, 180)
+	settle(tt)
+	if r, ok := tt.Find(locales.RailExpand()); ok && r.Y+r.H > 0 {
+		t.Errorf("home header did not scroll away: %v", r)
 	}
 }
 
@@ -171,9 +152,13 @@ func TestPhoneLayoutFollowsWidth(t *testing.T) {
 		case s.router.Path() != "/library":
 			t.Errorf("%dx%d: the window went to %q", c.w, c.h, s.router.Path())
 		}
-		// A tab, an icon alone, is labeled.
+		// Each visible tab has a matching accessible name.
 		for _, tab := range phoneTabs {
-			_, has := tt.AccessByRole(ui.RoleTab, s.lk.words(tab.label()))
+			label := s.lk.words(tab.label())
+			if c.phone && !tt.HasText(label) {
+				t.Errorf("missing tab label %q", label)
+			}
+			_, has := tt.AccessByRole(ui.RoleTab, label)
 			if has != c.phone {
 				t.Errorf("%dx%d: tab %q present %v", c.w, c.h, tab.path, has)
 			}
@@ -195,8 +180,11 @@ func TestPhoneTabs(t *testing.T) {
 			}
 		}
 		check("/", 0, false)
-		tapOn(t, s, tt, locales.RailLikedSongs())
-		check("/library/liked", 0, true)
+		tapOn(t, s, tt, locales.RailExpand())
+		settle(tt)
+		tapOn(t, s, tt, s.lk.words(locales.RailDownloads()))
+		settle(tt)
+		check("/library/downloads", 0, true)
 		tapTab(s, tt, w, h, 0, 1)
 		check("/roam", 1, false)
 		tapTab(s, tt, w, h, 0, 2)
@@ -214,10 +202,13 @@ func TestPhoneTabs(t *testing.T) {
 		tapOn(t, s, tt, s.lk.words(s.lk.sentence(locales.SettingsTabPlayback())))
 		check("/settings/playback", 3, true)
 		tapTab(s, tt, w, h, 0, 0)
-		check("/library/liked", 0, true)
+		check("/library/downloads", 0, true)
 		tapTab(s, tt, w, h, 0, 0)
 		check("/", 0, false)
-		tapOn(t, s, tt, locales.TopbarSearch())
+		s.focusSearch()
+		s.drain()
+		tt.Frame()
+		tt.Frame()
 		check("/search", 0, true)
 		if !tt.Focused(locales.TopbarSearch()) {
 			t.Error("tapping search did not focus the keyboard")
@@ -246,14 +237,16 @@ func TestPhoneDrawerDestinations(t *testing.T) {
 		for _, dest := range []struct{ label, path string }{{locales.RailStats(), "/stats"}, {locales.PhoneDrawerMarketplace(), "/marketplace/plugins"}, {locales.PhoneDrawerPlugins(), "/settings/plugins"}} {
 			tapOn(t, s, tt, locales.RailExpand())
 			settle(tt)
-			if r, ok := tt.Find(s.lk.words(dest.label)); !ok || r.Y+r.H > float32(h-100) {
-				tt.Scroll(ui.Point{X: float32(w) / 2, Y: 160}, 0, 135)
-			}
-			tt.Advance(time.Second)
 			label := s.lk.words(dest.label)
+			bottom := sheetControl(t, tt, s.lk.words(locales.RailSettings())).Y
 			r, ok := tt.Find(label)
-			if !ok || r.Y+r.H > float32(h-24) {
-				t.Fatalf("%q doesn't clear navigation: %v", label, r)
+			if !ok || r.Y+r.H > bottom {
+				tt.Scroll(ui.Point{X: float32(w) / 4, Y: 160}, 0, 135)
+				tt.Advance(time.Second)
+				r, ok = tt.Find(label)
+			}
+			if !ok || r.Y+r.H > bottom {
+				t.Fatalf("%q overlaps Settings at %v: %v", label, bottom, r)
 			}
 			tapOn(t, s, tt, label)
 			if s.router.Path() != dest.path {
@@ -407,9 +400,9 @@ func TestPhonePlayerBar(t *testing.T) {
 	if _, ok := tt.Find(locales.PlayerOpenNowPlaying()); ok {
 		t.Error("an empty player bar opens now playing")
 	}
-	tapOn(t, s, tt, locales.TopbarSearch())
-	if s.router.Path() != "/search" || !tt.Focused(locales.TopbarSearch()) {
-		t.Error("Home search did not open search")
+	tapTab(s, tt, 390, 844, 0, 3)
+	if _, ok := tt.Find(locales.TopbarSearch()); s.router.Path() != "/search" || !ok {
+		t.Error("search tab did not open search")
 	}
 }
 
@@ -789,7 +782,10 @@ func TestPhoneSystemBack(t *testing.T) {
 	back("/settings", true)
 	back("/library", false)
 	tapTab(s, tt, 390, 844, 0, 0)
-	tapOn(t, s, tt, locales.TopbarSearch())
+	s.focusSearch()
+	s.drain()
+	tt.Frame()
+	tt.Frame()
 	settle(tt)
 	back("/", false)
 	back("/", false)
@@ -854,7 +850,7 @@ func TestPhoneDrawerActions(t *testing.T) {
 	tapOn(t, s, tt, locales.TopbarBack())
 	settle(tt)
 	open()
-	tapOn(t, s, tt, s.lk.words(locales.AppearanceInDarkMode()))
+	tapOn(t, s, tt, s.lk.words(locales.SettingsTabAppearance()))
 	settle(tt)
 	if err := chooseMenu(tt, locales.AppearanceInLightMode()); err != nil {
 		t.Fatal(err)

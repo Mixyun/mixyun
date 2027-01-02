@@ -27,16 +27,17 @@ import (
 const phoneWidth = 600
 
 // The phone's measures: the room on each side of the pages, the heights
-// of the player bar and of the tabs, which share a surface over the
-// window's foot, the room around them, and the side of the artwork in the
-// player bar.
+// of the floating player and tabs, their spacing and the artwork size.
 const (
-	phoneGutter = 16
-	phoneBar    = 53
-	phoneTabH   = 47
-	phoneFloat  = 8
-	phoneArt    = 40
-	phoneFoot   = phoneBar + phoneTabH + phoneFloat
+	phoneGutter    = 16
+	phoneBar       = 57
+	phoneBarRadius = phoneBar / 2.0
+	phoneGap       = 9
+	phoneTabH      = 63
+	phoneShortTabH = 47
+	phoneFloat     = 8
+	phoneArt       = 40
+	phoneFoot      = phoneBar + phoneGap + phoneTabH + phoneFloat
 )
 
 // phoneTabDrag tracks a horizontal drag across the phone's bottom tab bar,
@@ -336,7 +337,7 @@ func (s *shell) phoneRoutes() {
 func (s *shell) phonePage() {
 	path := ui.Untrack(s.router.Path)
 	sec := section(path)
-	search := sec == "home" || sec == "search"
+	search := sec == "search"
 	if ui.Untrack(s.router.CanGoBack) && !search && sec != "settings" {
 		s.phoneTopBar()
 	}
@@ -387,27 +388,15 @@ func (s *shell) phonePage() {
 }
 
 func (s *shell) phoneDock() {
-	k := &s.lk
 	safe := ui.Current().SafeArea()
-	shape := mygostyle.Dynamic(func() mygostyle.Attr {
-		in := safe.Get()
-		corners := s.phone.corners.Get()
-		height := s.phoneBottom() - phoneFloat
-		top := min(k.radii.dock, height/2)
-		left := k.radii.dockCorner(corners.BottomLeft, in.Left, in.Bottom, height)
-		right := k.radii.dockCorner(corners.BottomRight, in.Right, in.Bottom, height)
-		return mygostyle.Radius(top, top, right, left)
-	})
-	foot := ui.Column().Key("phone-foot").Style(mygostyle.Position(mygostyle.Absolute), mygostyle.Left(phoneGutter), mygostyle.Right(phoneGutter), mygostyle.Bottom(phoneFloat), mygostyle.Overflow(mygostyle.Clip), shape, mygostyle.Background(k.raised), mygostyle.Shadow(mygostyle.BoxShadow{Y: 5, Blur: 20, Spread: -4, Color: mygostyle.RGBA(0, 0, 0, 0.18)}))
-	if s.set.FrostedGlass && !ui.Untrack(func() bool { return ui.Current().Preferences().ReduceTransparency }) {
-		foot.Material(s.phoneFrost())
-	}
+	foot := ui.Column().Key("phone-foot").Style(
+		mygostyle.Position(mygostyle.Absolute), mygostyle.Left(phoneGutter), mygostyle.Right(phoneGutter), mygostyle.Bottom(phoneFloat),
+	)
 	foot.Hidden(func() bool { return safe.Get().Bottom > 120 })
 	foot.Children(func() {
 		ui.DynamicOn(s.phoneTrackKey, func(key phoneTrackKey) {
 			if key.present || key.queued {
 				s.phonePlayerBar()
-				ui.Box().Style(mygostyle.Position(mygostyle.Absolute), mygostyle.Left(18), mygostyle.Right(18), mygostyle.Top(phoneBar-1), mygostyle.Height(1), mygostyle.Background(k.text.Alpha(0.08))).PassThrough(true)
 			}
 		})
 		s.phoneTabBar()
@@ -428,26 +417,17 @@ func (s *shell) phoneDock() {
 	ui.DynamicOn(s.queueViewKey, func(queueViewKey) { s.phoneTrackSheet() })
 }
 
-// phoneSearchShown tells whether the search box shows over the page: over
-// Home, whose box searches both services, and over the search's page.
-func (s *shell) phoneSearchShown() bool {
-	switch section(ui.Untrack(s.router.Path)) {
-	case "home", "search":
-		return true
-	}
-	return false
-}
-
 // Only pages without a fixed header scroll behind the status bar.
 func (s *shell) phoneScrollUnderStatus() bool {
-	return s.phoneSearchShown() || ui.Untrack(s.router.Path) == "/roam" && !ui.Untrack(s.router.CanGoBack)
+	path := ui.Untrack(s.router.Path)
+	return section(path) == "search" || (path == "/" || path == "/roam") && !ui.Untrack(s.router.CanGoBack)
 }
 
 // phonePageTop is the room the page keeps at its head for the search box
 // floating over it, which it scrolls away under.
 func (s *shell) phonePageTop() float32 {
-	if s.phone.on && onPhone && s.phoneSearchShown() {
-		return s.phoneSearchBarHeight()
+	if s.phone.on && onPhone && section(ui.Untrack(s.router.Path)) == "search" {
+		return phoneSearchHeight + phoneSearchHeading
 	}
 	return 0
 }
@@ -475,6 +455,23 @@ func (s *shell) phoneTopBar() {
 	})
 }
 
+// Leave the second track visible on short screens, including landscape.
+func phoneTabHeight() float32 {
+	if ui.Current().Size().Get().Height < 600 {
+		return phoneShortTabH
+	}
+	return phoneTabH
+}
+
+func (s *shell) phoneDockSurface(bar ui.Element) {
+	bar.Style(mygostyle.Overflow(mygostyle.Clip),
+		mygostyle.Background(s.lk.raised),
+		mygostyle.Shadow(mygostyle.BoxShadow{Y: 5, Blur: 20, Spread: -4, Color: mygostyle.RGBA(0, 0, 0, 0.18)}))
+	if s.set.FrostedGlass {
+		bar.Material(glass.Glass{Interactive: true, Tint: s.lk.raised.Alpha(0.72)})
+	}
+}
+
 // The indicator follows a drag and settles on release. Each tab keeps
 // its own history; tapping the selected tab again returns to its root.
 func (s *shell) phoneTabBar() {
@@ -482,8 +479,16 @@ func (s *shell) phoneTabBar() {
 	k := &s.lk
 	d := &s.phone.tabDrag
 	safe := c.SafeArea()
-	bar := ui.Row().Key("phone-tabs").Style(mygostyle.Height(phoneTabH), mygostyle.Padding(0, 4), mygostyle.Align(mygostyle.Center)).Role(ui.RoleTabList)
-	bar.Hidden(func() bool { return safe.Get().Bottom > 120 })
+	tabSig := s.phone.selected
+	tabs := ui.TabsBase(tabSig)
+	bar := tabs.List.Key("phone-tabs").Style(mygostyle.Padding(0, 4), mygostyle.Align(mygostyle.Center))
+	bar.OnChange(func() { s.toTab(phoneTabs[tabSig.Peek()].path) })
+	s.phoneDockSurface(bar)
+	bar.Style(mygostyle.Height(phoneTabHeight), mygostyle.Radius(func() float32 { return phoneTabHeight() / 2 }))
+	selected := mygostyle.Hex("#0064a1")
+	if k.dark {
+		selected = mygostyle.Hex("#68c9ff")
+	}
 	n := len(phoneTabs)
 	const pad = float32(4)
 	slot := func() float32 {
@@ -494,7 +499,6 @@ func (s *shell) phoneTabBar() {
 		return w / float32(n)
 	}
 
-	tabSig := s.phone.selected
 	draggingSig := ui.NewSignal(d.dragging)
 	hoverSig := ui.NewSignal(d.hover)
 	settle := ui.Animation{Spring: ui.SpringOptions{Duration: 300 * time.Millisecond, Bounce: 0.14}}
@@ -527,18 +531,21 @@ func (s *shell) phoneTabBar() {
 	bar.Children(func() {
 		for i, t := range phoneTabs {
 			i, t := i, t
-			on := func() bool { return tabSig.Get() == i }
 			ink := func() mygostyle.Color {
 				active := tabSig.Get()
 				if draggingSig.Get() {
 					active = hoverSig.Get()
 				}
 				if active == i {
-					return k.text
+					return selected
 				}
 				return k.text.Alpha(0.76)
 			}
-			item := s.buttonBase().Key("phone-tab-"+t.icon).Style(mygostyle.Grow(1), mygostyle.Basis(0), mygostyle.Height(mygostyle.Fill), mygostyle.Direction(mygostyle.Vertical), mygostyle.Justify(mygostyle.Center), mygostyle.Gap(2), mygostyle.MinWidth(0)).Role(ui.RoleTab).Label(k.words(t.label())).Checked(on)
+			label := k.words(t.label())
+			item := s.pointerKeys(tabs.Tab()).Key("phone-tab-"+t.icon).Label(label).Style(
+				mygostyle.Grow(1), mygostyle.Basis(0), mygostyle.Height(mygostyle.Fill), mygostyle.MinWidth(0),
+				mygostyle.Direction(mygostyle.Vertical), mygostyle.Align(mygostyle.Center), mygostyle.Justify(mygostyle.Center), mygostyle.Gap(2),
+			)
 			item.OnPointer(func(ev ui.PointerEvent) {
 				switch ev.Kind {
 				case ui.PointerPress:
@@ -641,6 +648,7 @@ func (s *shell) phoneTabBar() {
 					}
 				}
 			})
+			// A second tap resets this stack, while a drag already chose its destination.
 			item.OnClick(func() {
 				if d.suppress {
 					d.suppress = false
@@ -650,7 +658,8 @@ func (s *shell) phoneTabBar() {
 				s.toTab(t.path)
 			})
 			item.Children(func() {
-				ui.Icon(icon(t.icon)).Style(mygostyle.FontSize(26), mygostyle.TextColor(ink))
+				ui.Icon(phoneIcons[t.icon]).Style(mygostyle.FontSize(23), mygostyle.TextColor(ink))
+				ui.Text(label).Style(mygostyle.FontSize(k.size(0.6875)), mygostyle.FontWeight(600), mygostyle.TextColor(ink), mygostyle.SingleLine(true))
 			})
 		}
 	})
@@ -769,13 +778,21 @@ func (s *shell) focusSearch() {
 	s.searchFocused.Set(true)
 }
 
+func (s *shell) phoneDockButton(key, name, label string, disabled bool) ui.Element {
+	return s.transportButton(key, phoneIcons[name], label, 44, 23, false, disabled)
+}
+
 // The upper half of the dock moves with the cover when opening the player.
 func (s *shell) phonePlayerBar() {
 	k := &s.lk
-	bar := ui.Row().Key("phone-player").Style(mygostyle.Height(phoneBar), mygostyle.Padding(0, 8, 0, 10), mygostyle.Gap(2), mygostyle.Align(mygostyle.Center))
+	bar := ui.Row().Key("phone-player").Style(
+		mygostyle.Height(phoneBar), mygostyle.Radius(phoneBarRadius), mygostyle.MarginBottom(phoneGap),
+		mygostyle.Padding(0, 8, 0, 10), mygostyle.Gap(2), mygostyle.Align(mygostyle.Center),
+	)
 	cur, playing := s.st.Current()
 	pg := &s.phone.pages
 	pg.dock = bar
+	s.phoneDockSurface(bar)
 	pg.dockButtons = make(map[string]ui.Element)
 	bar.Children(func() {
 		if !playing {
@@ -824,7 +841,7 @@ func (s *shell) phonePlayerBar() {
 		}
 		ui.DynamicOn(s.phoneToggleKey, func(phoneToggleKey) {
 			name, label := toggleOf(s.st)
-			toggle := s.sheetTransportButton("toggle", name, label, false, s.st.Loading || !playing && len(s.st.Queue) == 0).Style(mygostyle.Width(44), mygostyle.Height(44))
+			toggle := s.phoneDockButton("toggle", name, label, s.st.Loading || !playing && len(s.st.Queue) == 0)
 			pg.dockButtons["toggle"] = toggle
 			if pulses(s.st) {
 				pulse := playbackPulse(func() bool { return !pg.covered.Get() })
@@ -835,12 +852,12 @@ func (s *shell) phonePlayerBar() {
 				s.p.Toggle()
 			})
 		})
-		pg.dockButtons["next"] = s.sheetTransportButton("next", "next", locales.PlayerNext(), false, !playing).Style(mygostyle.Width(44), mygostyle.Height(44)).OnClick(func() {
+		pg.dockButtons["next"] = s.phoneDockButton("next", "next", locales.PlayerNext(), !playing).OnClick(func() {
 			s.tick(feelLight)
 			s.nextTrack()
 		})
 		if len(s.st.Queue) > 0 {
-			pg.dockButtons["queue"] = s.iconButton("phone-queue", "queue", locales.PlayerQueue(), false, 22).Style(mygostyle.Width(44), mygostyle.Height(44), mygostyle.TextColor(k.text)).OnClick(func() {
+			pg.dockButtons["queue"] = s.phoneDockButton("phone-queue", "queue", locales.PlayerQueue(), false).Tooltip(locales.PlayerQueue()).OnClick(func() {
 				s.openPhoneQueue()
 			})
 		}
@@ -919,21 +936,16 @@ func (s *shell) phoneMoreGroup() {
 func (s *shell) phoneMoreGroupContent() {
 	pages := s.morePages()
 	plugins := s.plugins.SidebarItems()
-	if len(pages)+len(plugins) == 0 {
-		return
+	for _, n := range pages {
+		if n.id == "marketplace" {
+			s.drawerLink("more-marketplace", locales.PhoneDrawerMarketplace(), phoneIcons["store"], "/marketplace/plugins")
+		} else {
+			s.drawerLink("more-"+n.id, n.label(), phoneIcons[n.id], n.path)
+		}
 	}
-	s.drawerGroup(func() {
-		for _, n := range pages {
-			label, path := n.label(), n.path
-			if n.id == "marketplace" {
-				label, path = locales.PhoneDrawerMarketplace(), "/marketplace/plugins"
-			}
-			s.drawerLink("more-"+n.id, label, icon(n.icon), path)
-		}
-		for _, it := range plugins {
-			s.drawerLink("more-plugin-"+it.ID, it.Label, s.svgOf(it.Icon), it.Path)
-		}
-	})
+	for _, it := range plugins {
+		s.drawerLink("more-plugin-"+it.ID, it.Label, s.svgOf(it.Icon), it.Path)
+	}
 }
 
 // phoneMenuButton shows the current choice and opens a labeled menu styled
@@ -943,7 +955,7 @@ func (s *shell) phoneMenuButton(key, text, label string, build func(m *ui.Menu))
 	button := s.buttonBase().Key(key).Style(mygostyle.Height(44), mygostyle.MinWidth(0), mygostyle.Padding(0, 12, 0, 12), mygostyle.Gap(8), mygostyle.Radius(22), mygostyle.Background(k.selected), mygostyle.Cursor(mygostyle.CursorPointer)).Label(label)
 	button.Children(func() {
 		k.labelWeight(ui.Text(k.sentence(text)).Style(mygostyle.FontSize(k.smallSize()), mygostyle.TextColor(k.selectedText), mygostyle.MinWidth(0), mygostyle.SingleLine(true)))
-		ui.Icon(icon("chevronDown")).Style(mygostyle.FontSize(16), mygostyle.TextColor(k.selectedText), mygostyle.NoShrink(true))
+		ui.Icon(phoneIcons["down"]).Style(mygostyle.FontSize(16), mygostyle.TextColor(k.selectedText), mygostyle.NoShrink(true))
 	})
 	return button.PopoverMenuButton(build, s.phoneMenuOptions(button))
 }

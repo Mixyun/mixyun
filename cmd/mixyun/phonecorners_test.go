@@ -12,17 +12,15 @@ func TestPhoneCorners(t *testing.T) {
 	if got := r.sheetRadii(c, 0, false); got != c {
 		t.Fatalf("full player corners %v, want %v", got, c)
 	}
-	if r.sheetRadii(c, 1, true).TopLeft != r.block || r.sheetRadii(c, 1, false).TopLeft != r.dock {
-		t.Fatal("player did not return to its opening surface")
+	if r.sheetRadii(c, 1, true).TopLeft != r.block {
+		t.Fatal("player did not return to the home card")
 	}
-	if got := r.dockCorner(c.BottomRight, 0, 24, phoneBar+phoneTabH); got != 24 {
-		t.Fatalf("bottom corner with system inset: %v", got)
-	}
-	if got := r.dockCorner(c.BottomLeft, 0, 0, phoneTabH); got != float32(phoneTabH)/2 {
-		t.Fatalf("tab-only dock corner: %v", got)
+	want := screen.Corners{TopLeft: phoneBarRadius, TopRight: phoneBarRadius, BottomLeft: phoneBarRadius, BottomRight: phoneBarRadius}
+	if got := r.sheetRadii(c, 1, false); got != want {
+		t.Fatalf("collapsed player corners %v, want %v", got, want)
 	}
 	fallback := phoneRadiiFor(screen.Corners{})
-	if fallback.block != 22 || fallback.small != 12 || fallback.dock != 26 {
+	if fallback.block != 22 || fallback.small != 12 {
 		t.Fatalf("missing window radii: %+v", fallback)
 	}
 }

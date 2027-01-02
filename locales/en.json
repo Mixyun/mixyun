@@ -2913,6 +2913,10 @@
   },
   "homeNothingYet": "Nothing here yet.",
   "homeOpenDownloads": "open downloads",
+  "homePhoneAllSources": "All sources",
+  "homePhoneContent": "Home content",
+  "homePhoneDrag": "Hold the dots and drag to reorder.",
+  "homePhoneForYou": "For you",
   "homePlayAgain": "Play {title} again",
   "@homePlayAgain": {
     "placeholders": {
@@ -4585,6 +4589,7 @@
   "performanceTitle": "Performance diagnostics",
   "phoneDrawerMarketplace": "Plugin marketplace",
   "phoneDrawerPlugins": "Sources and plugins",
+  "phoneDrawerTitle": "Quick access",
   "phoneMusicAddSongs": "add songs",
   "@phoneMusicAddSongs": {
     "description": "Button, lowercase as the other buttons, on iPhone and iPad: picks songs with the system's picker and copies them into MixYun's folder."

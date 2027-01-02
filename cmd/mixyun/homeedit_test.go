@@ -8,11 +8,13 @@ import (
 	"slices"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/egoist/mygo/ui"
 
 	"github.com/mixyun/mixyun/internal/media"
 	"github.com/mixyun/mixyun/internal/settings"
+	"github.com/mixyun/mixyun/locales"
 )
 
 // homeReads answers for the services as Home reads the playlists and the
@@ -460,5 +462,57 @@ func TestEditHomeResets(t *testing.T) {
 	}
 	if got, want := homeRowOrder(tt, "Shelf 0", "Shelf 1"), []string{"Shelf 0", "Shelf 1"}; !slices.Equal(got, want) {
 		t.Errorf("reset, the edit lists %q, want %q", got, want)
+	}
+}
+
+func TestPhoneEditHome(t *testing.T) {
+	asDevice(t, "android", 360, 800)
+	s := newTestShell(t)
+	tt := testerOf(t, s, 360, 800)
+	s.loads["home:youtube"] = &loaded[[]media.Shelf]{done: true, value: shelves(3, 2)}
+	show(s, tt, "/")
+	settle(tt)
+	tapOn(t, s, tt, locales.RailExpand())
+	settle(tt)
+	tapOn(t, s, tt, s.lk.words(locales.HomeEditButton()))
+	settle(tt)
+	from, ok := tt.Find(locales.HomeEditRowLabel("Shelf 0", "YouTube Music"))
+	to, found := tt.Find(locales.HomeEditRowLabel("Shelf 1", "YouTube Music"))
+	if !ok || !found {
+		t.Fatalf("editor rows: %q", tt.Texts())
+	}
+	x := from.X + from.W - 22
+
+	tt.FingerDown(ui.Point{X: x, Y: from.Center().Y})
+	tt.Advance(time.Second)
+	for i := float32(1); i <= 8; i++ {
+		tt.FingerMove(ui.Point{X: x, Y: from.Center().Y + (to.Y-from.Y)*i/8})
+		tt.Frame()
+	}
+	tt.FingerUp(ui.Point{X: x, Y: to.Center().Y})
+	s.drain()
+	settle(tt)
+	if got := keysOf(homeKept(t, s)); len(got) < 2 || got[0] != "youtube:title:Shelf 1" {
+		t.Fatalf("drag: %v", got)
+	}
+	tapOn(t, s, tt, locales.HomeEditHide("Shelf 0"))
+	settle(tt)
+	tapOn(t, s, tt, locales.HomeEditShowTitle("Shelf 0"))
+	settle(tt)
+	if got := keysOf(homeKept(t, s)); len(got) < 2 || got[1] != "youtube:title:Shelf 0" {
+		t.Fatalf("restored: %v", got)
+	}
+	tapOn(t, s, tt, locales.HomeEditAddShelf())
+	if err := chooseMenu(tt, locales.HomeEditMostPlayed()); err != nil {
+		t.Fatal(err)
+	}
+	settle(tt)
+	if got := keysOf(homeKept(t, s)); len(got) == 0 || got[0] != homeTopMonth {
+		t.Fatalf("added: %v", got)
+	}
+	tt.Key(0, ui.KeyEscape)
+	settle(tt)
+	if s.home.editing.Peek() {
+		t.Fatal("Back left the editor open")
 	}
 }

@@ -1,0 +1,2 @@
+- On phones, Home gives MixYun Recommendations a larger cover and a play button. Find Recently played under Library > History. Open liked songs, mixes, downloads and local files in Library.
+- On phones, open Edit home in Quick access. Hold the dots to reorder shelves, use the switches to hide or restore them, or tap + to add a shelf.
