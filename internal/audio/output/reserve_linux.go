@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"syscall"
@@ -127,23 +128,50 @@ func claimUSB(conn *dbus.Conn, name string, path dbus.ObjectPath) error {
 	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
 	defer cancel()
 	bus := conn.BusObject()
-	const flags = uint32(dbus.NameFlagDoNotQueue)
-	for attempt := 0; attempt < 2; attempt++ {
-		var reply uint32
-		if err := bus.CallWithContext(ctx, "org.freedesktop.DBus.RequestName", 0, name, flags).Store(&reply); err != nil {
-			return err
+	// Queue before asking the session manager to release the card. Otherwise
+	// it can reacquire the unowned name and start probing the PCM again
+	// between RequestRelease and a second RequestName. On failure reserve
+	// closes this private connection, withdrawing its queued request.
+	signals := make(chan *dbus.Signal, 4)
+	conn.Signal(signals)
+	defer conn.RemoveSignal(signals)
+	var reply uint32
+	if err := bus.CallWithContext(ctx, "org.freedesktop.DBus.RequestName", 0, name, uint32(0)).Store(&reply); err != nil {
+		return err
+	}
+	switch dbus.RequestNameReply(reply) {
+	case dbus.RequestNameReplyPrimaryOwner:
+		return nil
+	case dbus.RequestNameReplyInQueue:
+	default:
+		return syscall.EBUSY
+	}
+
+	// Address the current owner directly so a concurrent release cannot
+	// redirect RequestRelease to our own exported object.
+	var owner string
+	if err := bus.CallWithContext(ctx, "org.freedesktop.DBus.GetNameOwner", 0, name).Store(&owner); err != nil {
+		return err
+	}
+	if owner == conn.Names()[0] {
+		return nil
+	}
+	var released bool
+	err := conn.Object(owner, path).CallWithContext(ctx, reserveInterface+".RequestRelease", dbus.FlagNoAutoStart, int32(0)).Store(&released)
+	// A positive reply may precede ReleaseName. Only the bus can confirm
+	// ownership, including when the old owner exited without replying.
+	for !slices.Contains(conn.Names(), name) {
+		if err != nil || !released {
+			return syscall.EBUSY
 		}
-		if dbus.RequestNameReply(reply) == dbus.RequestNameReplyPrimaryOwner {
-			return nil
-		}
-		if attempt != 0 {
-			break
-		}
-		var released bool
-		owner := conn.Object(name, path)
-		if err := owner.CallWithContext(ctx, reserveInterface+".RequestRelease", dbus.FlagNoAutoStart, int32(0)).Store(&released); err != nil || !released {
-			break
+		select {
+		case _, ok := <-signals:
+			if !ok {
+				return dbus.ErrClosed
+			}
+		case <-ctx.Done():
+			return syscall.EBUSY
 		}
 	}
-	return syscall.EBUSY
+	return nil
 }
