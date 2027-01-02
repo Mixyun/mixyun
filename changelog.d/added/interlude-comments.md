@@ -1,2 +1,3 @@
-- Enable song comments during long breaks in synced lyrics in Settings
-  → Lyrics when the music source offers comments.
+- Enable top comments during long gaps in synced lyrics in Settings →
+  Lyrics, covering intros, interludes and outros when the music source
+  offers comments.

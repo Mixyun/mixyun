@@ -233,7 +233,9 @@ var LyricBallMotions = []LyricBallMotion{LyricBallMix, LyricBallHop, LyricBallBo
 // them.
 type Lyrics struct {
 	// LyricsPlain shows synchronized lyrics as plain text.
-	LyricsPlain             bool `json:"lyricsPlain"`
+	LyricsPlain bool `json:"lyricsPlain"`
+	// LyricsInterludeComments shows top comments during quiet parts of the
+	// lyrics: the intro, long gaps and the outro.
 	LyricsInterludeComments bool `json:"lyricsInterludeComments,omitempty"`
 	// LyricsSources are the sources of lyrics as the user put them in
 	// order and switched them off, by their keys; none asks every source,

@@ -381,10 +381,11 @@ retry the same page. A full catalog read reports the failure to its caller.
 
 Register `comments(id, { limit, cursor })` to add **Song comments** to the
 song menu. `id` is the track ID local to this source. The host requests
-comments when the user opens the dialog or requests another page. If the
-user enables **Show comments during interludes** in Lyrics settings, the
-lyrics view also requests the first page during a long gap between lines. Return
-newest first, using a stable string ID for each comment on this recording:
+comments when the user opens the dialog or requests another page. When the
+user enables **Show top comments in quiet parts** in Lyrics settings, a
+source-backed lyrics view with a qualifying quiet part also requests the
+first page. Return newest first, using a stable string ID for each comment
+on this recording:
 
 ```ts
 async function comments(id: string, { limit, cursor }: SourcePageOptions): Promise<SourceCommentPage> {

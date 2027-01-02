@@ -15138,25 +15138,25 @@ func (msgs Messages) LyricsInstrumental() string {
 	return Catalog.Format(msgs.locale, "lyricsInstrumental", nil)
 }
 
-// LyricsInterludeComments says "Show comments during interludes"
+// LyricsInterludeComments says "Show top comments in quiet parts"
 // in the language the app shows.
 func LyricsInterludeComments() string {
 	return Catalog.Say("lyricsInterludeComments", nil)
 }
 
-// LyricsInterludeComments says "Show comments during interludes"
+// LyricsInterludeComments says "Show top comments in quiet parts"
 // in the language of msgs.
 func (msgs Messages) LyricsInterludeComments() string {
 	return Catalog.Format(msgs.locale, "lyricsInterludeComments", nil)
 }
 
-// LyricsInterludeCommentsDescription says "During long gaps in synced lyrics, request and show comments from the current music source."
+// LyricsInterludeCommentsDescription says "In intros, interludes and outros with a long gap between sung lyrics, show top comments from the current music source."
 // in the language the app shows.
 func LyricsInterludeCommentsDescription() string {
 	return Catalog.Say("lyricsInterludeCommentsDescription", nil)
 }
 
-// LyricsInterludeCommentsDescription says "During long gaps in synced lyrics, request and show comments from the current music source."
+// LyricsInterludeCommentsDescription says "In intros, interludes and outros with a long gap between sung lyrics, show top comments from the current music source."
 // in the language of msgs.
 func (msgs Messages) LyricsInterludeCommentsDescription() string {
 	return Catalog.Format(msgs.locale, "lyricsInterludeCommentsDescription", nil)

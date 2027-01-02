@@ -1057,7 +1057,7 @@ func (s *shell) lyricsWith(o lyricsOptions) {
 	}).Children(func() {
 		list = ui.List(items, func(i int) int { return i }, buildLine)
 		if synced && s.set.LyricsInterludeComments && s.sourceOn(t.Source) {
-			s.interludeComments(t, ly.Lines, list.Element, k, o, active.Get, lyricTime.Get, reading.Get, markRead)
+			s.quietComments(t, ly.Lines, list.Element, k, o, lyricTime.Get, reading.Get, markRead)
 		}
 	})
 	list.Key("lyrics-"+where+"-"+t.ID).Style(mygostyle.Grow(1), mygostyle.MinHeight(0))

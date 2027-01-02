@@ -28,23 +28,39 @@ type commentView struct {
 	open         *ui.Signal[bool]
 }
 
-func (s *shell) commentMenu(m *ui.Menu, t media.Track) {
+func (s *shell) commentEntry(t media.Track) (pluginsources.Entry, bool) {
 	if s.mini.win != nil || t.IsEpisode() || !s.sourceOn(t.Source) {
-		return
+		return pluginsources.Entry{}, false
 	}
 	src, id, err := media.ParseID(t.ID)
 	if err != nil || src != t.Source || !media.ValidPluginNative(id) {
-		return
+		return pluginsources.Entry{}, false
 	}
 	entry, ok := s.a.PluginSources().Get(src)
 	if !ok || !entry.Comments {
+		return pluginsources.Entry{}, false
+	}
+	return entry, true
+}
+
+func (s *shell) openTrackComments(t media.Track) bool {
+	entry, ok := s.commentEntry(t)
+	if !ok {
+		return false
+	}
+	s.closeComments()
+	v := &commentView{track: t, entry: entry, open: ui.NewSignal(true)}
+	s.comments = v
+	s.readComments(v)
+	return true
+}
+
+func (s *shell) commentMenu(m *ui.Menu, t media.Track) {
+	if _, ok := s.commentEntry(t); !ok {
 		return
 	}
 	m.Item(locales.PluginCommentsMenu()).OnClick(func() {
-		s.closeComments()
-		v := &commentView{track: t, entry: entry, open: ui.NewSignal(true)}
-		s.comments = v
-		s.readComments(v)
+		s.openTrackComments(t)
 	})
 }
 

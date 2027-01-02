@@ -2,8 +2,10 @@ package main
 
 import (
 	"context"
-	"strings"
+	"slices"
+	"strconv"
 	"time"
+	"unicode/utf8"
 
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -14,94 +16,115 @@ import (
 	"github.com/mixyun/mixyun/lyrics"
 )
 
-// A line-only timestamp marks the start, so allow six seconds for singing.
-// Leave a second to see the next cue and at least five to read a comment.
-func interludeSlot(lines []lyrics.Line, i int, at time.Duration) int {
-	if i < 0 || i+1 >= len(lines) {
-		return -1
-	}
-	line := lines[i]
-	start := ms(line.TimeMs)
-	switch {
-	case len(line.Words) > 0:
-		for _, word := range line.Words {
-			start = max(start, ms(word.EndMs))
+const (
+	quietLeast         = 8 * time.Second
+	quietLead          = 1200 * time.Millisecond
+	quietTail          = time.Second
+	quietSlot          = 10 * time.Second
+	quietCommentRunes  = 140
+	quietCommentCount  = 10
+	quietFadeDuration  = 260 * time.Millisecond
+	quietLyricsOpacity = 0.06
+)
+
+func quietSlotIndex(quiets []lyrics.Quiet, at time.Duration) int {
+	shown := 0
+	for _, quiet := range quiets {
+		from, to := quiet.From+quietLead, quiet.To-quietTail
+		if at < from {
+			return -1
 		}
-	case strings.Trim(line.Text, " ♪♫♬\t") != "":
-		start += 6 * time.Second
-	case i == 0:
-		return -1
+		slots := max(1, int((to-from+quietSlot/2)/quietSlot))
+		each := (to - from) / time.Duration(slots)
+		if at < to {
+			slot := min(int((at-from)/each), slots-1)
+			return shown + slot
+		}
+		shown += slots
 	}
-	end := ms(lines[i+1].TimeMs) - time.Second
-	if end-start < 5*time.Second || at < start || at >= end {
-		return -1
-	}
-	// Keep the previous comment if a new one would only flash briefly.
-	return int((min(at, end-5*time.Second) - start) / (8 * time.Second))
+	return -1
 }
 
-func (s *shell) interludeComments(t media.Track, lines []lyrics.Line, list ui.Element, k *look, o lyricsOptions, active func() int, at func() time.Duration, reading func() bool, markRead func()) {
+func quietTopComments(items []pluginsources.Comment) []pluginsources.Comment {
+	hot := make([]pluginsources.Comment, 0, min(len(items), quietCommentCount))
+	for _, comment := range items {
+		length := utf8.RuneCountInString(comment.Text)
+		if comment.Likes > 0 && length > 0 && length <= quietCommentRunes {
+			hot = append(hot, comment)
+		}
+	}
+	slices.SortStableFunc(hot, func(a, b pluginsources.Comment) int {
+		switch {
+		case a.Likes > b.Likes:
+			return -1
+		case a.Likes < b.Likes:
+			return 1
+		default:
+			return 0
+		}
+	})
+	return hot[:min(len(hot), quietCommentCount)]
+}
+
+func (s *shell) quietComments(t media.Track, lines []lyrics.Line, list ui.Element, k *look, o lyricsOptions, at func() time.Duration, reading func() bool, markRead func()) {
 	reg := s.a.PluginSources()
 	entry, ok := reg.Get(t.Source)
 	if !ok || !entry.Comments {
 		return
 	}
-	slot := ui.NewMemo(func() int {
+	quiets := lyrics.Quiets(lines, ms(t.DurationMs), quietLeast)
+	if len(quiets) == 0 {
+		return
+	}
+	eligible := ui.NewMemo(func() bool {
 		if reading() || s.lyricPick.picking(t.ID) {
-			return -1
+			return false
 		}
 		if o.sheet != nil && (!s.sheetOpenSignal().Get() || s.phone.pages.pageSignal().Get() != sheetLyrics) {
-			return -1
+			return false
 		}
 		if o.stage == nil && s.stageOpenSignal().Get() {
+			return false
+		}
+		return true
+	})
+	slot := ui.NewMemo(func() int {
+		if !eligible.Get() {
 			return -1
 		}
-		return interludeSlot(lines, active(), at())
+		return quietSlotIndex(quiets, at())
 	})
-	result := ui.NewSignal[*pluginsources.Comments](nil)
-	window := ui.Current()
-	var cancel context.CancelFunc
-	ui.OnCleanup(func() {
-		if cancel != nil {
-			cancel()
-		}
-	})
-	ui.Watch(slot.Get, func(index, _ int) {
-		if index < 0 || cancel != nil || !entry.Current(reg) || !s.sourceOn(t.Source) {
+	commentLoad := ui.NewSignal[*loaded[pluginsources.Comments]](nil)
+	ui.Watch(eligible.Get, func(on, _ bool) {
+		if !on || commentLoad.Peek() != nil || !entry.Current(reg) || !s.sourceOn(t.Source) {
 			return
 		}
-		ctx, stop := context.WithTimeout(context.Background(), 10*time.Second)
-		cancel = stop
-		go func() {
-			page, err := reg.TrackComments(ctx, t)
-			if err != nil || len(page.Items) == 0 {
-				stop()
-				return
-			}
-			window.Post(func() {
-				defer stop()
-				if ctx.Err() == nil && page.Current(reg) {
-					result.Set(&page)
-				}
-			})
-		}()
+		key := "plugin-quiet-comments:" + t.ID
+		commentLoad.Set(fetch(s, key, func(ctx context.Context) (pluginsources.Comments, error) {
+			return reg.TrackComments(ctx, t)
+		}))
 	})
 	comment := ui.NewMemo(func() *pluginsources.Comment {
 		s.pluginsRev.Get()
-		index, page := slot.Get(), result.Get()
-		if index < 0 || page == nil || !page.Current(reg) {
+		index, read := slot.Get(), commentLoad.Get()
+		if index < 0 || read == nil || !read.ready() || read.err != nil || !read.value.Current(reg) || !s.sourceOn(t.Source) {
 			return nil
 		}
-		if !s.sourceOn(t.Source) {
+		hot := quietTopComments(read.value.Items)
+		if len(hot) == 0 {
 			return nil
 		}
-		return &page.Items[index%len(page.Items)]
+		selected := hot[index%len(hot)]
+		return &selected
 	})
-	list.Style(ui.LiveOpacity(func() float32 {
+	presence := ui.AnimateTo(func() float32 {
 		if comment.Get() != nil {
-			return 0
+			return 1
 		}
-		return 1
+		return 0
+	}, ui.Animation{Duration: quietFadeDuration})
+	list.Style(ui.LiveOpacity(func() float32 {
+		return 1 - (1-quietLyricsOpacity)*presence.Get()
 	}))
 	visible := func() bool { return comment.Get() != nil }
 	list.AccessHidden(visible).IgnoreInput(visible)
@@ -110,22 +133,34 @@ func (s *shell) interludeComments(t media.Track, lines []lyrics.Line, list ui.El
 		ink, muted = stageInk, stageDim
 	}
 	ui.Dynamic(func() {
-		c := comment.Get()
-		if c == nil {
+		selected := comment.Get()
+		if selected == nil {
 			return
 		}
-		author := c.Author
+		author := selected.Author
 		if author == "" {
 			author = locales.PluginCommentsAnonymous()
 		}
-		panel := ui.Column().Key("interlude-comment").Style(
+		meta := author
+		if selected.Likes > 0 {
+			meta += " · " + locales.PluginCommentsLikes(strconv.FormatInt(selected.Likes, 10))
+		}
+		meta += " · " + entry.Name
+		card := ui.Column().Key("quiet-comment").Style(
 			style.Position(style.Absolute), style.Left(0), style.Right(0), style.Top(0), style.Bottom(0),
 			style.Justify(style.Center), style.Padding(0, 24), style.Gap(k.tokens().Space3), style.Overflow(style.Clip),
+			ui.LiveOpacity(presence), ui.LivePose(func() style.Transform {
+				return style.Transform{Y: 12 * (1 - presence.Get())}
+			}),
 		)
-		panel.OnClick(markRead)
-		panel.Children(func() {
-			ui.Text(c.Text).Style(style.FontSize(k.size(1.35)), style.TextColor(ink), style.MaxLines(4))
-			ui.Text(author+" · "+entry.Name).Style(style.FontSize(k.smallSize()), style.TextColor(muted), style.MaxLines(1))
+		card.OnClick(func() {
+			if !s.openTrackComments(t) {
+				markRead()
+			}
+		})
+		card.Children(func() {
+			ui.Text(selected.Text).Style(style.FontSize(k.size(1.35)), style.TextColor(ink), style.MaxLines(6))
+			ui.Text(meta).Style(style.FontSize(k.smallSize()), style.TextColor(muted), style.MaxLines(1))
 		})
 	})
 }
