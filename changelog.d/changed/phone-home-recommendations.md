@@ -1,1 +1,1 @@
-- On phones, Home gives MixYun Recommendations a larger cover and a play button. Find Recently played under Library > History.
+- On phones, Home gives MixYun Recommendations a larger cover and a play button. Find Recently played under Library > History. Open liked songs, mixes, downloads and local files in Library.

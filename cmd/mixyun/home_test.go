@@ -37,13 +37,13 @@ func TestPhoneHomeLayout(t *testing.T) {
 	if r, ok := tt.Find(locales.TopbarSearch()); ok && r.Y < height/2 {
 		t.Error("duplicate search field on Home")
 	}
-	first := find(locales.RailLikedSongs())
-	last := find(locales.RailYourMixes())
 	if source.Y != menu.Y || source.H < 44 || menu.W < 44 || menu.X+menu.W > source.X {
 		t.Errorf("source and menu should share a toolbar with room to tap: %v, %v", source, menu)
 	}
-	if first.Y != last.Y || first.X+first.W > last.X || last.Y+last.H > height/2 {
-		t.Errorf("home shortcuts should fit in the upper half of the screen: %v, %v", first, last)
+	for _, label := range []string{locales.RailLikedSongs(), locales.RailYourMixes(), locales.RailDownloads(), locales.SourcesFiles()} {
+		if _, ok := tt.Find(label); ok {
+			t.Errorf("unexpected library shortcut %q on Home", label)
+		}
 	}
 	if dir := os.Getenv("MIXYUN_RENDER"); dir != "" {
 		renderTo(t, s, tt, dir, "phone-home-320")
@@ -270,7 +270,7 @@ func TestPhoneEdgeToEdge(t *testing.T) {
 			show(s, tt, "/")
 			settle(tt)
 			box := sheetControl(t, tt, locales.RailExpand())
-			first := sheetControl(t, tt, locales.RailLikedSongs())
+			first := sheetControl(t, tt, "Album 0")
 			if box.Y < tc.top || first.Y < box.Y+box.H {
 				t.Errorf("top inset %v, menu %v, first row %v", tc.top, box, first)
 			}

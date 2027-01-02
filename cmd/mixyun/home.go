@@ -148,15 +148,10 @@ func (s *shell) homePage() {
 			// The user's own shelves show at once, then those of each service
 			// once they came: one that still loads holds back those after it,
 			// which would move once it came (homePlaces).
-			shortcuts := s.phone.on
 			for _, p := range places {
 				if s.phone.on && p.shelf != nil && p.shelf.key == homeRecommendations {
 					shown += s.phonePlaylistRow(homeRecommendations, "/home/recommendations", 80)
 					continue
-				}
-				if shortcuts && (p.shelf == nil || p.shelf.key != homeFeatured) {
-					s.phoneHomeLinks()
-					shortcuts = false
 				}
 				g := p.group
 				switch {
@@ -193,9 +188,6 @@ func (s *shell) homePage() {
 					}
 					failed = true
 				}
-			}
-			if shortcuts {
-				s.phoneHomeLinks()
 			}
 			if shown == 0 && !pending && !failed {
 				switch source {

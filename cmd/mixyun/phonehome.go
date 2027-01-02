@@ -102,33 +102,6 @@ func (s *shell) homePlaylistArt(tracks []media.Track, size float32) {
 	}
 }
 
-func (s *shell) phoneHomeLinks() {
-	k := &s.lk
-	ui.Row().Style(style.BorderWidth(1, 0, 0), style.BorderColor(k.border), style.Padding(5, 0), style.MarginBottom(10), style.Wrap(true)).Children(func() {
-		stacked := s.catalogWidth() < k.size(21.875)
-		link := func(name, title, label, path string) {
-			b := s.buttonBase().Key("home-link-"+name).Label(label).Style(style.Grow(1), style.MinHeight(44), style.Gap(4), style.NoShrink(true), style.Radius(k.radii.item), style.Pressed(style.Background(k.press)))
-			if stacked {
-				b.Style(style.Direction(style.Vertical), style.Gap(2))
-			}
-			b.OnClick(func() { s.tick(feelSelection); s.navigate(path) }).Children(func() {
-				ink := k.muted
-				if name == "liked" {
-					ink = style.Hex("#fc5077")
-				}
-				ui.Icon(phoneIcons[name]).Style(style.FontSize(17), style.TextColor(ink))
-				ui.Text(title).Style(style.FontSize(k.captionSize()), style.FontWeight(600), style.SingleLine(true))
-			})
-		}
-		link("liked", locales.LibraryLiked(), locales.RailLikedSongs(), "/library/liked")
-		link("mixes", locales.LibraryMixes(), locales.RailYourMixes(), "/library/mixes")
-		link("download", locales.RailDownloads(), locales.RailDownloads(), "/library/downloads")
-		if s.sourceOn(media.SourceFile) {
-			link("folder", locales.HomePhoneLocal(), locales.SourcesFiles(), "/library/computer")
-		}
-	})
-}
-
 // Each horizontal page keeps the queue's reading order across rows.
 func (s *shell) phoneHomeTracks(key, title string, tracks []media.Track, links func()) {
 	k := &s.lk

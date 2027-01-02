@@ -11890,18 +11890,6 @@ func (msgs Messages) HomePhoneForYou() string {
 	return Catalog.Format(msgs.locale, "homePhoneForYou", nil)
 }
 
-// HomePhoneLocal says "Local"
-// in the language the app shows.
-func HomePhoneLocal() string {
-	return Catalog.Say("homePhoneLocal", nil)
-}
-
-// HomePhoneLocal says "Local"
-// in the language of msgs.
-func (msgs Messages) HomePhoneLocal() string {
-	return Catalog.Format(msgs.locale, "homePhoneLocal", nil)
-}
-
 // HomePlayAgain says "Play {title} again"
 // in the language the app shows.
 func HomePlayAgain(title string) string {

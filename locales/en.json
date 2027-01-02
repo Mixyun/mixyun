@@ -2915,7 +2915,6 @@
   "homeOpenDownloads": "open downloads",
   "homePhoneAllSources": "All sources",
   "homePhoneForYou": "For you",
-  "homePhoneLocal": "Local",
   "homePlayAgain": "Play {title} again",
   "@homePlayAgain": {
     "placeholders": {

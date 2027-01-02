@@ -180,8 +180,11 @@ func TestPhoneTabs(t *testing.T) {
 			}
 		}
 		check("/", 0, false)
-		tapOn(t, s, tt, locales.RailLikedSongs())
-		check("/library/liked", 0, true)
+		tapOn(t, s, tt, locales.RailExpand())
+		settle(tt)
+		tapOn(t, s, tt, s.lk.words(locales.RailDownloads()))
+		settle(tt)
+		check("/library/downloads", 0, true)
 		tapTab(s, tt, w, h, 0, 1)
 		check("/roam", 1, false)
 		tapTab(s, tt, w, h, 0, 2)
@@ -199,7 +202,7 @@ func TestPhoneTabs(t *testing.T) {
 		tapOn(t, s, tt, s.lk.words(s.lk.sentence(locales.SettingsTabPlayback())))
 		check("/settings/playback", 3, true)
 		tapTab(s, tt, w, h, 0, 0)
-		check("/library/liked", 0, true)
+		check("/library/downloads", 0, true)
 		tapTab(s, tt, w, h, 0, 0)
 		check("/", 0, false)
 		s.focusSearch()
