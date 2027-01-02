@@ -62,8 +62,8 @@ func TestNowPlayingUsesLyricStyle(t *testing.T) {
 	if !ok {
 		t.Fatalf("the page doesn't show %q: %q", text, tt.Texts())
 	}
-	// Lines aside the one sung rest a little smaller (lyricsAside).
-	wantW := ui.ShapeText(text, style.Of(style.Font(faceRound), style.FontSize(size), style.FontWeight(style.Weight(500))), 0).Width * lyricsAside
+	// The previous line rests at 97% of the active size.
+	wantW := ui.ShapeText(text, style.Of(style.Font(faceRound), style.FontSize(size), style.FontWeight(style.Weight(500))), 0).Width * 0.97
 	if stageAbs(r.W-wantW) > 2 {
 		t.Errorf("the page sets %q %v wide, not Quicksand at weight 500, %v wide", text, r.W, wantW)
 	}

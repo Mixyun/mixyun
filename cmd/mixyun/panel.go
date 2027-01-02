@@ -797,16 +797,10 @@ func (s *shell) lyricsWith(o lyricsOptions) {
 	for i := range items {
 		items[i] = i
 	}
-	rankAnim := lyricsSpring
-	if largePage {
-		rankAnim = lyricsGlide
-	} else if o.sheet != nil {
-		rankAnim = ui.Animation{Duration: rankMotion}
-	}
 	var glideTime *ui.Memo[time.Duration]
-	if o.stage != nil {
+	if o.sheet == nil {
 		glideTime = ui.NewMemo(func() time.Duration {
-			return stageGlide(ly.Lines, active.Get(), s.playbackSpeed())
+			return lyricGlideDuration(ly.Lines, active.Get(), s.playbackSpeed())
 		})
 	}
 	buildLine := func(i int, _ ui.ListRow) {
@@ -858,65 +852,34 @@ func (s *shell) lyricsWith(o lyricsOptions) {
 		p := ui.Column()
 		// The visual focus can preview the opening line, or reveal the row
 		// being read. Keep the actual cue for word timing and seeking.
-		var focus *ui.Memo[int]
+		var scaleAnim, opacityAnim, blurAnim *ui.Animated
 		if largePage {
 			hover := ui.NewSignal(false)
 			if synced {
-				// Leave pointer movement to the page so its tools still wake.
 				p.OnHover(hover.Set)
 			}
-			focus = ui.NewMemo(func() int {
+			depth := func() lyricDepth {
 				if !synced || reading.Get() || s.lyricPick.picking(t.ID) || (hover.Get() && s.nowControls.vis.Get()) {
-					return i
+					return pageStyle.depth(0)
 				}
-				return max(active.Get(), 0)
-			})
-		}
-		scaleAnim := ui.AnimateTo(func() float32 {
-			if o.sheet != nil {
-				if !synced || active.Get() < 0 || s.lyricPick.picking(t.ID) {
-					return 1
-				}
-				if i == active.Get() {
+				return pageStyle.depth(i - max(active.Get(), 0))
+			}
+			scaleAnim, opacityAnim, blurAnim = animateLyricDepth(depth, glideTime, false)
+		} else {
+			scaleAnim = ui.AnimateTo(func() float32 {
+				if !synced || active.Get() < 0 || s.lyricPick.picking(t.ID) || i == active.Get() {
 					return 1
 				}
 				return restScale
-			}
-			if i != focus.Get() {
-				return lyricsAside
-			}
-			return 1
-		}, rankAnim)
-		opacityAnim := ui.AnimateTo(func() float32 {
-			if o.sheet != nil {
-				if !synced || active.Get() < 0 || s.lyricPick.picking(t.ID) {
-					return 1
-				}
-				if reading.Get() {
+			}, ui.Animation{Duration: rankMotion})
+			opacityAnim = ui.AnimateTo(func() float32 {
+				if !synced || active.Get() < 0 || s.lyricPick.picking(t.ID) || reading.Get() {
 					return 1
 				}
 				distance := min(max(i-active.Get(), active.Get()-i), 5)
-				if pageStyled {
-					return pageStyle.opacity(distance)
-				}
-				return [...]float32{1, 0.82, 0.76, 0.68, 0.56, 0.42}[distance]
-			}
-			if a := focus.Get(); i != a {
-				distance := min(max(i-a, a-i), 5)
-				if pageStyled {
-					op := pageStyle.opacity(distance)
-					if i < a {
-						op = min(1, op*1.25)
-					}
-					return op
-				}
-				op := [...]float32{1, 0.74, 0.52, 0.4, 0.31, 0.25}[distance]
-				return op
-			}
-			return 1
-		}, lyricsFade)
-		blurAnim := ui.AnimateTo(func() float32 {
-			if o.sheet != nil {
+				return pageStyle.opacity(distance)
+			}, lyricsFade)
+			blurAnim = ui.AnimateTo(func() float32 {
 				if !synced || reading.Get() || s.lyricPick.picking(t.ID) {
 					return 0
 				}
@@ -924,24 +887,9 @@ func (s *shell) lyricsWith(o lyricsOptions) {
 				if a := active.Get(); a >= 0 {
 					dist = max(i-a, a-i)
 				}
-				if pageStyled {
-					return pageStyle.blurAt(dist)
-				}
-				if dist > 0 {
-					return sheetLyricsBlur * float32(min(dist, 4))
-				}
-				return 0
-			}
-			a := focus.Get()
-			if i == a {
-				return 0
-			}
-			distance := min(max(i-a, a-i), 5)
-			if pageStyled {
-				return pageStyle.blurAt(distance)
-			}
-			return lyricsBlur * float32(distance-1)
-		}, lyricsFade)
+				return pageStyle.blurAt(dist)
+			}, lyricsFade)
+		}
 		pAttrs := []mygostyle.Attr{}
 		if largePage {
 			vertical := size * 0.34 * spacing
@@ -1330,14 +1278,13 @@ func (s *shell) lyricsWith(o lyricsOptions) {
 		// On the page and stage, Visible excludes the padding where the
 		// neighbouring lines are drawn. Follow nearby lines by index instead.
 		delta := kf.active - view.scrolled
-		glide := lyricsGlide
+		glide := lyricsSpring
 		near := delta >= -4 && delta <= 4
-		if o.stage != nil {
+		if o.sheet == nil {
 			glide = ui.Animation{Duration: glideTime.Get(), Ease: ui.EaseInOut}
-		} else if o.sheet != nil {
+		} else {
 			first, last := view.visible()
 			near = kf.active >= first && kf.active < last
-			glide = lyricsSpring
 		}
 		if view.scrolled >= 0 && near {
 			view.scrollToAnim(kf.active, mygostyle.Center, glide)
@@ -1356,19 +1303,47 @@ type lyricFollow struct {
 	picking bool
 }
 
+// Aim to finish scrolling in the first third of a line, even at higher
+// playback speeds. Bound the duration for rapid cues and long pauses.
+func lyricGlideDuration(lines []lyrics.Line, active int, speed float64) time.Duration {
+	if active < 0 || active+1 >= len(lines) {
+		return 650 * time.Millisecond
+	}
+	gap := ms(lines[active+1].TimeMs - lines[active].TimeMs)
+	interval := time.Duration(float64(gap) / speed)
+	return min(750*time.Millisecond, max(160*time.Millisecond, interval/3))
+}
+
+// Brighten the incoming line before the scroll settles. At a 650 ms
+// glide the fade-in, scale, fade-out and blur take 250, 400, 450 and 500 ms.
+func animateLyricDepth(depth func() lyricDepth, glideTime *ui.Memo[time.Duration], ball bool) (focus, opacity, blur *ui.Animated) {
+	initial := ui.Untrack(depth)
+	focus = ui.NewAnimated(initial.scale, ui.Animation{})
+	opacity = ui.NewAnimated(initial.opacity, ui.Animation{})
+	blur = ui.NewAnimated(initial.blur, ui.Animation{})
+	ui.Watch(depth, func(d, prev lyricDepth) {
+		glide := glideTime.Get()
+		fade := glide * 9 / 13
+		if d.opacity > prev.opacity {
+			fade = glide * 5 / 13
+		}
+		opacity.Animate(d.opacity, ui.Animation{Duration: fade})
+		blur.Animate(d.blur, ui.Animation{Duration: glide * 10 / 13})
+		if ball && d.scale == 1 {
+			focus.Jump(1)
+		} else {
+			focus.Animate(d.scale, ui.Animation{Duration: glide * 8 / 13, Ease: ui.EaseInOut})
+		}
+	})
+	return focus, opacity, blur
+}
+
 // The page glides and scales its lines together. The sheet scrolls on a
 // spring. Colours and blur fade.
 var (
 	lyricEdges   = []ui.GradientStop{{Color: mygostyle.Transparent, At: 0}, {Color: mygostyle.RGB(0, 0, 0), At: 0.15}, {Color: mygostyle.RGB(0, 0, 0), At: 0.85}, {Color: mygostyle.Transparent, At: 1}}
-	lyricsGlide  = ui.Animation{Duration: 480 * time.Millisecond, Ease: ui.EaseInOut}
 	lyricsSpring = ui.Animation{Spring: ui.SpringOptions{Duration: 700 * time.Millisecond}}
 	lyricsFade   = ui.Animation{Duration: 400 * time.Millisecond, Ease: ui.EaseInOut, NonMotion: true}
-)
-
-const (
-	lyricsAside     = 0.91
-	lyricsBlur      = 0.75
-	sheetLyricsBlur = 0.12
 )
 
 // lyricsLead is how far ahead of the position synced lyrics light up, at

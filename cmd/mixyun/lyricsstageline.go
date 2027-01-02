@@ -159,24 +159,7 @@ func (s *shell) stageLineView(v stageLineView) ui.Element {
 	if v.key != nil {
 		col = col.Key(v.key)
 	}
-	initial := ui.Untrack(v.depth)
-	focus := ui.NewAnimated(initial.scale, ui.Animation{})
-	opacity := ui.NewAnimated(initial.opacity, ui.Animation{})
-	blur := ui.NewAnimated(initial.blur, ui.Animation{})
-	ui.Watch(v.depth, func(d, prev lyricDepth) {
-		glide := v.live.glide.Get()
-		fade := glide * 9 / 13
-		if d.opacity > prev.opacity {
-			fade = glide * 5 / 13
-		}
-		opacity.Animate(d.opacity, ui.Animation{Duration: fade})
-		blur.Animate(d.blur, ui.Animation{Duration: glide * 10 / 13})
-		if v.ball && d.scale == 1 {
-			focus.Jump(1)
-		} else {
-			focus.Animate(d.scale, ui.Animation{Duration: glide * 8 / 13, Ease: ui.EaseInOut})
-		}
-	})
+	focus, opacity, blur := animateLyricDepth(v.depth, v.live.glide, v.ball)
 	origin := float32(0)
 	if ui.Untrack(ui.Current().Direction) == ui.RightToLeft {
 		origin = 1
